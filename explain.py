@@ -114,7 +114,7 @@ def _alpha(alpha: float, alpha_error: float) -> str:
         text = (f"After allowing for that market exposure, the strategy returned {percent(abs(alpha))} a year "
                 f"{compare(rounded, 'more', 'less', '')} than a mix of benchmark and cash with the same beta.")
     clear = abs(alpha) > 2 * alpha_error
-    return (text + f" The estimate is uncertain by about ±{percent(alpha_error)} (one standard error), so it "
+    return (text + f" The estimate is uncertain by about ± {100 * alpha_error:.2f} pp (one standard error), so it "
             + ("is clearly different from zero." if clear
                else "cannot be told apart from zero: it is no evidence of skill."))
 
@@ -149,20 +149,22 @@ def _sharpe(m: dict, b: dict, errors: dict, years: float, rf_average: float) -> 
     return text + "the gap is large compared with that uncertainty."
 
 
-def _costs(trading: dict, cost_bps: float, trades_reason: str | None) -> str:
+def _costs(trading: dict, cost_bps: float, trades_reason: str | None, fee_percent: float) -> str:
+    fee = (f" The fund fee of {fee_percent:.2f}% a year took another {percent(trading.get('fee_per_year', 0))}. "
+           "Taxes are not included." if fee_percent > 0 else " Fund fees and taxes are not included.")
     if trading["trades"] == 0:
-        return f"There were no rebalancing trades ({trades_reason}), so trading costs played no role."
+        return f"There were no rebalancing trades ({trades_reason}), so trading costs played no role." + fee
     text = (f"To stay with the rule, about {percent(trading['turnover_per_year'], 0)} of the portfolio was "
             "sold and replaced each year")
     if cost_bps == 0:
-        return text + ". With trading costs set to 0 bps, none of the return was lost to costs."
+        return text + ". With trading costs set to 0 bps, none of the return was lost to them." + fee
     return (text + f", which cost {percent(trading['cost_per_year'], 2)} of return a year at {cost_bps:g} bps "
-            "per amount traded. Fund fees and taxes are not included.")
+            "per amount traded." + fee)
 
 
 def interpretations(m: dict, b: dict, errors: dict, trading: dict, *, years: float,
                     rf_average: float, cost_bps: float, worst_month: str, months_below: int,
-                    trades_reason: str | None = None) -> list[tuple[str, str]]:
+                    trades_reason: str | None = None, fee_percent: float = 0.0) -> list[tuple[str, str]]:
     """One sentence per measure, filled with the current numbers.
 
     m, b           performance_metrics() of the strategy and of the benchmark
@@ -188,7 +190,7 @@ def interpretations(m: dict, b: dict, errors: dict, trading: dict, *, years: flo
          f"below its previous high (benchmark: {percent(abs(b['Maximum drawdown']))}). The longest spell below "
          f"a previous high lasted {months_below} months. Losses within a month were larger than month-end "
          "values show."),
-        ("Turnover and costs", _costs(trading, cost_bps, trades_reason)),
+        ("Turnover and costs", _costs(trading, cost_bps, trades_reason, fee_percent)),
     ]
 
 
@@ -214,12 +216,12 @@ def money_sentences(*, initial: float, monthly: float, currency: str, start: str
     if monthly == 0:
         first = (f"{initial:,.0f} {currency} invested in {start} {grew(strategy_value, paid_in)} "
                  f"<b>{strategy_value:,.0f} {currency}</b> by {end} (compound growth {percent(strategy_growth)} a year).")
-        second = (f"The {benchmark_name} {grew(benchmark_value, paid_in)} {benchmark_value:,.0f} {currency} "
+        second = (f"{benchmark_name} {grew(benchmark_value, paid_in)} {benchmark_value:,.0f} {currency} "
                   f"({percent(benchmark_growth)} a year).")
     else:
         first = (f"{initial:,.0f} {currency} plus {monthly:,.0f} {currency} a month ({paid_in:,.0f} {currency} paid in) "
                  f"{grew(strategy_value, paid_in)} <b>{strategy_value:,.0f} {currency}</b> by {end}.")
-        second = (f"The same plan in the {benchmark_name} {grew(benchmark_value, paid_in)} "
+        second = (f"The same plan in {benchmark_name} {grew(benchmark_value, paid_in)} "
                   f"{benchmark_value:,.0f} {currency}.")
     return first, second
 

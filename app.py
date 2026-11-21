@@ -136,8 +136,8 @@ if fit_period(PROSPECTUS["years"], *available) != PROSPECTUS["years"]:
 # Settings: session state, callbacks and the sidebar
 # ==========================================================================
 
-for key, value in {**PROSPECTUS, **VIEW}.items():     # start from the prospectus settings
-    st.session_state.setdefault(key, value)
+# Every widget gets its prospectus value as its default, so a link to the prospectus view stays
+# clean and Reset can write the same values back.
 
 
 def reset_to_prospectus():
@@ -165,72 +165,85 @@ def section(title: str):
     st.html(f'<div class="side-h">{title}</div>')
 
 
+REBALANCING_NOTES = {"Monthly": "Reset to the target weights every month-end.",
+                     "Quarterly": "Reset at the end of every quarter.",
+                     "Semi-annually": "Reset at the end of June and December.",
+                     "Annually": "Reset at the end of every December.",
+                     "Never (buy and hold)": "Bought once; the weights drift with prices."}
+
 with st.sidebar:
     st.html('<div class="side-title">Scenario</div>'
             '<div class="side-sub">The assumptions behind every figure on this page.</div>')
 
     parameters = {}
-    with st.container(border=True, key="strategy_slot"):
-        st.html('<div class="side-h" style="border:0;padding-top:0;margin:0">Strategy settings'
-                '<code>strategy.py</code></div>')
+    with st.container(border=True, key="strategy_slot" if strategy.IS_PLACEHOLDER else "strategy_box"):
+        st.html('<div class="side-h first">Strategy settings'
+                + ("<code>strategy.py</code>" if strategy.IS_PLACEHOLDER else "") + "</div>")
         for name, spec in strategy.PARAMETERS.items():
-            parameters[name] = st.slider(spec["label"], spec["min"], spec["max"], step=spec.get("step"),
-                                         key=f"p_{name}", help=spec.get("help"), bind=BIND)
+            parameters[name] = st.slider(spec["label"], spec["min"], spec["max"], spec["default"],
+                                         step=spec.get("step"), key=f"p_{name}", help=spec.get("help"), bind=BIND)
         if not strategy.PARAMETERS:
             st.caption("The group's own strategy settings appear here once they are defined in strategy.py."
                        if strategy.IS_PLACEHOLDER else "This strategy has no adjustable settings.")
 
     section("Your investment")
-    amount = st.number_input(f"Initial amount ({CUR})", 100, 10_000_000, step=1_000, key="amount", bind=BIND)
-    savings = st.number_input(f"Monthly savings ({CUR})", 0, 100_000, step=50, key="savings", bind=BIND)
+    amount = st.number_input(f"Initial amount ({CUR})", 100, 10_000_000, VIEW["amount"], step=1_000,
+                             key="amount", bind=BIND)
+    savings = st.number_input(f"Monthly savings ({CUR})", 0, 100_000, VIEW["savings"], step=50,
+                              key="savings", bind=BIND)
     st.caption("Paid at the start of every month from the second month. Changes the money figures only; "
                "the key figures stay the same.")
 
     section("Costs")
-    cost = st.slider("Trading cost per trade", 0, 100, step=5, format="%d bps", key="cost", bind=BIND,
-                     help="Charged on every rebalancing trade as a share of the amount bought or sold. "
-                          "100 bps = 1%. The first purchase is free, as for the benchmark.")
-    fee = st.slider("Annual fund fee", 0.0, 2.0, step=0.05, format="%.2f%%", key="fee", bind=BIND,
-                    help="A yearly fee on the portfolio value, taken monthly (fee ÷ 12), as a fund would charge.")
+    cost = st.slider("Trading cost per trade", 0, 100, PROSPECTUS["cost"], step=5, format="%d bps", key="cost",
+                     bind=BIND, help="Charged on every rebalancing trade as a share of the amount bought or sold. "
+                                     "100 bps = 1%. The first purchase is free, as for the benchmark.")
+    fee = st.slider("Annual fund fee", 0.0, 2.0, PROSPECTUS["fee"], step=0.05, format="%.2f%%", key="fee",
+                    bind=BIND, help="A yearly fee on the portfolio value, taken monthly (fee ÷ 12), as a fund "
+                                    "would charge.")
 
     section("Rebalancing")
-    rebalancing = st.pills("Rebalancing", list(bt.REBALANCE_MONTHS), format_func=REBALANCING_LABELS.get,
-                           required=True, key="rebalancing", bind=BIND, label_visibility="collapsed")
-    st.caption({"Monthly": "Back to the target weights at every month-end.",
-                "Quarterly": "Back to the target weights at every quarter-end.",
-                "Semi-annually": "Back to the target weights at the end of June and December.",
-                "Annually": "Back to the target weights at the end of every December.",
-                "Never (buy and hold)": "Bought once; the weights drift with prices."}[rebalancing])
+    rebalancing = st.pills("Rebalancing", list(bt.REBALANCE_MONTHS), default=PROSPECTUS["rebalancing"],
+                           format_func=REBALANCING_LABELS.get, required=True, key="rebalancing", bind=BIND,
+                           label_visibility="collapsed")
+    st.caption(REBALANCING_NOTES[rebalancing])
 
     period_slot = st.container()                       # filled once holdings and benchmark are known
 
     section("Benchmark")
-    benchmark_name = st.radio("Benchmark", list(BENCHMARKS), captions=[b[2] for b in BENCHMARKS.values()],
-                              key="benchmark", bind=BIND, label_visibility="collapsed")
+    benchmark_name = st.radio("Benchmark", list(BENCHMARKS), list(BENCHMARKS).index(PROSPECTUS["benchmark"]),
+                              captions=[b[2] for b in BENCHMARKS.values()], key="benchmark", bind=BIND,
+                              label_visibility="collapsed")
 
-    with st.expander("Holdings & risk-free rate", icon=":material/tune:"):
-        assets = st.multiselect("Holdings included", strategy.TICKERS, key="assets", bind=BIND,
-                                help="Remove a holding to rerun the backtest without it. The weighting rule "
-                                     "is applied to the holdings that remain.")
-        rf_source = st.radio("Risk-free rate", [TBILL, CONSTANT], key="rf_source", bind=BIND, horizontal=True,
+    with st.expander("Holdings & risk-free rate"):
+        assets = st.multiselect("Holdings included", strategy.TICKERS, PROSPECTUS["assets"], key="assets",
+                                bind=BIND, help="Remove a holding to rerun the backtest without it. The "
+                                                "weighting rule is applied to the holdings that remain.")
+        rf_source = st.radio("Risk-free rate", [TBILL, CONSTANT], 0, key="rf_source", bind=BIND, horizontal=True,
                              help="Used for the Sharpe ratio and alpha. The T-bill rate comes from FRED (TB3MS).")
-        rf_rate = st.number_input("Constant rate, % p.a.", 0.0, 10.0, step=0.25, format="%.2f", key="rf_rate",
-                                  bind=BIND, disabled=rf_source != CONSTANT)
+        rf_rate = st.number_input("Constant rate, % p.a.", 0.0, 10.0, PROSPECTUS["rf_rate"], step=0.25,
+                                  format="%.2f", key="rf_rate", bind=BIND, disabled=rf_source != CONSTANT)
 
     bench_ticker, bench_short, _ = BENCHMARKS[benchmark_name]
     year_min, year_max = full_years(monthly, (assets or PROSPECTUS["assets"]) + [bench_ticker])
     st.session_state["year_bounds"] = (year_min, year_max)
-    st.session_state["years"] = fit_period(tuple(st.session_state["years"]), year_min, year_max)
+    if "years" in st.session_state:                    # keep the chosen period inside the available years
+        fitted = fit_period(tuple(st.session_state["years"]), year_min, year_max)
+        if fitted != tuple(st.session_state["years"]):
+            st.session_state["years"] = fitted
     with period_slot:
         section("Period")
-        years = st.slider("Years included", year_min, year_max, key="years", bind=BIND,
-                          help=f"At least {MIN_YEARS} years. The data allow {year_min}–{year_max} for the "
-                               "chosen holdings and benchmark.")
+        years = st.slider("Years included", year_min, year_max, fit_period(PROSPECTUS["years"], year_min, year_max),
+                          key="years", bind=BIND, help=f"At least {MIN_YEARS} years. The data allow "
+                                                       f"{year_min}–{year_max} for the chosen holdings and benchmark.")
         st.caption("The Max, 10Y, 5Y and 3Y buttons above the chart set this range.")
 
     st.html('<div class="side-h"></div>')
     st.caption(f"Settings are kept in the page address, so a scenario can be shared. "
                f"Code: [GitHub]({strategy.REPO_URL}).")
+
+if years[1] - years[0] + 1 < MIN_YEARS:                # possible only through a hand-edited link
+    years = fit_period(tuple(years), year_min, year_max)
 
 settings = {"cost": cost, "fee": fee, "rebalancing": rebalancing, "years": tuple(years), "assets": assets,
             "benchmark": benchmark_name, "rf_source": rf_source, "rf_rate": rf_rate,
@@ -313,7 +326,7 @@ def pill(diff: float, text: str, good_when_up: bool | None = True) -> str:
         kind = "neutral"
     else:
         kind = "good" if (diff > 0) == good_when_up else "bad"
-    arrow = "▲" if diff > 0 else "▼" if diff < 0 else "±"
+    arrow = "▲" if diff > 0 else "▼" if diff < 0 else "="
     return f'<span class="pill {kind}">{arrow} {escape(text)}</span>'
 
 
@@ -343,7 +356,7 @@ def table(header: list[str], rows: list[list[str]], right_from: int = 1, row_cla
     for n, row in enumerate(rows):
         cls = f' class="{row_classes[n]}"' if row_classes and row_classes[n] else ""
         body += f"<tr{cls}>" + "".join(f'<td class="{align(i)}">{c}</td>' for i, c in enumerate(row)) + "</tr>"
-    return f'<table class="tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
+    return f'<div class="tbl-wrap"><table class="tbl"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
 def signed_pp(x: float) -> str:
@@ -387,8 +400,8 @@ facts = [
 with st.container(key="band"):
     with st.container(horizontal=True, key="band_top", vertical_alignment="bottom", gap="small"):
         st.html(f'<div class="title"><h1>{escape(strategy.NAME)}</h1>'
-                f'<div class="ident">Backtest · {holdings_text} · {CUR} · monthly data · '
-                f'{escape(strategy.GROUP_NAME)}</div>'
+                f'<div class="ident">Backtest · {holdings_text} · {CUR} · monthly data'
+                + (f' · {escape(strategy.GROUP_NAME)}' if strategy.GROUP_NAME else '') + '</div>'
                 f'<div class="tagline">{escape(strategy.TAGLINE)}</div></div>')
         if changes:
             label = f"Your scenario · {len(changes)} change{'s' if len(changes) > 1 else ''}"
@@ -433,7 +446,7 @@ cells = [
     ("Sharpe ratio", num(m["Sharpe ratio"]), pill(sharpe_gap, f"{abs(sharpe_gap):.2f}"),
      f"Benchmark {num(b['Sharpe ratio'])}"),
     ("Alpha p.a.", pct(m["Alpha (annualized)"]), f"± {se['Alpha (annualized)'] * 100:.2f} pp std. error",
-     "Significant (over 2 std. errors)" if alpha_clear else "Not significant"),
+     "Significant (> 2 s.e.)" if alpha_clear else "Not significant"),
     ("Information ratio", num(m["Information ratio"]), f"Tracking error {pct(m['Tracking error (annualized)'])}",
      f"Active return {ex.points(ret_gap / 100)}"),
     ("Beta", num(m["Beta"]), pill(beta_gap, f"{abs(beta_gap):.2f}", good_when_up=None),
@@ -463,7 +476,11 @@ st.html(f'<div class="footnote">{escape(footnote)}</div>')
 
 st.session_state["chip"] = chip_for(tuple(years), year_min, year_max)   # the buttons follow the year range
 with st.container(horizontal=True, key="chart_head", vertical_alignment="bottom", gap="medium"):
-    in_money = st.session_state["show_as"] == CUR
+    title_slot = st.empty()                            # filled after "Show as" is known
+    show_as = st.segmented_control("Show as", [CUR, "Start = 1"], default=VIEW["show_as"], required=True,
+                                   key="show_as", bind=BIND)
+    st.segmented_control("Period", list(CHIPS), key="chip", on_change=apply_chip)
+    in_money = show_as == CUR
     if not in_money:
         title = f"Growth of 1 {CUR}"
     elif savings:
@@ -472,9 +489,7 @@ with st.container(horizontal=True, key="chart_head", vertical_alignment="bottom"
         title = f"Growth of {amount:,.0f} {CUR}"
     sub = (f"Includes every payment · {period_text}" if in_money and savings else
            f"Total return after costs and fees · {period_text}")
-    st.html(f'<div class="ch-title"><h2>{escape(title)}</h2><div class="sub">{escape(sub)}</div></div>')
-    show_as = st.segmented_control("Show as", [CUR, "Start = 1"], required=True, key="show_as", bind=BIND)
-    st.segmented_control("Period", list(CHIPS), key="chip", on_change=apply_chip)
+    title_slot.html(f'<div class="ch-title"><h2>{escape(title)}</h2><div class="sub">{escape(sub)}</div></div>')
 
 if show_as == CUR:
     lines = pd.DataFrame({"Strategy": plan["value"], "Benchmark": bench_plan["value"]})
@@ -495,15 +510,19 @@ def end_value(column: str) -> str:
 
 items = [(charts.STRATEGY, f"{escape(strategy.NAME)}<b>{end_value('Strategy')}</b>", ""),
          (charts.BENCHMARK, f"{escape(bench_short)}<b>{end_value('Benchmark')}</b>", "")]
-if show_as == CUR:
-    items.append((charts.PAID_IN, f"Paid in<b>{plan['paid_in'].iloc[-1]:,.0f} {CUR}</b>", "" if savings else "muted"))
+items.append((charts.PAID_IN, "Paid in<b>" + (f"{plan['paid_in'].iloc[-1]:,.0f} {CUR}" if show_as == CUR else "–")
+              + "</b>", "" if savings and show_as == CUR else "muted"))
 items.append((charts.STRATEGY, "Prospectus settings<b>" +
               (end_value("Prospectus settings") if show_prospectus_line else "–") + "</b>",
               "" if show_prospectus_line else "muted"))
-st.html(legend_html(items).replace('<i class="k" style="border-color:' + charts.STRATEGY + '"></i>Prospectus',
-                                   '<i class="k dash" style="border-color:' + charts.STRATEGY + '"></i>Prospectus'))
-st.altair_chart(charts.line_chart(lines, y_format=",.0f" if show_as == CUR else ".2f", money=show_as == CUR,
-                                  area=True, height=320, dashed=("Prospectus settings",)), width="stretch")
+with st.container(key="main_legend"):
+    st.html(legend_html(items).replace('<i class="k" style="border-color:' + charts.STRATEGY + '"></i>Prospectus',
+                                       '<i class="k dash" style="border-color:' + charts.STRATEGY + '"></i>Prospectus'))
+labels = {"Strategy": strategy.NAME, "Benchmark": bench_short, "Paid in": "Paid in",
+          "Prospectus settings": "Prospectus settings"}
+st.altair_chart(charts.line_chart(lines, y_format=",.0f" if show_as == CUR else ".1~f", money=show_as == CUR,
+                                  area=True, height=320, dashed=("Prospectus settings",), labels=labels),
+                width="stretch")
 
 
 # ==========================================================================
@@ -555,7 +574,7 @@ with tab_perf:
             st.caption("The prospectus column covers the prospectus period.")
         with st.expander("Every measure in plain English"):
             for title, sentence in ex.interpretations(
-                    m, b, se, trading, years=n_years, rf_average=run["rf_average"], cost_bps=cost,
+                    m, b, se, trading, years=n_years, rf_average=run["rf_average"], cost_bps=cost, fee_percent=fee,
                     worst_month=f"{episode['trough']:%B %Y}", months_below=bt.longest_time_below_high(result["net"]),
                     trades_reason=None if trading["trades"] else "no rebalancing trades were needed"):
                 st.markdown(f"**{title}.** {sentence}")
@@ -569,7 +588,7 @@ with tab_perf:
             trows.append(["Since start", pct(m["Compound growth per year"]), pct(b["Compound growth per year"]),
                           signed_pp(m["Compound growth per year"] - b["Compound growth per year"])])
             st.html('<div class="sec-row" style="margin-top:22px"><h3>Trailing returns</h3>'
-                    '<span class="sec-note">compound, a year</span></div>' +
+                    '<span class="sec-note">annualized, compounded</span></div>' +
                     table(["Period", "Strategy", escape(bench_short), "vs benchmark"], trows))
         with right:
             yearly = bt.calendar_year_returns(pd.DataFrame({"Strategy": result["net"], "Benchmark": bench}))
@@ -588,41 +607,46 @@ with tab_risk:
                     f'<b>{pct(bench_episode["depth"])}</b> ({bench_episode["trough"]:%b %Y})</span></div>'
                     '<div class="sec-sub">Loss from the previous high, at month-ends.</div>' + series_legend)
             losses = bt.drawdown(pd.DataFrame({"Strategy": result["net"], "Benchmark": bench}))
-            st.altair_chart(charts.line_chart(losses, y_format=".0%", height=236, end_points=False,
-                                              zero_based=False), width="stretch")
+            st.altair_chart(charts.line_chart(losses, y_format=".0%", height=236, end_points=False, zero_based=False,
+                                              area=True, area_base=0.0, labels=labels), width="stretch")
         with right:
             srows, classes = [], []
             for name, (first, last) in strategy.STRESS_PERIODS.items():
+                if pd.Period(first, "M").year < year_min or pd.Period(last, "M").year > year_max:
+                    continue                               # no data for this window
                 s, bb = bt.period_return(result["net"], first, last), bt.period_return(bench, first, last)
                 window = f"{pd.Period(first, 'M'):%b %Y} – {pd.Period(last, 'M'):%b %Y}"
                 label = f'<div class="tn">{escape(name)}</div><div class="tw">{window}</div>'
                 if s is None:
-                    srows.append([label, '<span class="tw">outside the period</span>', "", ""])
+                    srows.append([label, "", "", '<span class="tw">outside the selected period</span>'])
                     classes.append("out")
                 else:
                     srows.append([label, pct(s), pct(bb), signed_pp(s - bb)])
                     classes.append("")
             st.html('<div class="sec-row"><h3>Stress periods</h3></div>'
                     '<div class="sec-sub">Compound return over each crisis window.</div>' +
-                    table(["Period", "Strategy", escape(bench_short), "vs bm."], srows, row_classes=classes))
+                    (table(["Period", "Strategy", escape(bench_short), "vs benchmark"], srows, row_classes=classes)
+                     if srows else '<div class="empty" style="height:120px">No crisis window in the data.</div>'))
 
         rolling = bt.rolling_alpha_beta(result["net"], bench, run["rf"], ROLLING_WINDOW)
         left, right = st.columns(2, gap="large")
         for column, key, title, fmt, ref, note, sub in [
                 (left, "beta", "Rolling 60-month beta", ".2f", 1.0, f"Full period {num(m['Beta'])}",
                  "Sensitivity to the benchmark over the previous five years."),
-                (right, "alpha", "Rolling 60-month alpha", "+.0%", 0.0, f"Full period {pct(m['Alpha (annualized)'])}",
+                (right, "alpha", "Rolling 60-month alpha", ".1~%", 0.0, f"Full period {pct(m['Alpha (annualized)'])}",
                  "Return not explained by beta, a year, over the previous five years.")]:
             with column:
                 st.html(f'<div class="sec-row" style="margin-top:20px"><h3>{title}</h3><span class="stat">{note}'
-                        f'</span></div><div class="sec-sub">{sub}</div>')
+                        f'</span></div><div class="sec-sub">{sub}</div>' + legend_html(
+                            [(charts.STRATEGY, "Strategy, previous 60 months", ""),
+                             (charts.AXIS_TEXT, "Benchmark beta 1.0" if key == "beta" else "Zero", "dot")]))
                 if len(rolling) < 12:
                     st.html(f'<div class="empty">Needs at least {ROLLING_WINDOW + 12} months of data; '
                             f'this period has {n_months}.</div>')
                 else:
                     st.altair_chart(charts.line_chart(rolling[[key]].set_axis(["Strategy"], axis=1), y_format=fmt,
-                                                      height=196, reference=ref, zero_based=False),
-                                    width="stretch")
+                                                      height=196, reference=ref, zero_based=False,
+                                                      labels={"Strategy": "Strategy"}), width="stretch")
 
         st.html('<div class="sec-row" style="margin-top:20px"><h3>Does the result hang on one holding?</h3>'
                 '<span class="sec-note">each holding left out once</span></div>')
@@ -667,7 +691,7 @@ with tab_costs:
             ("Breakeven vs benchmark", breakeven_text(breakeven_bench), "Where the lead disappears"),
         ]
         st.html('<div class="sec-row"><h3>Trading and fees</h3><span class="sec-note">'
-                f'{REBALANCING_LABELS[rebalancing]} rebalancing · {trading["trades"]} rebalancing trades</span></div>'
+                f'{REBALANCING_LABELS[rebalancing]} rebalancing · trades on {trading["trades"]} rebalancing dates</span></div>'
                 '<div class="kf"><div class="kf-grid five">' +
                 "".join(f'<div class="kf-c short"><div class="kf-l">{label}</div><div class="kf-v small">{value}</div>'
                         f'<div class="kf-r">{escape(note)}</div></div>' for label, value, note in cost_cells) +
@@ -692,10 +716,10 @@ with tab_costs:
                   .reindex(list(bt.REBALANCE_MONTHS)) - b["Annualized average return"]) * 100
 
         def grid_cell(value: float, row: str, column: float) -> str:
-            strength = min(abs(value) / 5.0, 1.0)                 # full colour at 5 pp
+            strength = min(abs(value) / 5.0, 1.0)                 # strongest tint at 5 pp
             rgb = "23,64,109" if value >= 0 else "180,35,24"
-            alpha = 0.10 + 0.80 * strength
-            ink = "#fff" if alpha > 0.55 else "#0F1A2A"           # text and outline contrast with the cell
+            alpha = 0.05 + 0.33 * strength                      # a tint, so the numbers stay the focus
+            ink = "#0F1A2A"
             style = f"background:rgba({rgb},{alpha:.2f});color:{ink};"
             if row == rebalancing and column == cost:
                 style += f"outline:2px solid {ink};outline-offset:-4px;font-weight:700;"
@@ -772,4 +796,5 @@ Prices: Yahoo Finance through the `yfinance` API, daily closes adjusted for spli
                        + (" and against the notebook." if strategy.NOTEBOOK_URL else "."))
 
 st.html(f'<div class="foot">Backtest on historical data, before taxes. Past performance does not predict future '
-        f'returns. · {escape(strategy.GROUP_NAME)} · {escape(strategy.COURSE)}</div>')
+        f'returns.' + (f' · {escape(strategy.GROUP_NAME)}' if strategy.GROUP_NAME else '') +
+        f' · {escape(strategy.COURSE)}</div>')

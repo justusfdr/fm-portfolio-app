@@ -34,3 +34,7 @@ dataframeBorderColor = "#E4E8ED"
 [theme.sidebar]
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#FFFFFF"
+
+[global]
+# Reset writes the prospectus values into widgets that also have them as defaults; that is intended.
+disableWidgetStateDuplicationWarning = true

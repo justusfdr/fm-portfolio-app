@@ -24,6 +24,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .side-h { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
           color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
 .side-h code { font-size: 10.5px; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+.side-h.first { border: 0; padding-top: 0; margin: 0; }
 .st-key-strategy_slot { border-style: dashed !important; background: #FAFBFC; }
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
 [data-testid="stSidebar"] .stCaption { font-size: 12px; }
@@ -47,12 +48,12 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 
 .facts { display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(5, minmax(0, 1fr));
          border-top: 1px solid var(--line); margin-top: 8px; }
-.fact { padding: 11px 14px 12px; min-width: 0; height: 64px; box-sizing: border-box; }
+.fact { padding: 10px 14px 10px; min-width: 0; height: 76px; box-sizing: border-box; }
 .fact:first-child { padding-left: 0; }
 .fact + .fact { border-left: 1px solid var(--line); }
-.fact .l { font-size: 11px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
-.fact .v { font-size: 14px; font-weight: 500; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fact .was { font-size: 11.5px; color: var(--brand); height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact .l { font-size: 11px; line-height: 15px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.fact .v { font-size: 14px; line-height: 20px; font-weight: 500; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact .was { font-size: 11.5px; line-height: 16px; color: var(--brand); height: 16px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fact.changed .v { color: var(--brand); }
 
 /* ---------- the answer: fixed-height sentences, key figures */
@@ -82,7 +83,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 @container (max-width: 980px) { .kf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 520px) { .kf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
                                 .kf-c { padding-left: 12px; } .kf-v { font-size: 24px; } }
-.footnote { font-size: 12px; color: var(--ink-3); height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 8px; }
+.footnote { font-size: 12px; line-height: 18px; color: var(--ink-3); height: 36px; overflow: hidden; margin-top: 8px; }
 
 /* ---------- chart header, legend */
 .st-key-chart_head { align-items: flex-end; flex-wrap: nowrap !important; }
@@ -90,7 +91,10 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .st-key-chart_head [data-testid="stWidgetLabel"] p { font-size: 12px; color: var(--ink-3); }
 .ch-title h2 { font-size: 17px; line-height: 24px; margin: 0; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-title .sub { font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; color: var(--ink-2); min-height: 20px; margin: 2px 0 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; color: var(--ink-2); min-height: 20px; margin: 4px 0 0; }
+.legend > span { white-space: nowrap; }
+.st-key-main_legend .legend > span { min-width: 200px; }
+.legend .dot .k { border-top-style: dotted; }
 .legend b { color: var(--ink); font-weight: 600; margin-left: 6px; }
 .legend .k { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 7px; }
 .legend .k.dash { border-top-style: dashed; }
@@ -99,9 +103,12 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 
 /* ---------- tabs */
 [data-testid="stTabs"] { margin-top: 18px; }
-[data-testid="stTab"] p { font-size: 14.5px; font-weight: 500; }
+[data-testid="stTabs"] [role="tablist"] { gap: 28px; }
+[data-testid="stTab"] p { font-size: 14.5px; font-weight: 500; color: var(--ink-3); }
+[data-testid="stTab"][aria-selected="true"] p { color: var(--brand); }
 
 /* ---------- tables written as HTML */
+.tbl-wrap { overflow-x: auto; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
 .tbl th { font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3);
           text-align: left; padding: 0 0 8px; border-bottom: 1px solid var(--line-2); vertical-align: bottom; background: none; }
@@ -157,4 +164,16 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 @media (max-width: 700px) {
   [data-testid="stExpandSidebarButton"] { width: auto; gap: 6px; padding: 0 8px; color: var(--brand); }
   [data-testid="stExpandSidebarButton"]::after { content: "Scenario settings"; font-size: 14px; font-weight: 500; }
+}
+
+/* ---------- quieter Streamlit chrome */
+[data-testid="stElementToolbar"] { display: none; }
+[data-testid="stMultiSelect"] [data-baseweb="tag"] { background: var(--brand-tint) !important; color: var(--brand) !important; }
+[data-testid="stMultiSelect"] [data-baseweb="tag"] span, [data-testid="stMultiSelect"] [data-baseweb="tag"] svg { color: var(--brand) !important; }
+
+/* ---------- medium screens: facts in three columns */
+@media (min-width: 701px) and (max-width: 1240px) {
+  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fact:nth-child(4) { border-left: 0; padding-left: 0; }
+  .fact:nth-child(n+4) { border-top: 1px solid var(--line); }
 }

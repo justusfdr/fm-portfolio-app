@@ -14,20 +14,33 @@ strategy replaces it there; nothing else has to change.
 
 ## What the app shows
 
-- **Answer first:** one sentence comparing return and risk with the benchmark, six key figures
-  (return, volatility, Sharpe ratio, maximum drawdown, alpha with its standard error, beta) and
-  the growth of 1 invested.
-- **Measures:** the full table of performance measures and one plain-English sentence per measure.
-- **Investor view:** what 10,000 became, compound growth, worst year, longest time below a previous
-  high, calendar-year returns and drawdowns.
-- **Costs & rebalancing:** turnover, return lost to costs, breakeven costs, and a robustness grid of
-  rebalancing frequency × cost.
-- **Risk & exposure:** the split of the return into risk-free rate, market exposure and alpha,
-  rolling 60-month beta and alpha, and how much the result depends on single holdings.
-- **Method & data:** timing, costs, formulas, limitations, data checks and a CSV download.
+The page is laid out like a fund factsheet.
 
-Every setting is kept in the address bar, so a link reproduces the exact view. "Reset to
-prospectus" returns to the prospectus settings.
+- **Header:** strategy name, a facts strip (period, benchmark, rebalancing, cost, fee, risk-free
+  rate) and a badge that says whether the prospectus settings or a changed scenario are shown.
+  Changed facts show the prospectus value underneath; "Reset to prospectus" goes back.
+- **The answer:** one sentence comparing return and risk with the benchmark, what the investment
+  became in money, and the six required measures (average return, volatility, Sharpe ratio, alpha
+  with its standard error, information ratio, beta).
+- **Growth chart:** in money or as growth of 1, with Max / 10Y / 5Y / 3Y period buttons. When a
+  setting changes the strategy, the prospectus result appears as a dashed line.
+- **Tabs:** Performance (measures table with plain-English notes, trailing returns, calendar
+  years), Risk (drawdowns, stress periods, rolling beta and alpha, dependence on single holdings),
+  Costs (turnover, costs and fees, breakeven costs, robustness grid), Holdings, Method & data.
+
+Assumptions in the sidebar: the group's own strategy settings (from `strategy.py`), initial amount
+and monthly savings, trading cost, annual fund fee, rebalancing, period, benchmark, and under
+"Holdings & risk-free rate" the holdings and the risk-free rate. Every setting is kept in the page
+address, so a link reproduces the exact view.
+
+## Where the strategy goes
+
+Only `strategy.py` changes: name and description, `TICKERS`, `BENCHMARKS`, the prospectus settings
+(`FIRST_YEAR`, `LAST_YEAR`, `REBALANCING`, `COST_BPS`, `FEE_PERCENT`), optional `PARAMETERS` (each
+becomes a slider under "Strategy settings") and `target_weights()`, the allocation rule. The rule
+receives month-end prices up to each date and returns the target weights; the engine holds them
+from the next month on, so it cannot look ahead. Set `IS_PLACEHOLDER = False` and the group name
+when done, then run `python update_snapshot.py` and `python test_backtest.py`.
 
 ## Run it locally
 
@@ -59,9 +72,10 @@ python test_backtest.py
 | `app.py` | The Streamlit page. All measures come from `backtest.py`; the page only compares and formats them. |
 | `charts.py` | The Altair charts. |
 | `explain.py` | The sentences that explain the numbers. |
+| `style.css` | The factsheet look (loaded by `app.py`). Avoid angle brackets in it: Streamlit's HTML filter drops the whole stylesheet otherwise. |
 | `test_backtest.py` | Checks of the engine against numbers worked out by hand. |
 | `update_snapshot.py`, `data/` | Backup copy of the prices and T-bill rates. |
-| `.streamlit/config.toml` | Colours and fonts, light and dark mode. |
+| `.streamlit/config.toml` | Theme: colours and the IBM Plex fonts. |
 
 ## Method
 
@@ -73,8 +87,9 @@ python test_backtest.py
   the same weights whether or not later prices exist.
 - **Rebalancing.** Holdings are reset to the target weights at calendar month-, quarter-, half-year-
   or year-ends and drift with prices in between.
-- **Transaction costs.** Basis points of the amount bought or sold on each rebalancing trade. The
-  first purchase is not charged, as for the benchmark.
+- **Costs and fees.** Basis points of the amount bought or sold on each rebalancing trade (the
+  first purchase is not charged, as for the benchmark), and an optional annual fund fee taken
+  monthly.
 - **Performance measures.** Average return = 12 × mean monthly return; volatility = √12 × standard
   deviation; Sharpe ratio on returns above the risk-free rate (3-month T-bill); beta and alpha from
   regressing excess returns on the benchmark's (beta not annualised); information ratio =

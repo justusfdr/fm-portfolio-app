@@ -52,13 +52,16 @@ def _time_axis() -> alt.Axis:
 
 
 def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = False,
-               area: bool = False, reference: float | None = None, dashed: tuple[str, ...] = (),
-               zero_based: bool = True, end_points: bool = True) -> alt.LayerChart:
+               area: bool = False, area_base: float | None = None, reference: float | None = None,
+               dashed: tuple[str, ...] = (), zero_based: bool = True, end_points: bool = True,
+               labels: dict[str, str] | None = None) -> alt.LayerChart:
     """One line per column of `wide` over time, with a crosshair that reads out every series.
 
-    Column names must be keys of SERIES_COLORS. `area` shades below the first column;
-    `reference` draws a thin horizontal line; `dashed` columns are drawn dashed.
+    Column names must be keys of SERIES_COLORS. `area` shades between the first column and
+    `area_base` (default: the bottom of the axis); `reference` draws a thin horizontal line;
+    `dashed` columns are drawn dashed; `labels` renames the series in the tooltip.
     """
+    labels = labels or {}
     names = list(wide.columns)
     keys = [f"s{i}" for i in range(len(names))]
     data = wide.set_axis(keys, axis=1).rename_axis("month").reset_index()
@@ -86,8 +89,8 @@ def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = 
     layers = []
     if area:
         first = long[long["series"] == names[0]]
-        layers.append(alt.Chart(first).mark_area(color=STRATEGY, opacity=0.05).encode(
-            x=x, y=y, y2=alt.datum(ticks[0])))
+        layers.append(alt.Chart(first).mark_area(color=STRATEGY, opacity=0.06).encode(
+            x=x, y=y, y2=alt.datum(ticks[0] if area_base is None else area_base)))
     if reference is not None:
         layers.append(alt.Chart(pd.DataFrame({"value": [reference]}))
                       .mark_rule(color=AXIS_TEXT, strokeWidth=1, strokeDash=[2, 3]).encode(y=y))
@@ -102,7 +105,7 @@ def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = 
         x="month:T",
         opacity=alt.condition(hover, alt.value(0.5), alt.value(0)),
         tooltip=[alt.Tooltip("month:T", title="Month", format="%b %Y")]
-                + [alt.Tooltip(f"{k}:Q", title=n, format=y_format if not money else ",.0f")
+                + [alt.Tooltip(f"{k}:Q", title=labels.get(n, n), format=y_format if not money else ",.0f")
                    for k, n in zip(keys, names)],
     ).add_params(hover))
     return alt.layer(*layers).properties(height=height).configure_view(stroke=None)

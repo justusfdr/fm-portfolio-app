@@ -15,7 +15,7 @@ import pandas as pd
 NAME = "Placeholder strategy"
 TAGLINE = "Equal-weight portfolio of large US financial stocks, the Lecture 3 example"
 IS_PLACEHOLDER = True             # set to False once the group's own strategy is in
-GROUP_NAME = "Group name"         # the Moodle group name
+GROUP_NAME = ""                   # the Moodle group name, shown in the header and footer
 COURSE = "2270 Financial Modeling"
 CURRENCY = "USD"
 REPO_URL = "https://github.com/justusfdr/fm-portfolio-app"
