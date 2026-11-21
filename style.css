@@ -94,6 +94,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; color: var(--ink-2); min-height: 20px; margin: 4px 0 0; }
 .legend > span { white-space: nowrap; }
 .st-key-main_legend .legend > span { min-width: 200px; }
+.st-key-main_legend .legend > span:first-child { min-width: 270px; }
 .legend .dot .k { border-top-style: dotted; }
 .legend b { color: var(--ink); font-weight: 600; margin-left: 6px; }
 .legend .k { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 7px; }
@@ -115,7 +116,8 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .tbl td { padding: 9px 0 8px; border-bottom: 1px solid var(--line); vertical-align: top; border-top: 0; }
 .tbl th + th, .tbl td + td { padding-left: 12px; }
 .tbl .r { text-align: right; white-space: nowrap; }
-.tbl .tn { font-weight: 500; }
+.tbl .tn { font-weight: 500; white-space: nowrap; }
+.tbl .tw { white-space: nowrap; }
 .tbl .tw { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
 .tbl .pos { color: var(--pos); } .tbl .neg { color: var(--neg); }
 .tbl .v1 { font-weight: 600; }
@@ -168,12 +170,17 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 
 /* ---------- quieter Streamlit chrome */
 [data-testid="stElementToolbar"] { display: none; }
-[data-testid="stMultiSelect"] [data-baseweb="tag"] { background: var(--brand-tint) !important; color: var(--brand) !important; }
-[data-testid="stMultiSelect"] [data-baseweb="tag"] span, [data-testid="stMultiSelect"] [data-baseweb="tag"] svg { color: var(--brand) !important; }
+[data-testid="stMultiSelectTagsContainer"] [data-tag] { background: var(--brand-tint) !important; color: var(--brand) !important; }
+[data-testid="stMultiSelectTagsContainer"] [data-tag] span, [data-testid="stMultiSelectTagsContainer"] [data-tag] button { color: var(--brand) !important; }
 
-/* ---------- medium screens: facts in three columns */
+/* ---------- medium screens: facts in three columns, title on its own row, sentences may wrap */
 @media (min-width: 701px) and (max-width: 1240px) {
   .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fact:nth-child(4) { border-left: 0; padding-left: 0; }
   .fact:nth-child(n+4) { border-top: 1px solid var(--line); }
+  .st-key-band_top { flex-wrap: wrap !important; }
+  .st-key-band_top > div:first-child { flex-basis: 100% !important; }
+  .verdict span, .money span { display: inline; }
+  .verdict { height: 78px; }
+  .money { height: 66px; }
 }

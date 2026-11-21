@@ -143,6 +143,12 @@ if fit_period(PROSPECTUS["years"], *available) != PROSPECTUS["years"]:
 def reset_to_prospectus():
     for key, value in PROSPECTUS.items():
         st.session_state[key] = value
+    st.session_state["reset_pending"] = True           # checked once after the widgets are drawn
+
+
+if "force_settings" in st.session_state:               # second pass of a reset, see below the sidebar
+    for key, value in st.session_state.pop("force_settings").items():
+        st.session_state[key] = value
 
 
 def chip_range(chip: str, lowest: int, highest: int) -> tuple[int, int]:
@@ -255,8 +261,8 @@ def changed_keys(current: dict) -> list[str]:
     keys = []
     for key, before in PROSPECTUS.items():
         now = current[key]
-        if key == "rf_rate" and current["rf_source"] != CONSTANT:
-            continue
+        if key == "rf_rate" and (current["rf_source"] != CONSTANT or "rf_source" in keys):
+            continue                                   # the constant rate counts only on its own
         if key == "assets":
             now, before = sorted(now), sorted(before)
         if isinstance(now, (list, tuple)):
@@ -276,6 +282,13 @@ def scenario_inputs(s: dict) -> dict:
 
 
 changes = changed_keys(settings)
+
+# A widget whose limits change during a reset (the period slider, when holdings come back) is
+# rebuilt and can pick up its old value from the page address. If anything is still off after a
+# reset, apply the prospectus values once more.
+if st.session_state.pop("reset_pending", False) and changes:
+    st.session_state["force_settings"] = {key: PROSPECTUS[key] for key in changes}
+    st.rerun()
 
 
 # ==========================================================================
@@ -306,6 +319,9 @@ period_text = f"{first_label} – {last_label}"
 same_period = bool(changes) and base["returns"].index.equals(returns.index)
 show_prospectus_line = same_period and not np.allclose(base["result"]["net"], result["net"])
 episode = bt.drawdown_episode(result["net"])
+no_trades_reason = ("the portfolio is bought once and never rebalanced" if rebalancing == "Never (buy and hold)"
+                    else "a single holding never needs rebalancing" if len(assets) == 1
+                    else "the weights never moved away from their targets")
 
 
 # ==========================================================================
@@ -380,12 +396,12 @@ n_assets = len(assets)
 holdings_text = (f"{n_assets} holdings" if sorted(assets) == sorted(PROSPECTUS["assets"])
                  else f"{n_assets} of {len(PROSPECTUS['assets'])} holdings")
 was = {  # what the prospectus had, for every fact that changed
-    "years": f"Prospectus: {PROSPECTUS['years'][0]}–{PROSPECTUS['years'][1]}",
-    "benchmark": f"Prospectus: {BENCHMARKS[PROSPECTUS['benchmark']][1]}",
-    "rebalancing": f"Prospectus: {REBALANCING_LABELS[PROSPECTUS['rebalancing']]}",
-    "cost": f"Prospectus: {PROSPECTUS['cost']} bps",
-    "fee": f"Prospectus: {PROSPECTUS['fee']:.2f}%",
-    "rf_source": "Prospectus: 3M T-bill", "rf_rate": "Prospectus: 3M T-bill",
+    "years": f"was {PROSPECTUS['years'][0]}–{PROSPECTUS['years'][1]}",
+    "benchmark": f"was {BENCHMARKS[PROSPECTUS['benchmark']][1]}",
+    "rebalancing": f"was {REBALANCING_LABELS[PROSPECTUS['rebalancing']]}",
+    "cost": f"was {PROSPECTUS['cost']} bps",
+    "fee": f"was {PROSPECTUS['fee']:.2f}%",
+    "rf_source": "was 3M T-bill", "rf_rate": "was 3M T-bill",
 }
 facts = [
     ("Period", period_text, "years"),
@@ -576,7 +592,7 @@ with tab_perf:
             for title, sentence in ex.interpretations(
                     m, b, se, trading, years=n_years, rf_average=run["rf_average"], cost_bps=cost, fee_percent=fee,
                     worst_month=f"{episode['trough']:%B %Y}", months_below=bt.longest_time_below_high(result["net"]),
-                    trades_reason=None if trading["trades"] else "no rebalancing trades were needed"):
+                    trades_reason=no_trades_reason):
                 st.markdown(f"**{title}.** {sentence}")
 
         left, right = st.columns([1, 1.35], gap="large")
@@ -607,7 +623,7 @@ with tab_risk:
                     f'<b>{pct(bench_episode["depth"])}</b> ({bench_episode["trough"]:%b %Y})</span></div>'
                     '<div class="sec-sub">Loss from the previous high, at month-ends.</div>' + series_legend)
             losses = bt.drawdown(pd.DataFrame({"Strategy": result["net"], "Benchmark": bench}))
-            st.altair_chart(charts.line_chart(losses, y_format=".0%", height=236, end_points=False, zero_based=False,
+            st.altair_chart(charts.line_chart(losses, y_format=".1~%", height=236, end_points=False, zero_based=False,
                                               area=True, area_base=0.0, labels=labels), width="stretch")
         with right:
             srows, classes = [], []
@@ -636,10 +652,11 @@ with tab_risk:
                 (right, "alpha", "Rolling 60-month alpha", ".1~%", 0.0, f"Full period {pct(m['Alpha (annualized)'])}",
                  "Return not explained by beta, a year, over the previous five years.")]:
             with column:
+                legend = "" if len(rolling) < 12 else legend_html(
+                    [(charts.STRATEGY, "Strategy, previous 60 months", ""),
+                     (charts.AXIS_TEXT, "Benchmark beta 1.0" if key == "beta" else "Zero", "dot")])
                 st.html(f'<div class="sec-row" style="margin-top:20px"><h3>{title}</h3><span class="stat">{note}'
-                        f'</span></div><div class="sec-sub">{sub}</div>' + legend_html(
-                            [(charts.STRATEGY, "Strategy, previous 60 months", ""),
-                             (charts.AXIS_TEXT, "Benchmark beta 1.0" if key == "beta" else "Zero", "dot")]))
+                        f'</span></div><div class="sec-sub">{sub}</div>' + legend)
                 if len(rolling) < 12:
                     st.html(f'<div class="empty">Needs at least {ROLLING_WINDOW + 12} months of data; '
                             f'this period has {n_months}.</div>')
@@ -691,16 +708,15 @@ with tab_costs:
             ("Breakeven vs benchmark", breakeven_text(breakeven_bench), "Where the lead disappears"),
         ]
         st.html('<div class="sec-row"><h3>Trading and fees</h3><span class="sec-note">'
-                f'{REBALANCING_LABELS[rebalancing]} rebalancing · trades on {trading["trades"]} rebalancing dates</span></div>'
+                f'{REBALANCING_LABELS[rebalancing]} rebalancing · '
+                + (f'trades on {trading["trades"]} rebalancing dates' if trading["trades"] else "no rebalancing trades")
+                + '</span></div>'
                 '<div class="kf"><div class="kf-grid five">' +
                 "".join(f'<div class="kf-c short"><div class="kf-l">{label}</div><div class="kf-v small">{value}</div>'
                         f'<div class="kf-r">{escape(note)}</div></div>' for label, value, note in cost_cells) +
                 "</div></div>")
         if trading["trades"] == 0:
-            reason = ("the portfolio is bought once and never rebalanced" if rebalancing == "Never (buy and hold)"
-                      else "a single holding never needs rebalancing" if len(assets) == 1
-                      else "the weights never moved away from their targets")
-            sentence = f"<b>No rebalancing trades.</b>Because {reason}, trading costs play no role here."
+            sentence = f"<b>No rebalancing trades.</b>Because {no_trades_reason}, trading costs play no role here."
         else:
             verdict_hold = ("rebalancing does not pay off even without costs" if breakeven_hold is None else
                             "rebalancing stays ahead even at 1,000 bps per trade" if breakeven_hold == float("inf")

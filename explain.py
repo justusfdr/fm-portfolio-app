@@ -150,10 +150,11 @@ def _sharpe(m: dict, b: dict, errors: dict, years: float, rf_average: float) -> 
 
 
 def _costs(trading: dict, cost_bps: float, trades_reason: str | None, fee_percent: float) -> str:
-    fee = (f" The fund fee of {fee_percent:.2f}% a year took another {percent(trading.get('fee_per_year', 0))}. "
-           "Taxes are not included." if fee_percent > 0 else " Fund fees and taxes are not included.")
+    fee = (f" The fund fee of {fee_percent:.2f}% a year was charged on top. Taxes are not included."
+           if fee_percent > 0 else " Fund fees and taxes are not included.")
     if trading["trades"] == 0:
-        return f"There were no rebalancing trades ({trades_reason}), so trading costs played no role." + fee
+        because = f" because {trades_reason}" if trades_reason else ""
+        return f"There were no rebalancing trades{because}, so trading costs played no role." + fee
     text = (f"To stay with the rule, about {percent(trading['turnover_per_year'], 0)} of the portfolio was "
             "sold and replaced each year")
     if cost_bps == 0:

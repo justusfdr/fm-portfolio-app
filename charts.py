@@ -121,7 +121,7 @@ def year_bars(yearly: pd.DataFrame, *, height: int = 210) -> alt.Chart:
                                                   tickColor=ZERO, labelFontSize=11),
                 scale=alt.Scale(paddingInner=0.3, paddingOuter=0.1)),
         xOffset=alt.XOffset("series:N", sort=names, scale=alt.Scale(paddingInner=0.08)),
-        y=alt.Y("value:Q", axis=_axis(".0%", ticks), scale=alt.Scale(domain=[ticks[0], ticks[-1]], nice=False)),
+        y=alt.Y("value:Q", axis=_axis(".1~%", ticks), scale=alt.Scale(domain=[ticks[0], ticks[-1]], nice=False)),
         color=alt.Color("series:N", legend=None, sort=names,
                         scale=alt.Scale(domain=names, range=[SERIES_COLORS[n] for n in names])),
         tooltip=[alt.Tooltip("year:O", title="Year"), alt.Tooltip("series:N", title="Series"),
