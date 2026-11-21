@@ -124,6 +124,11 @@ def fit_period(period: tuple[int, int], lowest: int, highest: int) -> tuple[int,
 
 monthly, tbill, data_notes = load_data()
 
+# Fixed limits of the period slider: every year in which the benchmarks and at least one holding have data
+SLIDER_YEARS = (min(full_years(monthly, [asset] + [b[0] for b in BENCHMARKS.values()])[0]
+                    for asset in strategy.TICKERS),
+                full_years(monthly, strategy.TICKERS + [b[0] for b in BENCHMARKS.values()])[1])
+
 prospectus_bench = BENCHMARKS[PROSPECTUS["benchmark"]][0]
 available = full_years(monthly, PROSPECTUS["assets"] + [prospectus_bench])
 if fit_period(PROSPECTUS["years"], *available) != PROSPECTUS["years"]:
@@ -142,12 +147,6 @@ if fit_period(PROSPECTUS["years"], *available) != PROSPECTUS["years"]:
 
 def reset_to_prospectus():
     for key, value in PROSPECTUS.items():
-        st.session_state[key] = value
-    st.session_state["reset_pending"] = True           # checked once after the widgets are drawn
-
-
-if "force_settings" in st.session_state:               # second pass of a reset, see below the sidebar
-    for key, value in st.session_state.pop("force_settings").items():
         st.session_state[key] = value
 
 
@@ -231,6 +230,8 @@ with st.sidebar:
                                   format="%.2f", key="rf_rate", bind=BIND, disabled=rf_source != CONSTANT)
 
     bench_ticker, bench_short, _ = BENCHMARKS[benchmark_name]
+    # The years with data for the chosen holdings and benchmark. The slider itself keeps fixed limits
+    # (SLIDER_YEARS); a widget whose limits change is rebuilt by Streamlit and loses its state.
     year_min, year_max = full_years(monthly, (assets or PROSPECTUS["assets"]) + [bench_ticker])
     st.session_state["year_bounds"] = (year_min, year_max)
     if "years" in st.session_state:                    # keep the chosen period inside the available years
@@ -239,17 +240,17 @@ with st.sidebar:
             st.session_state["years"] = fitted
     with period_slot:
         section("Period")
-        years = st.slider("Years included", year_min, year_max, fit_period(PROSPECTUS["years"], year_min, year_max),
-                          key="years", bind=BIND, help=f"At least {MIN_YEARS} years. The data allow "
-                                                       f"{year_min}–{year_max} for the chosen holdings and benchmark.")
-        st.caption("The Max, 10Y, 5Y and 3Y buttons above the chart set this range.")
+        years = st.slider("Years included", *SLIDER_YEARS, PROSPECTUS["years"], key="years", bind=BIND,
+                          help=f"At least {MIN_YEARS} years, within the years that have data for every chosen "
+                               "holding and the benchmark.")
+        st.caption(f"Data for the chosen holdings: {year_min}–{year_max}. The Max, 10Y, 5Y and 3Y buttons "
+                   "above the chart set this range.")
 
     st.html('<div class="side-h"></div>')
     st.caption(f"Settings are kept in the page address, so a scenario can be shared. "
                f"Code: [GitHub]({strategy.REPO_URL}).")
 
-if years[1] - years[0] + 1 < MIN_YEARS:                # possible only through a hand-edited link
-    years = fit_period(tuple(years), year_min, year_max)
+years = fit_period(tuple(years), year_min, year_max)   # a link or the slider may ask for years without data
 
 settings = {"cost": cost, "fee": fee, "rebalancing": rebalancing, "years": tuple(years), "assets": assets,
             "benchmark": benchmark_name, "rf_source": rf_source, "rf_rate": rf_rate,
@@ -282,13 +283,6 @@ def scenario_inputs(s: dict) -> dict:
 
 
 changes = changed_keys(settings)
-
-# A widget whose limits change during a reset (the period slider, when holdings come back) is
-# rebuilt and can pick up its old value from the page address. If anything is still off after a
-# reset, apply the prospectus values once more.
-if st.session_state.pop("reset_pending", False) and changes:
-    st.session_state["force_settings"] = {key: PROSPECTUS[key] for key in changes}
-    st.rerun()
 
 
 # ==========================================================================
@@ -631,17 +625,19 @@ with tab_risk:
                 if pd.Period(first, "M").year < year_min or pd.Period(last, "M").year > year_max:
                     continue                               # no data for this window
                 s, bb = bt.period_return(result["net"], first, last), bt.period_return(bench, first, last)
-                window = f"{pd.Period(first, 'M'):%b %Y} – {pd.Period(last, 'M'):%b %Y}"
+                start, end = pd.Period(first, "M"), pd.Period(last, "M")
+                window = (f"{start:%b}–{end:%b %Y}" if start.year == end.year else f"{start:%b %Y} – {end:%b %Y}")
                 label = f'<div class="tn">{escape(name)}</div><div class="tw">{window}</div>'
                 if s is None:
-                    srows.append([label, "", "", '<span class="tw">outside the selected period</span>'])
+                    srows.append([label, "", "", '<span class="tw out-note">not in period</span>'])
                     classes.append("out")
                 else:
                     srows.append([label, pct(s), pct(bb), signed_pp(s - bb)])
                     classes.append("")
             st.html('<div class="sec-row"><h3>Stress periods</h3></div>'
                     '<div class="sec-sub">Compound return over each crisis window.</div>' +
-                    (table(["Period", "Strategy", escape(bench_short), "vs benchmark"], srows, row_classes=classes)
+                    (table(["Period", "Strategy", escape(bench_short), "vs bench."], srows, row_classes=classes)
+                     .replace('<table class="tbl">', '<table class="tbl stress">')
                      if srows else '<div class="empty" style="height:120px">No crisis window in the data.</div>'))
 
         rolling = bt.rolling_alpha_beta(result["net"], bench, run["rf"], ROLLING_WINDOW)

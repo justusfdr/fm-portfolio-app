@@ -118,6 +118,9 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .tbl .r { text-align: right; white-space: nowrap; }
 .tbl .tn { font-weight: 500; white-space: nowrap; }
 .tbl .tw { white-space: nowrap; }
+.tbl.stress { table-layout: fixed; }
+.tbl.stress th:first-child { width: 42%; }
+.tbl.stress .tw.out-note { white-space: normal; }
 .tbl .tw { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
 .tbl .pos { color: var(--pos); } .tbl .neg { color: var(--neg); }
 .tbl .v1 { font-weight: 600; }
@@ -181,6 +184,6 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .st-key-band_top { flex-wrap: wrap !important; }
   .st-key-band_top > div:first-child { flex-basis: 100% !important; }
   .verdict span, .money span { display: inline; }
-  .verdict { height: 78px; }
   .money { height: 66px; }
 }
+@media (min-width: 701px) and (max-width: 1000px) { .verdict { height: 78px; } }
