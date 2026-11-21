@@ -1,0 +1,18 @@
+"""Save the data the app falls back on when Yahoo Finance or FRED cannot be reached.
+
+Run:  python update_snapshot.py
+The app always tries the live sources first; these files are only a backup.
+"""
+
+from datetime import date
+
+import backtest as bt
+import strategy
+
+if __name__ == "__main__":
+    today = date.today().isoformat()
+    tickers = strategy.TICKERS + list(strategy.BENCHMARKS.values())
+    monthly = bt.month_end_prices(bt.download_prices(tickers, strategy.DATA_FROM, today), today)
+    monthly.rename_axis("month").to_csv("data/prices_monthly.csv", float_format="%.6f")
+    bt.download_tbill().rename("TB3MS").rename_axis("month").to_csv("data/tb3ms.csv")
+    print(f"Saved {monthly.shape[1]} tickers, {monthly.index[0]:%b %Y} to {monthly.index[-1]:%b %Y}.")

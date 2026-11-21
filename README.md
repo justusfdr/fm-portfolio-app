@@ -1,14 +1,33 @@
 # Portfolio Strategy Backtest
 
-Interactive Streamlit app for the 2270 Financial Modeling group assignment. The user changes an
-assumption (assets, weights, rebalancing, transaction costs, period, risk-free rate) and sees the
-strategy's performance against its benchmark.
+Interactive Streamlit app for the 2270 Financial Modeling group assignment. It opens on the
+settings used in the investor prospectus. Changing an assumption (transaction cost, rebalancing,
+period, holdings, benchmark, risk-free rate) updates every number, and the page always shows how
+the result compares with the benchmark and with the prospectus settings.
 
-**Status: draft.** The strategy in `strategy.py` is a placeholder from Lecture 3 (1/n portfolio of
-US financial stocks against the S&P 500 total return index). The group's own strategy replaces it.
+**Status: the strategy is a placeholder.** `strategy.py` holds the Lecture 3 example (equal-weight
+portfolio of 15 US financial stocks against the S&P 500 total return index). The group's own
+strategy replaces it there; nothing else has to change.
 
 - Deployed app: _to be added_
 - Notebook: _to be added_
+
+## What the app shows
+
+- **Answer first:** one sentence comparing return and risk with the benchmark, six key figures
+  (return, volatility, Sharpe ratio, maximum drawdown, alpha with its standard error, beta) and
+  the growth of 1 invested.
+- **Measures:** the full table of performance measures and one plain-English sentence per measure.
+- **Investor view:** what 10,000 became, compound growth, worst year, longest time below a previous
+  high, calendar-year returns and drawdowns.
+- **Costs & rebalancing:** turnover, return lost to costs, breakeven costs, and a robustness grid of
+  rebalancing frequency × cost.
+- **Risk & exposure:** the split of the return into risk-free rate, market exposure and alpha,
+  rolling 60-month beta and alpha, and how much the result depends on single holdings.
+- **Method & data:** timing, costs, formulas, limitations, data checks and a CSV download.
+
+Every setting is kept in the address bar, so a link reproduces the exact view. "Reset to
+prospectus" returns to the prospectus settings.
 
 ## Run it locally
 
@@ -21,8 +40,9 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app opens at http://localhost:8501. It needs an internet connection: prices come from Yahoo
-Finance (`yfinance`) and the risk-free rate from FRED. No API key is required.
+The app opens at http://localhost:8501. Prices come from Yahoo Finance (`yfinance`) and the
+risk-free rate from FRED; no API key is needed. If either source cannot be reached, the app uses
+the saved copies in `data/` and says so on the page. Refresh them with `python update_snapshot.py`.
 
 Check the calculations:
 
@@ -34,37 +54,42 @@ python test_backtest.py
 
 | File | Purpose |
 |---|---|
-| `strategy.py` | The strategy: assets, benchmark, sample period and the weighting rule. Edit this file to change the strategy. |
-| `backtest.py` | Data download, month-by-month backtest and performance measures. Shared with the notebook so both report the same numbers. |
-| `app.py` | The Streamlit interface. Contains no calculations of its own. |
+| `strategy.py` | The strategy: name, assets, benchmarks, prospectus settings and the weighting rule. Edit this file to change the strategy. |
+| `backtest.py` | Data download, month-by-month backtest and performance measures. The notebook uses the same functions, so both report the same numbers. |
+| `app.py` | The Streamlit page. It calls `backtest.py` and contains no calculations of its own. |
+| `charts.py` | The Altair charts. |
+| `explain.py` | The sentences that explain the numbers. |
 | `test_backtest.py` | Checks of the engine against numbers worked out by hand. |
-| `requirements.txt` | Dependencies. |
+| `update_snapshot.py`, `data/` | Backup copy of the prices and T-bill rates. |
+| `.streamlit/config.toml` | Colours and fonts, light and dark mode. |
 
 ## Method
 
 - **Data.** Daily closing prices from Yahoo Finance, adjusted for splits and dividends, sampled on
-  the last trading day of each month. Monthly simple returns. Only months in which every asset and
-  the benchmark have a price are used.
-- **Timing.** Weights decided at a month-end are held from the following month, so no decision
-  uses information from the month it earns.
-- **Rebalancing.** Holdings are reset to the target weights on rebalancing dates and drift with
-  prices in between.
-- **Transaction costs.** Basis points times the value traded, including the first purchase.
-- **Performance measures.** Average return = 12 x mean monthly return; volatility = sqrt(12) x
-  standard deviation; Sharpe ratio on returns in excess of the risk-free rate; beta and alpha from
-  excess returns against the benchmark (beta not annualized); information ratio = annualized mean
-  return over the benchmark divided by tracking error.
+  the last trading day of each month. Monthly simple returns. Only months in which every holding
+  and the benchmark have a price are used; a gap inside the sample stops the backtest.
+- **Timing.** Weights decided at a month-end are held from the following month, so no decision uses
+  information from the month it earns. `test_backtest.py` also checks that the weighting rule gives
+  the same weights whether or not later prices exist.
+- **Rebalancing.** Holdings are reset to the target weights at calendar month-, quarter-, half-year-
+  or year-ends and drift with prices in between.
+- **Transaction costs.** Basis points of the amount bought or sold on each rebalancing trade. The
+  first purchase is not charged, as for the benchmark.
+- **Performance measures.** Average return = 12 × mean monthly return; volatility = √12 × standard
+  deviation; Sharpe ratio on returns above the risk-free rate (3-month T-bill); beta and alpha from
+  regressing excess returns on the benchmark's (beta not annualised); information ratio =
+  annualised mean return above the benchmark ÷ tracking error; maximum drawdown at month-ends.
+  Standard errors are shown for alpha and the Sharpe ratio.
 
 ## Deploy
 
-1. Push this repository to GitHub.
-2. On https://share.streamlit.io choose **Create app**, select the repository, branch `main` and
-   file `app.py`, set Python 3.12 under advanced settings, and deploy.
-3. Add the app URL and the repository URL to the prospectus and the notebook. Both must be
-   reachable without a login, so the repository has to be public at submission.
+1. Make the repository public (the graders must reach it without a login).
+2. On https://share.streamlit.io choose **Create app**, select this repository, branch `main` and
+   file `app.py`, and set Python 3.12 under *Advanced settings*.
+3. Add the app URL and the repository URL to the prospectus, the notebook and this README.
 
 ## Use of AI
 
 The app code is written with AI coding assistance (Claude Code). The strategy is chosen by the
-group, not by AI. The engine is checked with `test_backtest.py`; the comparison of the app's
-numbers with the notebook follows once the notebook exists.
+group, not by AI. The engine is checked with `test_backtest.py`; the app's numbers are compared with
+the notebook.

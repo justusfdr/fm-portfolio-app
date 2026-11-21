@@ -8,6 +8,9 @@ Conventions
   sampled on the last trading day of each month.
 - Returns: monthly simple returns.
 - Timing: weights decided at the end of month t are held during month t+1.
+- Costs: a share of the amount bought or sold, charged on rebalancing trades.
+  The first purchase is not charged, for the strategy or for the benchmark,
+  so both start on equal terms.
 - Annualisation: mean x 12, volatility x sqrt(12). Beta is not annualised.
 """
 
@@ -47,7 +50,11 @@ def download_prices(tickers: list[str], start: str, end: str) -> pd.DataFrame:
     if isinstance(close, pd.Series):
         close = close.to_frame(tickers[0])
     close.index = pd.DatetimeIndex(close.index).tz_localize(None)
-    return close.reindex(columns=tickers).dropna(how="all")
+    close = close.reindex(columns=tickers).dropna(how="all")
+    missing = [ticker for ticker in tickers if close[ticker].notna().sum() == 0]
+    if missing:
+        raise ValueError(f"Yahoo Finance returned no prices for: {', '.join(missing)}.")
+    return close
 
 
 def month_end_prices(daily: pd.DataFrame, end: str) -> pd.DataFrame:
@@ -59,6 +66,17 @@ def month_end_prices(daily: pd.DataFrame, end: str) -> pd.DataFrame:
     monthly = daily.groupby(daily.index.to_period("M")).last()
     monthly.index = monthly.index.to_timestamp(how="end").normalize()
     return monthly[monthly.index <= pd.Timestamp(end)]
+
+
+def sample_prices(monthly: pd.DataFrame, first_month: str, last_month: str) -> pd.DataFrame:
+    """Month-end prices for a sample whose returns run from `first_month` to `last_month`.
+
+    Months are written like "2011-01". The month-end before `first_month` is
+    included, because it is the starting value of the first monthly return.
+    """
+    months = monthly.index.to_period("M")
+    first, last = pd.Period(first_month, "M"), pd.Period(last_month, "M")
+    return monthly[(months >= first - 1) & (months <= last)]
 
 
 def download_tbill() -> pd.Series:
@@ -82,6 +100,23 @@ def monthly_risk_free(index: pd.DatetimeIndex, annual_rate: float = 0.0,
 # Backtest
 # --------------------------------------------------------------------------
 
+def rebalancing_dates(index: pd.DatetimeIndex, rebalance_every: int) -> np.ndarray:
+    """True for every month whose holdings were reset at the preceding month-end.
+
+    Rebalancing follows the calendar: quarterly means at the end of March, June,
+    September and December; annually means at the end of December. Use 1, 3, 6
+    or 12 months (or 0 for never). The first month is always a trading date,
+    because that is when the portfolio is bought.
+    """
+    trade_month = (index.month - 2) % 12 + 1          # calendar month in which the trade is made
+    if rebalance_every > 0:
+        is_rebalancing = np.array(trade_month % rebalance_every == 0)
+    else:
+        is_rebalancing = np.zeros(len(index), dtype=bool)
+    is_rebalancing[0] = True
+    return is_rebalancing
+
+
 def run_backtest(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Series,
                  rebalance_every: int = 1, cost_bps: float = 0.0
                  ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -91,50 +126,109 @@ def run_backtest(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Ser
     target_weights   weights decided at the END of month t, from information up to t
     rf               monthly risk-free return; any weight not invested earns it
     rebalance_every  months between rebalancing dates (0 = buy and hold)
-    cost_bps         cost per unit of portfolio value traded, in basis points
+    cost_bps         cost in basis points of the amount bought or sold when rebalancing
 
     Row t of `target_weights` is first held during month t+1. This one-month lag
     is what keeps future information out of the investment decision.
 
-    Returns (result, weights): `result` has the monthly gross and net return,
-    the cost paid and the value traded; `weights` are the weights held each month.
+    Returns (result, weights). `result` has the monthly return before costs
+    ("gross") and after costs ("net"), the cost paid and the amount traded.
+    `weights` are the weights at the end of each month, after prices have
+    moved and before any rebalancing trade.
     """
-    held_targets = target_weights.shift(1).reindex(returns.index)   # the one-month lag
-    if held_targets.iloc[0].isna().any():
-        raise ValueError("Target weights must exist for the month-end before the first return.")
+    held_targets = target_weights.shift(1).reindex(index=returns.index, columns=returns.columns)
+    cash_returns = rf.reindex(returns.index)
+    if returns.isna().any().any() or held_targets.isna().any().any() or cash_returns.isna().any():
+        raise ValueError("Returns, target weights and the risk-free rate must be complete for every "
+                         "month, and target weights must exist for the month-end before the first return.")
 
-    cost_rate = cost_bps / 10_000
-    weights = pd.Series(0.0, index=returns.columns)   # the investor starts in cash
-    rows, held = [], []
+    asset_returns = returns.to_numpy()
+    targets = held_targets.to_numpy()
+    is_rebalancing = rebalancing_dates(returns.index, rebalance_every)
 
-    for i, month in enumerate(returns.index):
-        is_rebalancing_date = i == 0 or (rebalance_every > 0 and i % rebalance_every == 0)
-        traded = 0.0
-        if is_rebalancing_date:
-            traded = (held_targets.loc[month] - weights).abs().sum()
-            weights = held_targets.loc[month].copy()
+    weights = np.zeros(returns.shape[1])
+    gross = np.zeros(len(returns))
+    traded = np.zeros(len(returns))
+    end_weights = np.zeros_like(asset_returns)
 
-        cost = traded * cost_rate
-        gross = (weights * returns.loc[month]).sum() + (1 - weights.sum()) * rf.loc[month]
-        net = (1 - cost) * (1 + gross) - 1            # the cost is paid before the month starts
-        rows.append({"gross": gross, "net": net, "cost": cost, "traded": traded})
-        held.append(weights)
+    for t in range(len(returns)):
+        if is_rebalancing[t]:
+            if t > 0:                                  # the first purchase is not charged
+                traded[t] = np.abs(targets[t] - weights).sum()
+            weights = targets[t].copy()
+        gross[t] = weights @ asset_returns[t] + (1 - weights.sum()) * cash_returns.iloc[t]
+        weights = weights * (1 + asset_returns[t]) / (1 + gross[t])   # weights drift with prices
+        end_weights[t] = weights
 
-        weights = weights * (1 + returns.loc[month]) / (1 + gross)   # weights drift with prices
+    result = pd.DataFrame({"gross": gross, "traded": traded}, index=returns.index)
+    result["cost"] = result["traded"] * cost_bps / 10_000
+    result["net"] = net_returns(result, cost_bps)
+    return result, pd.DataFrame(end_weights, index=returns.index, columns=returns.columns)
 
-    result = pd.DataFrame(rows, index=returns.index)
-    return result, pd.DataFrame(held, index=returns.index)
+
+def net_returns(result: pd.DataFrame, cost_bps: float) -> pd.Series:
+    """Monthly return after transaction costs, for any cost level.
+
+    The cost is paid out of the portfolio when trading, before the month's
+    return is earned. The trades themselves do not depend on the cost level, so
+    one backtest is enough to evaluate every cost level.
+    """
+    return (1 - result["traded"] * cost_bps / 10_000) * (1 + result["gross"]) - 1
+
+
+def evaluate_scenario(monthly: pd.DataFrame, target_weights, *, assets: list[str], benchmark: str,
+                      first_month: str, last_month: str, rebalancing: str, cost_bps: float,
+                      rf_annual: float = 0.0, tbill: pd.Series | None = None,
+                      parameters: dict | None = None) -> dict:
+    """Run the strategy for one set of assumptions and collect the results.
+
+    monthly          month-end prices of the assets and the benchmark
+    target_weights   the strategy's rule: function(prices, **parameters) returning the
+                     weights decided at each month-end
+    first_month, last_month   first and last month of returns, written like "2011-01"
+    rebalancing      a key of REBALANCE_MONTHS
+    rf_annual, tbill the risk-free rate: a constant per year, or the T-bill series if given
+
+    Only months in which every asset and the benchmark have a price are used.
+    """
+    columns = list(dict.fromkeys(assets + [benchmark]))
+    prices = sample_prices(monthly[columns].dropna(), first_month, last_month)
+    month_number = prices.index.year * 12 + prices.index.month
+    if (np.diff(month_number) != 1).any():
+        raise ValueError("A month is missing inside the price history of at least one ticker, "
+                         "so monthly returns cannot be calculated for this sample.")
+
+    returns = prices.pct_change().dropna()
+    rf = monthly_risk_free(returns.index, rf_annual, tbill)
+    targets = target_weights(prices[assets], **(parameters or {}))
+    result, weights = run_backtest(returns[assets], targets, rf,
+                                   REBALANCE_MONTHS[rebalancing], cost_bps)
+    bench = returns[benchmark]
+    return {
+        "prices": prices, "returns": returns, "rf": rf, "targets": targets,
+        "result": result, "weights": weights, "benchmark": bench,
+        "metrics": performance_metrics(result["net"], bench, rf),
+        "metrics_benchmark": performance_metrics(bench, bench, rf),
+        "errors": standard_errors(result["net"], bench, rf),
+        "trading": trading_summary(result),
+        "rf_average": MONTHS_PER_YEAR * rf.mean(),
+    }
 
 
 def growth_of_one(returns: pd.Series | pd.DataFrame, base_date: pd.Timestamp):
     """Cumulative value of 1 invested on `base_date` (the series starts at exactly 1)."""
+    base_date = pd.Timestamp(base_date)
+    if base_date >= returns.index[0]:
+        raise ValueError("The base date must lie before the first return.")
     wealth = (1 + returns).cumprod()
-    wealth.loc[pd.Timestamp(base_date)] = 1.0
+    wealth.loc[base_date] = 1.0
     return wealth.sort_index()
 
 
-def drawdown(returns: pd.Series | pd.DataFrame, base_date: pd.Timestamp):
-    """Percentage loss from the highest value reached so far (0 at a new high)."""
+def drawdown(returns: pd.Series | pd.DataFrame, base_date: pd.Timestamp | None = None):
+    """Percentage loss from the highest month-end value reached so far (0 at a new high)."""
+    if base_date is None:
+        base_date = returns.index[0] - pd.offsets.MonthEnd(1)
     wealth = growth_of_one(returns, base_date)
     return wealth / wealth.cummax() - 1
 
@@ -154,26 +248,144 @@ def performance_metrics(returns: pd.Series, benchmark: pd.Series, rf: pd.Series)
     tracking_error = np.sqrt(MONTHS_PER_YEAR) * active.std()
     information_ratio = (MONTHS_PER_YEAR * active.mean() / tracking_error
                          if tracking_error > 1e-12 else np.nan)
+    sharpe = (np.sqrt(MONTHS_PER_YEAR) * excess.mean() / excess.std()
+              if excess.std() > 1e-12 else np.nan)
 
     return pd.Series({
         "Annualized average return": MONTHS_PER_YEAR * returns.mean(),
         "Annualized volatility": np.sqrt(MONTHS_PER_YEAR) * returns.std(),
-        "Sharpe ratio": np.sqrt(MONTHS_PER_YEAR) * excess.mean() / excess.std(),
+        "Sharpe ratio": sharpe,
         "Beta": beta,
         "Alpha (annualized)": alpha,
         "Information ratio": information_ratio,
         "Tracking error (annualized)": tracking_error,
-        "Maximum drawdown": drawdown(returns, returns.index[0] - pd.offsets.MonthEnd(1)).min(),
+        "Maximum drawdown": drawdown(returns).min(),
+        "Compound growth per year": (1 + returns).prod() ** (MONTHS_PER_YEAR / len(returns)) - 1,
         "Final value of 1 invested": (1 + returns).prod(),
     })
 
 
+def standard_errors(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> pd.Series:
+    """Rough statistical uncertainty (one standard error) of three annualised measures.
+
+    Average return: volatility / sqrt(years).
+    Sharpe ratio:   sqrt((1 + monthly Sharpe^2 / 2) / months) x sqrt(12), which assumes
+                    independent monthly returns (Lo, 2002).
+    Alpha:          standard error of the intercept in the regression of the strategy's
+                    excess return on the benchmark's excess return, x 12.
+    """
+    months = len(returns)
+    excess = returns - rf
+    bench_excess = benchmark - rf
+
+    beta = excess.cov(bench_excess) / bench_excess.var()
+    alpha = excess.mean() - beta * bench_excess.mean()
+    residual = excess - alpha - beta * bench_excess
+    residual_variance = (residual ** 2).sum() / (months - 2)
+    benchmark_spread = ((bench_excess - bench_excess.mean()) ** 2).sum()
+    alpha_error = np.sqrt(residual_variance * (1 / months + bench_excess.mean() ** 2 / benchmark_spread))
+    monthly_sharpe = excess.mean() / excess.std()
+
+    return pd.Series({
+        "Annualized average return": np.sqrt(MONTHS_PER_YEAR) * returns.std() / np.sqrt(months / MONTHS_PER_YEAR),
+        "Sharpe ratio": np.sqrt(MONTHS_PER_YEAR) * np.sqrt((1 + monthly_sharpe ** 2 / 2) / months),
+        "Alpha (annualized)": MONTHS_PER_YEAR * alpha_error,
+    })
+
+
+def rolling_alpha_beta(returns: pd.Series, benchmark: pd.Series, rf: pd.Series,
+                       window: int = 60) -> pd.DataFrame:
+    """Alpha (annualised) and beta estimated on a moving window of `window` months."""
+    excess = returns - rf
+    bench_excess = benchmark - rf
+    beta = excess.rolling(window).cov(bench_excess) / bench_excess.rolling(window).var()
+    alpha = MONTHS_PER_YEAR * (excess.rolling(window).mean()
+                               - beta * bench_excess.rolling(window).mean())
+    return pd.DataFrame({"beta": beta, "alpha": alpha}).dropna()
+
+
+def calendar_year_returns(returns: pd.Series | pd.DataFrame):
+    """Compounded return of each calendar year. A year at the edge of the sample can be incomplete."""
+    return (1 + returns).groupby(returns.index.year).prod() - 1
+
+
+def longest_time_below_high(returns: pd.Series) -> int:
+    """Longest run of consecutive month-ends below a previous high."""
+    longest = current = 0
+    for is_below in drawdown(returns) < -1e-12:
+        current = current + 1 if is_below else 0
+        longest = max(longest, current)
+    return longest
+
+
+# --------------------------------------------------------------------------
+# Trading, costs and robustness
+# --------------------------------------------------------------------------
+
 def trading_summary(result: pd.DataFrame) -> dict:
-    """Turnover and cost figures. Turnover is one-way and excludes the first purchase."""
+    """Turnover and cost figures for the rebalancing trades.
+
+    Turnover is one-way: the share of the portfolio sold and replaced per year.
+    Costs are charged on both sides, on what is sold and on what is bought.
+    """
     years = len(result) / MONTHS_PER_YEAR
-    later_trades = result["traded"].iloc[1:]
     return {
-        "turnover_per_year": later_trades.sum() / 2 / years,
-        "cost_drag_per_year": MONTHS_PER_YEAR * (result["gross"].mean() - result["net"].mean()),
-        "rebalancing_dates": int((later_trades > 1e-12).sum()),
+        "turnover_per_year": result["traded"].sum() / 2 / years,
+        "cost_per_year": MONTHS_PER_YEAR * (result["gross"].mean() - result["net"].mean()),
+        "trades": int((result["traded"] > 1e-12).sum()),
     }
+
+
+def breakeven_cost_bps(result: pd.DataFrame, comparison: pd.Series,
+                       upper_bps: float = 1000.0) -> float | None:
+    """Cost level at which the strategy's final value falls to that of `comparison`.
+
+    `comparison` holds the monthly returns of the alternative, for example the
+    benchmark, or the same assets bought once and never rebalanced.
+    Returns None if the strategy is behind even without costs, and infinity if
+    it is still ahead at `upper_bps`.
+    """
+    comparison_value = (1 + comparison).prod()
+
+    def final_value(cost_bps: float) -> float:
+        return (1 + net_returns(result, cost_bps)).prod()
+
+    if final_value(0.0) <= comparison_value:
+        return None
+    if final_value(upper_bps) > comparison_value:
+        return np.inf
+    low, high = 0.0, upper_bps
+    for _ in range(50):                               # halve the interval until it is tiny
+        middle = (low + high) / 2
+        if final_value(middle) > comparison_value:
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
+def sensitivity_grid(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Series,
+                     benchmark: pd.Series, costs_bps: list[float]) -> pd.DataFrame:
+    """Performance measures for every combination of rebalancing frequency and cost level."""
+    rows = {}
+    for name, months in REBALANCE_MONTHS.items():
+        result, _ = run_backtest(returns, target_weights, rf, months)
+        for cost in costs_bps:
+            rows[(name, cost)] = performance_metrics(net_returns(result, cost), benchmark, rf)
+    grid = pd.DataFrame(rows).T
+    grid.index.names = ["rebalancing", "cost_bps"]
+    return grid
+
+
+def leave_one_out(monthly: pd.DataFrame, target_weights, **scenario) -> pd.DataFrame:
+    """Performance measures of the strategy with one asset removed at a time.
+
+    Takes the same arguments as `evaluate_scenario`. One row per removed asset:
+    it shows how much the result depends on a single holding.
+    """
+    rows = {}
+    for asset in scenario["assets"]:
+        others = [name for name in scenario["assets"] if name != asset]
+        rows[asset] = evaluate_scenario(monthly, target_weights,
+                                        **{**scenario, "assets": others})["metrics"]
+    return pd.DataFrame(rows).T

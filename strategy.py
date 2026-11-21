@@ -2,8 +2,8 @@
 
 EVERYTHING BELOW IS A PLACEHOLDER: the 1/n portfolio of large US financial
 stocks from Lecture 3, benchmarked on the S&P 500 total return index.
-Replace the constants and, if the rule is more than fixed weights, the body of
-`target_weights`.
+Replace the constants and the body of `target_weights`; the app and the
+notebook pick the changes up from here.
 """
 
 from __future__ import annotations
@@ -11,38 +11,49 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-GROUP_NAME = "Moodle group: TBD"
+# What the app shows in its title area and in its one-line summary
+NAME = "Placeholder strategy"
+TAGLINE = "Equal-weight portfolio of large US financial stocks, the Lecture 3 example"
+HOLDINGS = "15 US financial stocks, equal weights"
+GROUP_NAME = "Moodle group: to be added"
+CURRENCY = "USD"
+REPO_URL = "https://github.com/justusfdr/fm-portfolio-app"
+NOTEBOOK_URL = ""            # link to the Colab notebook, once it exists
 
-# Assets and benchmark, as Yahoo Finance tickers
+# Assets and benchmarks, as Yahoo Finance tickers. The first benchmark is the prospectus benchmark.
 TICKERS = ["JPM", "BAC", "WFC", "C", "GS", "MS", "BLK", "SCHW",
            "AXP", "V", "MA", "BX", "KKR", "CB", "PGR"]
-BENCHMARK = "^SP500TR"
+BENCHMARKS = {
+    "S&P 500 total return": "^SP500TR",
+    "US financial sector ETF (XLF)": "XLF",
+}
 
-# Sample period (both dates inclusive)
-START = "2010-12-01"
-END = "2025-12-31"
+# Sample period of the prospectus: returns from January of FIRST_YEAR to December of LAST_YEAR
+FIRST_YEAR = 2011
+LAST_YEAR = 2025
+# The app downloads prices from here on, so the user can also test other periods
+DATA_FROM = "2000-01-01"
 
-# Default implementation assumptions
-REBALANCING = "Monthly"
-COST_BPS = 10
+# Implementation assumptions of the prospectus
+REBALANCING = "Monthly"      # a key of backtest.REBALANCE_MONTHS
+COST_BPS = 10                # cost per unit of portfolio value traded, in basis points
 
-EQUAL = "Equal weight (1/n)"
-CUSTOM = "Custom fixed weights"
-WEIGHTING_RULES = [EQUAL, CUSTOM]
+# Strategy-specific assumptions the app lets the user change. Each entry becomes a slider
+# and is passed to target_weights() by name. The placeholder has none. Example:
+# PARAMETERS = {"lookback": {"label": "Lookback (months)", "min": 3, "max": 24, "step": 1,
+#                            "default": 12, "help": "Months of past returns used for the signal."}}
+PARAMETERS: dict[str, dict] = {}
 
 
-def target_weights(prices: pd.DataFrame, rule: str = EQUAL,
-                   custom_weights: dict[str, float] | None = None) -> pd.DataFrame:
-    """Target weights decided at each month-end.
+def target_weights(prices: pd.DataFrame, **parameters) -> pd.DataFrame:
+    """Target weights decided at each month-end, one column per asset in `prices`.
 
     Row t may only use prices up to and including month-end t. The backtest
     engine holds these weights from month t+1 onwards, so a rule written this
     way cannot look ahead.
+
+    Placeholder rule: the same weight for every asset (1/n), in every month.
     """
-    if rule == EQUAL:
-        weights = np.full(prices.shape[1], 1 / prices.shape[1])
-    else:
-        raw = pd.Series(custom_weights, dtype=float).reindex(prices.columns).fillna(0.0)
-        weights = (raw / raw.sum()).to_numpy()
-    return pd.DataFrame(np.tile(weights, (len(prices), 1)),
+    equal_weight = 1 / prices.shape[1]
+    return pd.DataFrame(np.full(prices.shape, equal_weight),
                         index=prices.index, columns=prices.columns)
