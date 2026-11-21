@@ -609,7 +609,7 @@ with tab_perf:
 
 with tab_risk:
     if tab_risk.open:
-        left, right = st.columns([1.55, 1], gap="large")
+        left, right = st.container(key="risk_top").columns([1.3, 1], gap="large")   # stacked below 1340 px
         with left:
             bench_episode = bt.drawdown_episode(bench)
             st.html('<div class="sec-row"><h3>Drawdown</h3><span class="stat">Max: strategy '
