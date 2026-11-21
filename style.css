@@ -190,6 +190,6 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 
 /* ---------- Risk tab: drawdown and stress table side by side only where the table fits */
 @media (max-width: 1340px) {
-  .st-key-risk_top [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  .st-key-risk_top [data-testid="stHorizontalBlock"] { flex-wrap: wrap; row-gap: 12px; }
   .st-key-risk_top [data-testid="stColumn"] { flex: 1 1 100% !important; min-width: 100%; }
 }
