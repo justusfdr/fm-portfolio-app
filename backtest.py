@@ -173,7 +173,8 @@ def net_returns(result: pd.DataFrame, cost_bps: float) -> pd.Series:
     return is earned. The trades themselves do not depend on the cost level, so
     one backtest is enough to evaluate every cost level.
     """
-    return (1 - result["traded"] * cost_bps / 10_000) * (1 + result["gross"]) - 1
+    cost = result["traded"] * cost_bps / 10_000
+    return result["gross"] - cost * (1 + result["gross"])   # = (1 - cost) x (1 + gross) - 1
 
 
 def evaluate_scenario(monthly: pd.DataFrame, target_weights, *, assets: list[str], benchmark: str,
@@ -200,7 +201,10 @@ def evaluate_scenario(monthly: pd.DataFrame, target_weights, *, assets: list[str
 
     returns = prices.pct_change().dropna()
     rf = monthly_risk_free(returns.index, rf_annual, tbill)
-    targets = target_weights(prices[assets], **(parameters or {}))
+    # The rule sees every price of the holdings up to the end of the sample, so rules that look
+    # back over past months have their history. The one-month lag in run_backtest keeps it honest.
+    history = monthly.loc[:prices.index[-1], assets].dropna()
+    targets = target_weights(history, **(parameters or {})).reindex(prices.index)
     result, weights = run_backtest(returns[assets], targets, rf,
                                    REBALANCE_MONTHS[rebalancing], cost_bps)
     bench = returns[benchmark]
@@ -238,7 +242,7 @@ def drawdown(returns: pd.Series | pd.DataFrame, base_date: pd.Timestamp | None =
 # --------------------------------------------------------------------------
 
 def performance_metrics(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> pd.Series:
-    """Performance measures from monthly returns, as defined in Lecture 3."""
+    """Performance measures from monthly simple returns, following the definitions of Lecture 3."""
     excess = returns - rf
     bench_excess = benchmark - rf
     active = returns - benchmark                      # return relative to the benchmark
@@ -281,7 +285,7 @@ def standard_errors(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> 
     beta = excess.cov(bench_excess) / bench_excess.var()
     alpha = excess.mean() - beta * bench_excess.mean()
     residual = excess - alpha - beta * bench_excess
-    residual_variance = (residual ** 2).sum() / (months - 2)
+    residual_variance = (residual ** 2).sum() / (months - 2) if months > 2 else np.nan
     benchmark_spread = ((bench_excess - bench_excess.mean()) ** 2).sum()
     alpha_error = np.sqrt(residual_variance * (1 / months + bench_excess.mean() ** 2 / benchmark_spread))
     monthly_sharpe = excess.mean() / excess.std()
@@ -302,6 +306,17 @@ def rolling_alpha_beta(returns: pd.Series, benchmark: pd.Series, rf: pd.Series,
     alpha = MONTHS_PER_YEAR * (excess.rolling(window).mean()
                                - beta * bench_excess.rolling(window).mean())
     return pd.DataFrame({"beta": beta, "alpha": alpha}).dropna()
+
+
+def asset_summary(returns: pd.DataFrame, weights: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame:
+    """Per holding: latest target weight, range of month-end weights, average return and volatility."""
+    return pd.DataFrame({
+        "Target (latest)": targets.iloc[-1],
+        "Lowest held": weights.min(),
+        "Highest held": weights.max(),
+        "Average return p.a.": MONTHS_PER_YEAR * returns.mean(),
+        "Volatility p.a.": np.sqrt(MONTHS_PER_YEAR) * returns.std(),
+    })
 
 
 def calendar_year_returns(returns: pd.Series | pd.DataFrame):

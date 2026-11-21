@@ -56,7 +56,7 @@ python test_backtest.py
 |---|---|
 | `strategy.py` | The strategy: name, assets, benchmarks, prospectus settings and the weighting rule. Edit this file to change the strategy. |
 | `backtest.py` | Data download, month-by-month backtest and performance measures. The notebook uses the same functions, so both report the same numbers. |
-| `app.py` | The Streamlit page. It calls `backtest.py` and contains no calculations of its own. |
+| `app.py` | The Streamlit page. All measures come from `backtest.py`; the page only compares and formats them. |
 | `charts.py` | The Altair charts. |
 | `explain.py` | The sentences that explain the numbers. |
 | `test_backtest.py` | Checks of the engine against numbers worked out by hand. |

@@ -141,6 +141,22 @@ def test_evaluate_scenario_matches_the_single_steps():
     assert np.allclose(run["metrics"].astype(float), expected.astype(float), equal_nan=True)
 
 
+def test_rules_that_look_back_get_the_price_history():
+    def momentum_like(prices):                                     # needs two earlier month-ends
+        signal = prices.pct_change(2)
+        return signal.div(signal.abs().sum(axis=1), axis=0).abs()
+    monthly = PRICES.assign(M=[50.0, 52, 51, 54, 56])
+    run = bt.evaluate_scenario(monthly, momentum_like, assets=["A", "B"], benchmark="M",
+                               first_month="2020-04", last_month="2020-05",
+                               rebalancing="Monthly", cost_bps=0)
+    assert len(run["returns"]) == 2 and not run["targets"].isna().any().any()
+
+
+def test_no_cost_means_no_difference():
+    result, _ = bt.run_backtest(RETURNS, SWITCH, NO_RF, rebalance_every=3, cost_bps=0)
+    assert (result["net"] == result["gross"]).all()                 # exactly, not just nearly
+
+
 def test_a_missing_month_inside_the_sample_is_refused():
     monthly = PRICES.assign(M=[50.0, 52, np.nan, 54, 56])           # the benchmark misses one month
     assert raises(bt.evaluate_scenario, monthly, strategy.target_weights, assets=["A", "B"],

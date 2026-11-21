@@ -61,25 +61,39 @@ def load_live_tbill(today: str) -> pd.Series:
 
 
 def load_data() -> tuple[pd.DataFrame, pd.Series, list[str]]:
-    """Month-end prices, the T-bill rate, and notes about any backup data used."""
+    """Month-end prices, the T-bill rate, and notes about any backup data used.
+
+    After a failed download the session uses the saved files until the page is reloaded,
+    so a slow or blocked source does not delay every click.
+    """
     tickers = tuple(strategy.TICKERS + list(strategy.BENCHMARKS.values()))
     today = date.today().isoformat()
     notes = []
-    try:
-        monthly = load_live_prices(tickers, strategy.DATA_FROM, today)
-    except Exception:
-        monthly = pd.read_csv(DATA / "prices_monthly.csv", index_col=0, parse_dates=True)
-        missing = [ticker for ticker in tickers if ticker not in monthly.columns]
-        if missing:
-            st.error(f"Yahoo Finance cannot be reached and the saved prices lack {', '.join(missing)}. "
-                     "Run `python update_snapshot.py` after changing the tickers in strategy.py.")
+
+    monthly, problem = None, st.session_state.get("prices_problem")
+    if problem is None:
+        try:
+            monthly = load_live_prices(tickers, strategy.DATA_FROM, today)
+        except Exception as error:
+            problem = st.session_state["prices_problem"] = str(error)
+    if monthly is None:
+        saved = pd.read_csv(DATA / "prices_monthly.csv", index_col=0, parse_dates=True)
+        unknown = [ticker for ticker in tickers if ticker not in saved.columns]
+        if unknown:                                    # most likely a new or mistyped ticker in strategy.py
+            st.error(f"No prices for {', '.join(unknown)}. Yahoo Finance said: {problem} "
+                     "Check the tickers in strategy.py, then run `python update_snapshot.py`.")
             st.stop()
-        monthly = monthly[list(tickers)]
-        notes.append(f"Yahoo Finance did not answer, so the prices saved up to "
-                     f"{monthly.index[-1]:%B %Y} are shown. Reload the page to try again.")
-    try:
-        tbill = load_live_tbill(today)
-    except Exception:
+        monthly = saved[list(tickers)]
+        notes.append(f"Yahoo Finance did not deliver the prices ({problem}), so the copy saved up to "
+                     f"{monthly.index[-1]:%B %Y} is shown. Reload the page to try again.")
+
+    tbill = None
+    if not st.session_state.get("tbill_problem"):
+        try:
+            tbill = load_live_tbill(today)
+        except Exception:
+            st.session_state["tbill_problem"] = True
+    if tbill is None:
         tbill = pd.read_csv(DATA / "tb3ms.csv", index_col=0, parse_dates=True).iloc[:, 0]
         notes.append("FRED did not answer, so the saved T-bill rates are used.")
     return monthly, tbill, notes
@@ -93,12 +107,33 @@ def full_years(monthly: pd.DataFrame, columns: list[str]) -> tuple[int, int]:
     return first, last
 
 
+def fit_period(period: tuple[int, int], lowest: int, highest: int) -> tuple[int, int]:
+    """Move a (first year, last year) pair inside the available years, at least MIN_YEARS long."""
+    first = min(max(period[0], lowest), highest)
+    last = max(min(period[1], highest), first)
+    if last - first + 1 < MIN_YEARS:
+        last = min(highest, first + MIN_YEARS - 1)
+        first = max(lowest, last - MIN_YEARS + 1)
+    return first, last
+
+
 monthly, tbill, data_notes = load_data()
+
+# The prospectus period must lie inside the data (for example, a year that has not ended yet)
+available = full_years(monthly, PROSPECTUS["assets"] + [strategy.BENCHMARKS[PROSPECTUS["benchmark"]]])
+if fit_period(PROSPECTUS["years"], *available) != PROSPECTUS["years"]:
+    data_notes.append(f"strategy.py sets the period {PROSPECTUS['years'][0]}–{PROSPECTUS['years'][1]}, but "
+                      f"complete years of data cover {available[0]}–{available[1]}; that range is used.")
+    PROSPECTUS["years"] = fit_period(PROSPECTUS["years"], *available)
 
 
 # ==========================================================================
 # Settings: the sidebar, the starter buttons and the reset
 # ==========================================================================
+
+for key, value in PROSPECTUS.items():                 # start from the prospectus settings
+    st.session_state.setdefault(key, value)
+
 
 def reset_to_prospectus():
     for key, value in PROSPECTUS.items():
@@ -110,57 +145,51 @@ def apply(**changes):
         st.session_state[key] = value
 
 
-# The period slider depends on which holdings and benchmark are chosen (they are set lower down,
-# so their latest values are read from the session state here).
-chosen_assets = st.session_state.get("assets", PROSPECTUS["assets"]) or PROSPECTUS["assets"]
-chosen_benchmark = strategy.BENCHMARKS[st.session_state.get("benchmark", PROSPECTUS["benchmark"])]
-year_min, year_max = full_years(monthly, chosen_assets + [chosen_benchmark])
-if "years" in st.session_state:                       # keep the chosen period inside what is available
-    low, high = st.session_state["years"]
-    st.session_state["years"] = (min(max(low, year_min), year_max), max(min(high, year_max), year_min))
-
 with st.sidebar:
     st.header("Assumptions")
     st.caption("Change one and every number on the page updates.")
 
     parameters = {}
     for name, spec in strategy.PARAMETERS.items():
-        parameters[name] = st.slider(spec["label"], spec["min"], spec["max"], spec["default"],
-                                     spec.get("step", 1), key=f"p_{name}", help=spec.get("help"), bind=BIND)
+        parameters[name] = st.slider(spec["label"], spec["min"], spec["max"], step=spec.get("step"),
+                                     key=f"p_{name}", help=spec.get("help"), bind=BIND)
 
     cost = st.slider(
-        "Transaction cost", 0, 100, PROSPECTUS["cost"], 5, format="%d bps", key="cost", bind=BIND,
+        "Transaction cost", 0, 100, step=5, format="%d bps", key="cost", bind=BIND,
         help="Charged on every rebalancing trade, as a share of the amount bought or sold. "
              "100 bps = 1%. The first purchase is not charged, as for the benchmark.")
     rebalancing = st.segmented_control(
-        "Rebalancing", list(bt.REBALANCE_MONTHS), default=PROSPECTUS["rebalancing"], required=True,
-        format_func=SHORT_REBALANCING.get, key="rebalancing", bind=BIND, width="stretch",
+        "Rebalancing", list(bt.REBALANCE_MONTHS), required=True, format_func=SHORT_REBALANCING.get,
+        key="rebalancing", bind=BIND, width="stretch",
         help="How often the holdings are reset to their target weights: every month-end (1M), "
              "quarter-end (3M), June and December (6M) or December (12M). Never: buy once and let "
              "the weights drift with prices.")
-    years = st.slider(
-        "Period", year_min, year_max,
-        (max(PROSPECTUS["years"][0], year_min), min(PROSPECTUS["years"][1], year_max)),
-        key="years", bind=BIND,
-        help="Calendar years of monthly returns. The data allow "
-             f"{year_min} to {year_max} for the chosen holdings and benchmark.")
+    period_slot = st.container()                       # filled below, once holdings and benchmark are known
 
     with st.expander("More assumptions", icon=":material/tune:"):
         assets = st.multiselect(
-            "Holdings", strategy.TICKERS, default=PROSPECTUS["assets"], key="assets", bind=BIND,
+            "Holdings", strategy.TICKERS, key="assets", bind=BIND,
             help="Remove holdings to see how much the result depends on them. "
                  "The weighting rule is applied to the holdings that remain.")
         benchmark_name = st.selectbox(
             "Benchmark", list(strategy.BENCHMARKS), key="benchmark", bind=BIND,
             help="Alpha, beta, information ratio and every comparison are measured against it.")
         rf_source = st.segmented_control(
-            "Risk-free rate", [TBILL, CONSTANT], default=TBILL, required=True, key="rf_source",
-            bind=BIND, width="stretch",
+            "Risk-free rate", [TBILL, CONSTANT], required=True, key="rf_source", bind=BIND, width="stretch",
             help="Used for the Sharpe ratio and alpha. The T-bill rate comes from FRED (series TB3MS).")
         rf_rate = PROSPECTUS["rf_rate"]
         if rf_source == CONSTANT:
-            rf_rate = st.number_input("Constant rate (% per year)", 0.0, 10.0, PROSPECTUS["rf_rate"], 0.25,
-                                      key="rf_rate", bind=BIND)
+            rf_rate = st.number_input("Constant rate (% per year)", 0.0, 10.0, step=0.25, key="rf_rate",
+                                      bind=BIND)
+
+    # The available years depend on the holdings and the benchmark
+    year_min, year_max = full_years(monthly, (assets or PROSPECTUS["assets"]) + [strategy.BENCHMARKS[benchmark_name]])
+    st.session_state["years"] = fit_period(tuple(st.session_state["years"]), year_min, year_max)
+    with period_slot:
+        years = st.slider(
+            "Period", year_min, year_max, key="years", bind=BIND,
+            help=f"Calendar years of monthly returns, at least {MIN_YEARS}. The data allow {year_min} to "
+                 f"{year_max} for the chosen holdings and benchmark.")
 
     st.space("small")
     st.caption(f"Data: Yahoo Finance and FRED, month-end values. Calculations: "
@@ -188,7 +217,10 @@ def describe_changes(current: dict) -> list[str]:
                        f"(prospectus {p['years'][0]}–{p['years'][1]})")
     if sorted(current["assets"]) != sorted(p["assets"]):
         removed = [a for a in p["assets"] if a not in current["assets"]]
-        changes.append(f"Without **{', '.join(removed)}**" if removed else "Holdings changed")
+        if len(current["assets"]) <= len(removed):
+            changes.append(f"Only **{', '.join(current['assets'])}**")
+        else:
+            changes.append(f"Without **{', '.join(removed)}**")
     if current["benchmark"] != p["benchmark"]:
         changes.append(f"Benchmark **{current['benchmark']}**")
     if (current["rf_source"], current["rf_rate"] if current["rf_source"] == CONSTANT else None) != \
@@ -267,6 +299,18 @@ n_months, n_years = len(returns), len(returns) / 12
 theme = "dark" if getattr(st.context.theme, "type", None) == "dark" else "light"
 period_text = f"{returns.index[0]:%b %Y} – {returns.index[-1]:%b %Y}"
 bench_ticker = strategy.BENCHMARKS[benchmark_name]
+trading = run["trading"]
+if trading["trades"] > 0:
+    no_trades_reason = None
+elif rebalancing == "Never (buy and hold)":
+    no_trades_reason = "the portfolio is bought once and never rebalanced"
+elif len(assets) == 1:
+    no_trades_reason = "a single holding never needs rebalancing"
+else:
+    no_trades_reason = "the weights never moved away from their targets"
+same_period = bool(changes) and base["returns"].index.equals(returns.index)
+same_strategy = same_period and (base["result"]["net"] - result["net"]).abs().max() < 1e-12
+other_benchmark = benchmark_name != PROSPECTUS["benchmark"]
 
 
 # ==========================================================================
@@ -284,10 +328,12 @@ def tile(label: str, value: str, delta: float | None = None, unit: str = "pp", d
     if delta is None:
         st.metric(label, value, help=help, border=True, height="stretch", width="stretch")
         return
-    text = f"{delta:+.{digits}f} {unit}".strip() if delta != 0 else f"±{0:.{digits}f} {unit}".strip()
-    color = "off" if delta == 0 else ("inverse" if inverse else "normal")
-    st.metric(label, value, text, delta_color=color, help=help, border=True, height="stretch",
-              width="stretch")
+    if delta == 0:
+        st.metric(label, value, f"±{0:.{digits}f} {unit}".strip(), delta_color="off", delta_arrow="off",
+                  help=help, border=True, height="stretch", width="stretch")
+        return
+    st.metric(label, value, f"{delta:+.{digits}f} {unit}".strip(), delta_color="inverse" if inverse else "normal",
+              help=help, border=True, height="stretch", width="stretch")
 
 
 def diff(measure: str, digits: int, scale: float = 100) -> float:
@@ -305,9 +351,6 @@ with st.grid(6, min_column_width=138, gap="small"):
     tile("Sharpe ratio", ex.number(m["Sharpe ratio"]), diff("Sharpe ratio", 2, 1), unit="", digits=2,
          help="Average return above the risk-free rate per unit of volatility. "
               f"Benchmark: {ex.number(b['Sharpe ratio'])}.")
-    tile("Max drawdown", ex.percent(m["Maximum drawdown"]), diff("Maximum drawdown", 1),
-         help="Largest fall from a previous high, at month-ends. "
-              f"Benchmark: {ex.percent(b['Maximum drawdown'])}.")
     st.metric("Alpha p.a.", ex.percent(m["Alpha (annualized)"], sign=True),
               f"± {ex.percent(se['Alpha (annualized)'])} s.e.", delta_color="off", delta_arrow="off",
               border=True, height="stretch", width="stretch",
@@ -316,31 +359,36 @@ with st.grid(6, min_column_width=138, gap="small"):
     st.metric("Beta", ex.number(m["Beta"]), border=True, height="stretch", width="stretch",
               help="Average move of the strategy when the benchmark moves by 1% (the benchmark's beta is 1). "
                    "Not annualised.")
+    st.metric("Information ratio", ex.number(m["Information ratio"]), border=True, height="stretch",
+              width="stretch",
+              help="Average return above the benchmark ÷ tracking error (how far the strategy's returns "
+                   f"deviate from the benchmark's: {ex.percent(m['Tracking error (annualized)'])} a year).")
 
 st.caption(f"Arrows: difference to the benchmark, whose average return was "
-           f"{ex.percent(b['Annualized average return'])}, volatility {ex.percent(b['Annualized volatility'])}, "
-           f"Sharpe ratio {ex.number(b['Sharpe ratio'])} and maximum drawdown "
-           f"{ex.percent(b['Maximum drawdown'])}. {n_months} monthly returns.")
+           f"{ex.percent(b['Annualized average return'])}, volatility {ex.percent(b['Annualized volatility'])} "
+           f"and Sharpe ratio {ex.number(b['Sharpe ratio'])}. Maximum drawdown "
+           f"{ex.percent(m['Maximum drawdown'])} (benchmark {ex.percent(b['Maximum drawdown'])}). "
+           f"{n_months} monthly returns.")
 if changes:
     bm = base["metrics"]
-    st.caption(":material/description: With the prospectus settings: "
+    st.caption(":material/description: With the prospectus settings"
+               + (f" (against the {PROSPECTUS['benchmark']})" if other_benchmark else "") + ": "
                f"average return {ex.percent(bm['Annualized average return'])} · "
                f"volatility {ex.percent(bm['Annualized volatility'])} · Sharpe ratio {ex.number(bm['Sharpe ratio'])} · "
-               f"max drawdown {ex.percent(bm['Maximum drawdown'])} · alpha "
-               f"{ex.percent(bm['Alpha (annualized)'], sign=True)} · beta {ex.number(bm['Beta'])}")
+               f"alpha {ex.percent(bm['Alpha (annualized)'], sign=True)} · beta {ex.number(bm['Beta'])} · "
+               f"information ratio {ex.number(bm['Information ratio'])}")
 
 st.subheader("Growth of 1 invested")
 growth = bt.growth_of_one(pd.DataFrame({"Strategy": result["net"], "Benchmark": bench}), start_date)
-same_period = changes and base["returns"].index.equals(returns.index)
-if same_period:
+if same_period and not same_strategy:
     growth["Prospectus settings"] = bt.growth_of_one(base["result"]["net"], start_date)
 st.altair_chart(charts.line_chart(growth, COLORS, y_title="Value of 1 invested", y_format=".2f",
                                   dashed=("Prospectus settings",), end_points=True, height=340),
                 width="stretch")
 caption = (f"Both start at 1 on {start_date:%d %b %Y} and end at {ex.number(growth['Strategy'].iloc[-1])} "
-           f"(strategy, after costs) and {ex.number(growth['Benchmark'].iloc[-1])} (benchmark, an index "
-           "that pays no costs).")
-if same_period:
+           f"(strategy, after costs) and {ex.number(growth['Benchmark'].iloc[-1])} (benchmark, no trading "
+           "costs charged).")
+if same_period and not same_strategy:
     caption += " Dashed: the strategy with the prospectus settings."
 elif changes and not base["returns"].index.equals(returns.index):
     caption += " The prospectus line is not drawn because your period differs."
@@ -385,19 +433,22 @@ with tab_measures:
                           for name, values in columns.items()},
                          index=[label for label, _, _ in MEASURES])
     table.loc[["Alpha p.a.", "Information ratio", "Tracking error p.a."], "Benchmark"] = "–"
-    if changes and not base["returns"].index.equals(returns.index):
+    if changes and not same_period:
         st.caption("The prospectus column covers the prospectus period, the others your period.")
+    if changes and other_benchmark:
+        st.caption(f"The prospectus column is measured against the {PROSPECTUS['benchmark']}.")
     st.table(table, border="horizontal")
     st.caption(f"{period_text}, {n_months} monthly returns. Averages × 12, volatilities × √12; beta is not "
-               f"annualised. Risk-free rate: {'3-month T-bill' if rf_source == TBILL else f'{rf_rate:.2f}%'} "
-               f"({ex.percent(run['rf_average'])} a year on average).")
+               "annualised. Risk-free rate: " + (f"3-month T-bill, {ex.percent(run['rf_average'])} a year on "
+                                                 "average." if rf_source == TBILL else f"{rf_rate:.2f}% a year."))
 
     st.subheader("What the numbers mean")
     worst_month = bt.drawdown(result["net"]).idxmin()
     with st.container(width=880):
         for title, sentence in ex.interpretations(
                 m, b, se, run["trading"], years=n_years, rf_average=run["rf_average"], cost_bps=cost,
-                worst_month=f"{worst_month:%B %Y}", months_below=bt.longest_time_below_high(result["net"])):
+                worst_month=f"{worst_month:%B %Y}", months_below=bt.longest_time_below_high(result["net"]),
+                trades_reason=no_trades_reason):
             st.markdown(f"**{title}.** {sentence}")
 
 with tab_investor:
@@ -413,7 +464,7 @@ with tab_investor:
                   f"benchmark {ex.percent(b['Compound growth per year'])}", delta_color="off",
                   delta_arrow="off", border=True, height="stretch", width="stretch")
         st.metric("Worst calendar year", f"{ex.percent(yearly['Strategy'].min())} in {worst_year}",
-                  f"benchmark {ex.percent(yearly.loc[worst_year, 'Benchmark'])}", delta_color="off",
+                  f"benchmark that year {ex.percent(yearly.loc[worst_year, 'Benchmark'])}", delta_color="off",
                   delta_arrow="off", border=True, height="stretch", width="stretch")
         st.metric("Longest time below a high", f"{bt.longest_time_below_high(result['net'])} months",
                   f"benchmark {bt.longest_time_below_high(bench)} months", delta_color="off",
@@ -434,7 +485,6 @@ with tab_investor:
                "today's knowledge. Past performance does not predict future returns.")
 
 with tab_costs:
-    trading = run["trading"]
     hold = bt.evaluate_scenario(monthly, strategy.target_weights,
                                 **{**scenario_inputs(settings), "rebalancing": "Never (buy and hold)"})
     breakeven_hold = bt.breakeven_cost_bps(result, hold["result"]["net"])
@@ -456,13 +506,14 @@ with tab_costs:
                   border=True, height="stretch", width="stretch",
                   help="Cost per trade at which rebalancing ends level with buying the same holdings once "
                        "and never trading again.")
-        st.metric("Breakeven vs. benchmark", breakeven_text(breakeven_bench), border=True,
+        st.metric("Breakeven vs. benchmark", breakeven_text(breakeven_bench) if trading["trades"] else "–",
+                  border=True,
                   height="stretch", width="stretch",
                   help="Cost per trade at which the strategy's final value falls to the benchmark's.")
 
     if trading["trades"] == 0:
-        st.markdown("Without rebalancing the portfolio is bought once and never traded, so trading costs "
-                    "play no role. Its weights drift with prices (see *Risk & exposure*).")
+        st.markdown(f"There are no rebalancing trades because {no_trades_reason}, so trading costs play no "
+                    "role here.")
     else:
         st.markdown(
             f"Rebalancing {REBALANCING_WORDS[rebalancing]} at **{cost} bps** per trade, the strategy trades "
@@ -480,15 +531,16 @@ with tab_costs:
         default="Return vs benchmark", required=True, key="grid_measure", label_visibility="collapsed")
     costs = sorted({0, 10, 25, 50, 100, cost, PROSPECTUS["cost"]})
     grid = bt.sensitivity_grid(returns[assets], run["targets"], run["rf"], bench, costs)
-    key, fmt, limit = {
-        "Return vs benchmark": ("Annualized average return", "+.1%", 0.05),
-        "Sharpe ratio vs benchmark": ("Sharpe ratio", "+.2f", 0.3),
-        "Alpha": ("Alpha (annualized)", "+.1%", 0.05),
+    key, scale, digits, limit = {                     # cells in pp (returns, alpha) or in Sharpe units
+        "Return vs benchmark": ("Annualized average return", 100, 1, 5.0),
+        "Sharpe ratio vs benchmark": ("Sharpe ratio", 1, 2, 0.3),
+        "Alpha": ("Alpha (annualized)", 100, 1, 5.0),
     }[measure]
+    fmt = f"+.{digits}f"
     values = grid[key].astype(float).unstack("cost_bps").reindex(list(bt.REBALANCE_MONTHS))
     if measure != "Alpha":
         values = values - b[key]
-    values = values.round(2 if fmt.endswith("f") else 3) + 0.0     # + 0.0 turns -0.00 into 0.00
+    values = (values * scale).round(digits) + 0.0     # + 0.0 turns -0.0 into 0.0
     values.index = [SHORT_REBALANCING[r] for r in values.index]
     values.columns = [f"{c:g} bps" for c in values.columns]
     st.altair_chart(charts.heatmap(
@@ -496,12 +548,19 @@ with tab_costs:
         current=(SHORT_REBALANCING[rebalancing], f"{cost:g} bps"),
         reference=(SHORT_REBALANCING[PROSPECTUS["rebalancing"]], f"{PROSPECTUS['cost']:g} bps")
         if same_period or not changes else None), width="stretch")
-    ahead = int((values > 0).sum().sum())
-    st.caption(f"Ahead of the benchmark in {ahead} of {values.size} combinations. Blue: ahead, red: behind. "
-               "Solid outline: your settings; dashed: the prospectus. This is a robustness check, not an "
-               "optimiser: picking the best cell after the fact is data snooping, and its result would not "
-               f"be expected to repeat. With {n_years:.0f} years of data a Sharpe ratio is uncertain by about "
-               f"±{ex.number(se['Sharpe ratio'])}.")
+    positive = int((values > 0).sum().sum())
+    reading = {
+        "Return vs benchmark": f"Average return minus the benchmark's, in percentage points a year. Higher in "
+                               f"{positive} of {values.size} combinations.",
+        "Sharpe ratio vs benchmark": f"Sharpe ratio minus the benchmark's. Higher in {positive} of {values.size} "
+                                     f"combinations; a Sharpe ratio is uncertain by about "
+                                     f"±{ex.number(se['Sharpe ratio'])} here.",
+        "Alpha": f"Alpha in percent a year (positive in {positive} of {values.size} combinations); one standard "
+                 f"error is about {ex.percent(se['Alpha (annualized)'])}.",
+    }[measure]
+    st.caption(f"{reading} Blue: above zero, red: below. Solid outline: your settings; dashed: the prospectus. "
+               "This is a robustness check, not an optimiser: picking the best cell after the fact is data "
+               "snooping, and its result would not be expected to repeat.")
 
 with tab_risk:
     st.markdown(ex.return_split(m, b, run["rf_average"]))
@@ -534,14 +593,7 @@ with tab_risk:
                    "bar to the left means the result relies on that holding.")
 
     st.subheader("Weights")
-    held = run["weights"]
-    weights = pd.DataFrame({
-        "Target (latest)": run["targets"].iloc[-1],
-        "Lowest held": held.min(),
-        "Highest held": held.max(),
-        "Average return p.a.": 12 * returns[assets].mean(),
-        "Volatility p.a.": 12 ** 0.5 * returns[assets].std(),
-    })
+    weights = bt.asset_summary(returns[assets], run["weights"], run["targets"])
     st.dataframe(weights.style.format("{:.1%}"), width="stretch")
     st.caption("Lowest and highest weight at month-ends, before rebalancing: between rebalancing dates the "
                "weights drift with prices. Asset returns are before costs.")
@@ -568,13 +620,12 @@ with tab_method:
     with right:
         st.subheader("Data")
         st.markdown(f"""
-Prices: Yahoo Finance through the `yfinance` API, daily closes adjusted for splits and dividends, sampled on the last trading day of each month. Benchmark: {benchmark_name} (`{bench_ticker}`). Sample: **{period_text}**, {n_months} monthly returns; only months in which every holding and the benchmark have a price are used.
+Prices: Yahoo Finance through the `yfinance` API, daily closes adjusted for splits and dividends, sampled on the last trading day of each month; monthly simple returns (not log returns). Benchmark: {benchmark_name} (`{bench_ticker}`). Sample: **{period_text}**, {n_months} monthly returns; only months in which every holding and the benchmark have a price are used.
 """)
         checks = monthly[assets + [bench_ticker]]
         st.dataframe(pd.DataFrame({
             "First price": checks.apply(lambda s: f"{s.first_valid_index():%b %Y}"),
             "Last price": checks.apply(lambda s: f"{s.last_valid_index():%b %Y}"),
-            "Months in sample": returns[assets + [bench_ticker]].notna().sum(),
         }), width="stretch", height=280)
         export = pd.DataFrame({"strategy_after_costs": result["net"], "strategy_before_costs": result["gross"],
                                "benchmark": bench, "risk_free": run["rf"]}).rename_axis("month")
@@ -586,7 +637,8 @@ Prices: Yahoo Finance through the `yfinance` API, daily closes adjusted for spli
             links.append(f"[Notebook]({strategy.NOTEBOOK_URL})")
         st.markdown(" · ".join(links))
         st.caption("Built with AI coding assistance (Claude Code). The strategy was chosen by the group; the "
-                   "calculations are checked by test_backtest.py and against the notebook.")
+                   "calculations are checked by test_backtest.py"
+                   + (" and against the notebook." if strategy.NOTEBOOK_URL else "."))
 
 st.divider()
 st.caption(f"Backtest on historical data, before fund fees and taxes. Past performance does not predict future "

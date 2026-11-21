@@ -63,5 +63,3 @@ chartDivergingColors = ["#e66767", "#c95556", "#a54445", "#6b3536", "#383835", "
 backgroundColor = "#181c22"
 secondaryBackgroundColor = "#232932"
 
-[global]
-disableWidgetStateDuplicationWarning = true

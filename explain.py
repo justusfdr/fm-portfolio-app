@@ -68,12 +68,9 @@ def verdict(strategy: dict, benchmark: dict) -> tuple[str, str]:
     first = compare(ret, "More return than the benchmark", "Less return than the benchmark",
                     "The same return as the benchmark")
     second = compare(risk, "with more risk", "with less risk", "with the same risk")
-    if abs(sharpe) <= 0.05:
-        per_risk = "Per unit of risk it earned about the same"
-    else:
-        per_risk = "Per unit of risk it earned " + compare(sharpe, "more", "less", "the same")
-    detail = (f"{per_risk}: Sharpe ratio {number(strategy['Sharpe ratio'])} against "
-              f"{number(benchmark['Sharpe ratio'])}.")
+    per_risk = compare(sharpe, "more", "less", "the same")
+    detail = (f"Per unit of risk it earned {per_risk}: Sharpe ratio {number(strategy['Sharpe ratio'])} "
+              f"against {number(benchmark['Sharpe ratio'])}.")
     return f"{first}, {second}.", detail
 
 
@@ -81,65 +78,117 @@ def verdict(strategy: dict, benchmark: dict) -> tuple[str, str]:
 # What each measure means for an investor
 # --------------------------------------------------------------------------
 
+def _average_return(m: dict, b: dict, active: float) -> str:
+    text = f"In an average year the strategy returned {percent(m['Annualized average return'])} after costs"
+    if active == 0:
+        text += f", the same as the benchmark."
+    else:
+        text += (f", {points(abs(active)).lstrip('+')} {compare(active, 'above', 'below', '')} the "
+                 f"benchmark's {percent(b['Annualized average return'])}.")
+    compound = m["Compound growth per year"]
+    if round(compound, 3) < round(m["Annualized average return"], 3):
+        text += (f" Because losses weigh more than gains when returns compound, the money actually grew "
+                 f"by {percent(compound)} a year.")
+    else:
+        text += f" Compounded, the money grew by {percent(compound)} a year."
+    return text
+
+
+def _beta(beta: float) -> str:
+    rounded = round(beta, 2)
+    if rounded < 0:
+        return (f"When the benchmark rose by 1%, the strategy moved by about {number(abs(beta))}% in the "
+                "opposite direction on average: it partly offset market moves. Beta is an average "
+                "sensitivity, not a measure of total risk.")
+    risk = compare(rounded - 1, "more market risk than", "less market risk than", "as much market risk as")
+    return (f"When the benchmark moved by 1%, the strategy moved by about {number(beta)}% in the same "
+            f"direction on average, so it carried {risk} the benchmark. Beta is an average sensitivity, "
+            "not a measure of total risk.")
+
+
+def _alpha(alpha: float, alpha_error: float) -> str:
+    rounded = round(alpha, 3)
+    if rounded == 0:
+        text = "After allowing for that market exposure, nothing was left over: alpha is about zero."
+    else:
+        text = (f"After allowing for that market exposure, the strategy returned {percent(abs(alpha))} a year "
+                f"{compare(rounded, 'more', 'less', '')} than a mix of benchmark and cash with the same beta.")
+    clear = abs(alpha) > 2 * alpha_error
+    return (text + f" The estimate is uncertain by about ±{percent(alpha_error)} (one standard error), so it "
+            + ("is clearly different from zero." if clear
+               else "cannot be told apart from zero: it is no evidence of skill."))
+
+
+def _information_ratio(m: dict, b: dict, active: float, rf_average: float) -> str:
+    te = percent(m["Tracking error (annualized)"])
+    if active == 0:
+        text = f"The strategy matched the benchmark's average return while deviating from it by {te} a year"
+    else:
+        text = (f"The strategy {compare(active, 'beat', 'lagged', '')} the benchmark by "
+                f"{points(abs(active)).lstrip('+')} a year while deviating from it by {te} a year")
+    text += f" (tracking error): an information ratio of {number(m['Information ratio'])}."
+    market_rose = b["Annualized average return"] > rf_average
+    if m["Beta"] > 1.1 and active > 0 and market_rose:
+        text += (f" With a beta of {number(m['Beta'])} in a rising market, part of this lead comes from "
+                 "extra market exposure rather than skill; alpha shows what is left.")
+    elif m["Beta"] < 0.9 and active < 0 and market_rose:
+        text += (f" With a beta of {number(m['Beta'])} in a rising market, part of this gap comes from "
+                 "lower market exposure; alpha shows what is left.")
+    return text
+
+
+def _sharpe(m: dict, b: dict, errors: dict, years: float, rf_average: float) -> str:
+    gap = rounded_difference(m["Sharpe ratio"], b["Sharpe ratio"], 2)
+    error = errors["Sharpe ratio"]
+    text = (f"For each unit of volatility the strategy earned {number(m['Sharpe ratio'])} units of return above "
+            f"the risk-free rate ({percent(rf_average)} a year on average), against {number(b['Sharpe ratio'])} "
+            f"for the benchmark. With {years:.0f} years of data a Sharpe ratio is uncertain by about "
+            f"±{number(error)}, so ")
+    if abs(gap) < 2 * error:
+        return text + "a gap of this size can easily be chance."
+    return text + "the gap is large compared with that uncertainty."
+
+
+def _costs(trading: dict, cost_bps: float, trades_reason: str | None) -> str:
+    if trading["trades"] == 0:
+        return f"There were no rebalancing trades ({trades_reason}), so trading costs played no role."
+    text = (f"To stay with the rule, about {percent(trading['turnover_per_year'], 0)} of the portfolio was "
+            "sold and replaced each year")
+    if cost_bps == 0:
+        return text + ". With trading costs set to 0 bps, none of the return was lost to costs."
+    return (text + f", which cost {percent(trading['cost_per_year'], 2)} of return a year at {cost_bps:g} bps "
+            "per amount traded. Fund fees and taxes are not included.")
+
+
 def interpretations(m: dict, b: dict, errors: dict, trading: dict, *, years: float,
-                    rf_average: float, cost_bps: float, worst_month: str, months_below: int
-                    ) -> list[tuple[str, str]]:
+                    rf_average: float, cost_bps: float, worst_month: str, months_below: int,
+                    trades_reason: str | None = None) -> list[tuple[str, str]]:
     """One sentence per measure, filled with the current numbers.
 
-    m, b      performance_metrics() of the strategy and of the benchmark
-    errors    standard_errors() of the strategy
-    trading   trading_summary() of the strategy
+    m, b           performance_metrics() of the strategy and of the benchmark
+    errors         standard_errors() of the strategy
+    trading        trading_summary() of the strategy
+    trades_reason  why there were no trades, if there were none
     """
-    active = m["Annualized average return"] - b["Annualized average return"]
-    alpha, alpha_error = m["Alpha (annualized)"], errors["Alpha (annualized)"]
-    alpha_is_clear = abs(alpha) > 2 * alpha_error
-    sharpe_gap = rounded_difference(m["Sharpe ratio"], b["Sharpe ratio"], 2)
-    beta = m["Beta"]
-
+    active = rounded_difference(m["Annualized average return"], b["Annualized average return"], 3)
+    vol_gap = rounded_difference(m["Annualized volatility"], b["Annualized volatility"], 3)
     return [
-        ("Average return",
-         f"In an average year the strategy returned {percent(m['Annualized average return'])} after costs, "
-         f"{points(active)} {compare(active, 'above', 'below', 'level with')} the benchmark's "
-         f"{percent(b['Annualized average return'])}. Because losses weigh more than gains when returns "
-         f"compound, the money actually grew by {percent(m['Compound growth per year'])} a year."),
+        ("Average return", _average_return(m, b, active)),
         ("Volatility",
          f"Yearly returns typically landed within about {percent(m['Annualized volatility'])} either side of "
          f"that average, against {percent(b['Annualized volatility'])} for the benchmark, so the ride was "
-         f"{compare(rounded_difference(m['Annualized volatility'], b['Annualized volatility'], 3), 'rougher', 'smoother', 'just as bumpy')}. "
-         "It is a typical swing in both directions, not the largest possible loss."),
-        ("Sharpe ratio",
-         f"For each unit of volatility the strategy earned {number(m['Sharpe ratio'])} units of return above "
-         f"the risk-free rate ({percent(rf_average)} a year on average), against {number(b['Sharpe ratio'])} "
-         f"for the benchmark. With {years:.0f} years of data the Sharpe ratio is uncertain by about "
-         f"±{number(errors['Sharpe ratio'])}, so "
-         + ("the gap is too small to tell apart from chance." if abs(sharpe_gap) < errors["Sharpe ratio"]
-            else "the gap is large compared with that uncertainty.")),
-        ("Beta",
-         f"When the benchmark moved by 1%, the strategy moved by about {number(beta)}% in the same direction "
-         f"on average, so it carried {compare(round(beta, 2) - 1, 'more', 'less', 'as much')} market risk than "
-         "the benchmark. Beta is an average sensitivity, not a measure of total risk."),
-        ("Alpha",
-         f"After allowing for that market exposure, the strategy returned {percent(abs(alpha))} a year "
-         f"{compare(round(alpha, 3), 'more', 'less', 'more or less')} than a mix of benchmark and cash with "
-         "the same beta. "
-         f"The estimate is uncertain by about ±{percent(alpha_error)} (one standard error), so it "
-         + ("is clearly different from zero." if alpha_is_clear
-            else "cannot be told apart from zero: it is no evidence of skill.")),
-        ("Information ratio",
-         f"The strategy {compare(active, 'beat', 'lagged', 'matched')} the benchmark by "
-         f"{points(abs(active)).lstrip('+')} a year while deviating from it by {percent(m['Tracking error (annualized)'])} a year (tracking error): "
-         f"an information ratio of {number(m['Information ratio'])}. "
-         + (f"With a beta of {number(beta)}, part of this comes from extra market exposure rather than skill."
-            if abs(beta - 1) > 0.1 else "")),
+         f"{compare(vol_gap, 'rougher', 'smoother', 'just as bumpy')}. It is a typical swing in both "
+         "directions, not the largest possible loss."),
+        ("Sharpe ratio", _sharpe(m, b, errors, years, rf_average)),
+        ("Beta", _beta(m["Beta"])),
+        ("Alpha", _alpha(m["Alpha (annualized)"], errors["Alpha (annualized)"])),
+        ("Information ratio", _information_ratio(m, b, active, rf_average)),
         ("Maximum drawdown",
          f"At its worst, at the end of {worst_month}, the investment stood {percent(abs(m['Maximum drawdown']))} "
          f"below its previous high (benchmark: {percent(abs(b['Maximum drawdown']))}). The longest spell below "
          f"a previous high lasted {months_below} months. Losses within a month were larger than month-end "
          "values show."),
-        ("Turnover and costs",
-         f"To stay with the rule, about {percent(trading['turnover_per_year'], 0)} of the portfolio was sold "
-         f"and replaced each year, which cost {percent(trading['cost_per_year'], 2)} of return a year at "
-         f"{cost_bps:g} bps per amount traded. Fund fees and taxes are not included."),
+        ("Turnover and costs", _costs(trading, cost_bps, trades_reason)),
     ]
 
 
