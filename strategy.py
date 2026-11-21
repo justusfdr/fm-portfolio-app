@@ -1,9 +1,9 @@
-"""The strategy definition. This is the file to edit once the group has chosen its strategy.
+"""The strategy definition. This is the only file the group needs to edit.
 
 EVERYTHING BELOW IS A PLACEHOLDER: the 1/n portfolio of large US financial
 stocks from Lecture 3, benchmarked on the S&P 500 total return index.
-Replace the constants and the body of `target_weights`; the app and the
-notebook pick the changes up from here.
+Replace the values and the body of `target_weights`; the app and the notebook
+pick the changes up from here.
 """
 
 from __future__ import annotations
@@ -11,38 +11,49 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-# What the app shows in its title area and in its one-line summary
+# ---------------------------------------------------------------- how the app presents the strategy
 NAME = "Placeholder strategy"
 TAGLINE = "Equal-weight portfolio of large US financial stocks, the Lecture 3 example"
-HOLDINGS = "15 US financial stocks, equal weights"
-GROUP_NAME = "Moodle group: to be added"
+IS_PLACEHOLDER = True             # set to False once the group's own strategy is in
+GROUP_NAME = "Group name"         # the Moodle group name
+COURSE = "2270 Financial Modeling"
 CURRENCY = "USD"
 REPO_URL = "https://github.com/justusfdr/fm-portfolio-app"
-NOTEBOOK_URL = ""            # link to the Colab notebook, once it exists
+NOTEBOOK_URL = ""                 # link to the Colab notebook, once it exists
 
-# Assets and benchmarks, as Yahoo Finance tickers. The first benchmark is the prospectus benchmark.
+# ---------------------------------------------------------------- assets and benchmarks (Yahoo Finance tickers)
 TICKERS = ["JPM", "BAC", "WFC", "C", "GS", "MS", "BLK", "SCHW",
            "AXP", "V", "MA", "BX", "KKR", "CB", "PGR"]
+# name: (ticker, short name, one-line description). The first one is the prospectus benchmark.
+# Use total-return indices or funds, so dividends count on both sides.
 BENCHMARKS = {
-    "S&P 500 total return": "^SP500TR",
-    "US financial sector ETF (XLF)": "XLF",
+    "S&P 500 Total Return": ("^SP500TR", "S&P 500 TR", "Broad US equity market, dividends reinvested"),
+    "Financial Select Sector SPDR (XLF)": ("XLF", "XLF", "US financial sector ETF"),
 }
 
-# Sample period of the prospectus: returns from January of FIRST_YEAR to December of LAST_YEAR
-FIRST_YEAR = 2011
-LAST_YEAR = 2025
-# The app downloads prices from here on, so the user can also test other periods
-DATA_FROM = "2000-01-01"
+# ---------------------------------------------------------------- the prospectus settings
+FIRST_YEAR = 2011                 # returns from January of FIRST_YEAR ...
+LAST_YEAR = 2025                  # ... to December of LAST_YEAR
+REBALANCING = "Monthly"           # Monthly, Quarterly, Semi-annually, Annually or "Never (buy and hold)"
+COST_BPS = 10                     # trading cost, basis points of the amount bought or sold
+FEE_PERCENT = 0.0                 # annual fund fee in percent (0.5 = 0.5% a year)
+DATA_FROM = "2000-01-01"          # prices are downloaded from here, so other periods can be tested
 
-# Implementation assumptions of the prospectus
-REBALANCING = "Monthly"      # a key of backtest.REBALANCE_MONTHS
-COST_BPS = 10                # cost per unit of portfolio value traded, in basis points
-
-# Strategy-specific assumptions the app lets the user change. Each entry becomes a slider
-# and is passed to target_weights() by name. The placeholder has none. Example:
-# PARAMETERS = {"lookback": {"label": "Lookback (months)", "min": 3, "max": 24, "step": 1,
-#                            "default": 12, "help": "Months of past returns used for the signal."}}
+# ---------------------------------------------------------------- the group's own assumptions
+# Each entry becomes a slider in "Strategy settings" and is passed to target_weights() by name.
+# The placeholder has none. Format:
+# PARAMETERS = {"name": {"label": "Shown label", "min": 1, "max": 10, "step": 1, "default": 5,
+#                        "help": "One sentence that explains it."}}
 PARAMETERS: dict[str, dict] = {}
+
+# ---------------------------------------------------------------- stress periods shown in the Risk tab
+STRESS_PERIODS = {               # name: (first month, last month)
+    "Dot-com crash": ("2000-09", "2002-09"),
+    "Financial crisis": ("2007-11", "2009-02"),
+    "2011 euro crisis": ("2011-05", "2011-09"),
+    "COVID crash": ("2020-02", "2020-03"),
+    "2022 rate shock": ("2022-01", "2022-09"),
+}
 
 
 def target_weights(prices: pd.DataFrame, **parameters) -> pd.DataFrame:

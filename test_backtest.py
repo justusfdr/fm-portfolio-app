@@ -269,6 +269,48 @@ def test_leave_one_out_removes_one_asset_at_a_time():
     assert np.allclose(table.loc["C"].astype(float), without_c.astype(float), equal_nan=True)
 
 
+# ---------------------------------------------------------------- fees and the investor view
+
+def test_fund_fee_is_taken_monthly():
+    result, _ = bt.run_backtest(RETURNS, SWITCH, NO_RF, rebalance_every=1, cost_bps=100, fee_annual=0.012)
+    assert np.allclose(result["net"], (1 + result["after_costs"]) * (1 - 0.001) - 1)
+    summary = bt.trading_summary(result)
+    assert np.isclose(summary["cost_per_year"], 12 * (result["gross"] - result["after_costs"]).mean())
+    assert np.isclose(summary["fee_per_year"], 12 * (result["after_costs"] - result["net"]).mean())
+    free, _ = bt.run_backtest(RETURNS, SWITCH, NO_RF, rebalance_every=1, cost_bps=100)
+    assert (free["net"] == free["after_costs"]).all() and bt.trading_summary(free)["fee_per_year"] == 0
+
+
+def test_savings_plan():
+    index = pd.date_range("2020-01-31", periods=3, freq="ME")
+    plan = bt.savings_plan(pd.Series([0.10, 0.0, -0.50], index=index), 1000, 100, index[0] - pd.offsets.MonthEnd(1))
+    # 1000 x 1.1 = 1100; + 100 -> 1200 x 1.0 = 1200; + 100 -> 1300 x 0.5 = 650
+    assert np.allclose(plan["value"], [1000, 1100, 1200, 650])
+    assert np.allclose(plan["paid_in"], [1000, 1000, 1100, 1200])
+    no_plan = bt.savings_plan(RETURNS["A"], 1, 0, MONTHS[0])
+    assert np.allclose(no_plan["value"], bt.growth_of_one(RETURNS["A"], MONTHS[0]))
+
+
+def test_period_and_trailing_returns():
+    assert np.isclose(bt.period_return(RETURNS["A"], "2020-02", "2020-03"), 1.1 * 1.1 - 1)
+    assert bt.period_return(RETURNS["A"], "2019-12", "2020-03") is None      # starts before the sample
+    index = pd.date_range("2015-01-31", periods=36, freq="ME")
+    r = pd.DataFrame({"x": 0.01, "y": 0.0}, index=index)
+    trailing = bt.trailing_returns(r, [1, 3, 5])
+    assert np.isclose(trailing.loc["1Y", "x"], 1.01 ** 12 - 1)
+    assert np.isclose(trailing.loc["3Y", "x"], 1.01 ** 12 - 1)
+    assert trailing.loc["5Y"].isna().all()
+
+
+def test_drawdown_episode():
+    index = pd.date_range("2020-01-31", periods=5, freq="ME")
+    r = pd.Series([0.10, -0.20, 0.05, 0.25, 0.0], index=index)
+    # value 1.1 (peak, Jan), 0.88 (trough, Feb), 0.924, 1.155 (recovered in Apr)
+    episode = bt.drawdown_episode(r)
+    assert episode["peak"] == index[0] and episode["trough"] == index[1] and episode["recovery"] == index[3]
+    assert np.isclose(episode["depth"], -0.20)
+
+
 if __name__ == "__main__":
     tests = [f for name, f in globals().items() if name.startswith("test_")]
     for test in tests:

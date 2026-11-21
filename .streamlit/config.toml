@@ -1,5 +1,4 @@
-# Look of the app. Light and dark mode follow the viewer's system setting;
-# the viewer can switch in the menu at the top right.
+# Look of the app: a light fund-factsheet style. Fine details are in style.css.
 
 [client]
 toolbarMode = "viewer"
@@ -8,58 +7,30 @@ toolbarMode = "viewer"
 gatherUsageStats = false
 
 [theme]
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-baseFontSize = 15
-headingFontSizes = ["1.9rem", "1.3rem", "1.08rem", "1rem", "0.95rem", "0.9rem"]
-headingFontWeights = [700, 600, 600, 600, 600, 600]
-metricValueFontSize = "1.55rem"
-metricValueFontWeight = 600
-baseRadius = "0.6rem"
-buttonRadius = "0.5rem"
-showSidebarBorder = true
+base = "light"
+primaryColor = "#17406D"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F7F9"
+textColor = "#0F1A2A"
+borderColor = "#CED5DE"
+linkColor = "#17406D"
 linkUnderline = false
-paddingTop = "2.25rem"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+baseFontSize = 14
+baseRadius = "6px"
+buttonRadius = "6px"
+showWidgetBorder = true
+showSidebarBorder = true
+headingFontWeights = 600
+greenColor = "#13733B"
+redColor = "#B42318"
+blueColor = "#17406D"
+codeTextColor = "#17406D"
+codeBackgroundColor = "#EEF2F7"
+dataframeHeaderBackgroundColor = "#F5F7F9"
+dataframeBorderColor = "#E4E8ED"
 
 [theme.sidebar]
-headingFontSizes = ["1.15rem", "1rem", "0.9rem"]
-headingFontWeights = [650, 600, 600]
-
-# Interface in ink; colour is kept for the data (blue = strategy, orange = benchmark).
-[theme.light]
-primaryColor = "#1c2430"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f5f8"
-textColor = "#1c2430"
-borderColor = "#e2e6ec"
-linkColor = "#2a78d6"
-blueColor = "#2a78d6"
-orangeColor = "#eb6834"
-violetColor = "#6250d6"
-codeTextColor = "#1c2430"
-dataframeHeaderBackgroundColor = "#f3f5f8"
-dataframeBorderColor = "#e6e9ee"
-chartDivergingColors = ["#c43c3b", "#d4504f", "#e26f6d", "#eda19e", "#f0efec", "#f0efec", "#b7d3f6", "#86b6ef", "#4f93e4", "#2a78d6"]
-
-[theme.light.sidebar]
-backgroundColor = "#f7f8fa"
-secondaryBackgroundColor = "#ffffff"
-
-[theme.dark]
-primaryColor = "#e6e9ee"
-backgroundColor = "#14171c"
-secondaryBackgroundColor = "#1e232a"
-textColor = "#e6e9ee"
-borderColor = "#2c333d"
-linkColor = "#6aa6ee"
-blueColor = "#3987e5"
-orangeColor = "#d95926"
-violetColor = "#9085e9"
-codeTextColor = "#e6e9ee"
-dataframeHeaderBackgroundColor = "#1e232a"
-dataframeBorderColor = "#2a313b"
-chartDivergingColors = ["#e66767", "#c95556", "#a54445", "#6b3536", "#383835", "#383835", "#1f3f69", "#25528b", "#2e6bb5", "#3987e5"]
-
-[theme.dark.sidebar]
-backgroundColor = "#181c22"
-secondaryBackgroundColor = "#232932"
-
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#FFFFFF"

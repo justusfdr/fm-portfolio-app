@@ -10,7 +10,8 @@ Conventions
 - Timing: weights decided at the end of month t are held during month t+1.
 - Costs: a share of the amount bought or sold, charged on rebalancing trades.
   The first purchase is not charged, for the strategy or for the benchmark,
-  so both start on equal terms.
+  so both start on equal terms. An optional annual fund fee is deducted
+  monthly (fee / 12 of the portfolio value at each month-end).
 - Annualisation: mean x 12, volatility x sqrt(12). Beta is not annualised.
 """
 
@@ -118,7 +119,7 @@ def rebalancing_dates(index: pd.DatetimeIndex, rebalance_every: int) -> np.ndarr
 
 
 def run_backtest(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Series,
-                 rebalance_every: int = 1, cost_bps: float = 0.0
+                 rebalance_every: int = 1, cost_bps: float = 0.0, fee_annual: float = 0.0
                  ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Simulate the portfolio month by month.
 
@@ -127,12 +128,14 @@ def run_backtest(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Ser
     rf               monthly risk-free return; any weight not invested earns it
     rebalance_every  months between rebalancing dates (0 = buy and hold)
     cost_bps         cost in basis points of the amount bought or sold when rebalancing
+    fee_annual       annual fund fee as a decimal (0.005 = 0.5% a year), charged monthly
 
     Row t of `target_weights` is first held during month t+1. This one-month lag
     is what keeps future information out of the investment decision.
 
     Returns (result, weights). `result` has the monthly return before costs
-    ("gross") and after costs ("net"), the cost paid and the amount traded.
+    ("gross"), after trading costs ("after_costs") and after costs and fees
+    ("net"), the trading cost paid and the amount traded.
     `weights` are the weights at the end of each month, after prices have
     moved and before any rebalancing trade.
     """
@@ -162,24 +165,29 @@ def run_backtest(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Ser
 
     result = pd.DataFrame({"gross": gross, "traded": traded}, index=returns.index)
     result["cost"] = result["traded"] * cost_bps / 10_000
-    result["net"] = net_returns(result, cost_bps)
+    result["after_costs"] = net_returns(result, cost_bps)
+    result["net"] = net_returns(result, cost_bps, fee_annual)
     return result, pd.DataFrame(end_weights, index=returns.index, columns=returns.columns)
 
 
-def net_returns(result: pd.DataFrame, cost_bps: float) -> pd.Series:
-    """Monthly return after transaction costs, for any cost level.
+def net_returns(result: pd.DataFrame, cost_bps: float, fee_annual: float = 0.0) -> pd.Series:
+    """Monthly return after transaction costs and the fund fee, for any cost level.
 
-    The cost is paid out of the portfolio when trading, before the month's
-    return is earned. The trades themselves do not depend on the cost level, so
-    one backtest is enough to evaluate every cost level.
+    The trading cost is paid out of the portfolio when trading, before the
+    month's return is earned. The fee (fee_annual / 12) is taken at the end of
+    each month. The trades do not depend on either, so one backtest is enough
+    to evaluate every cost level.
     """
     cost = result["traded"] * cost_bps / 10_000
-    return result["gross"] - cost * (1 + result["gross"])   # = (1 - cost) x (1 + gross) - 1
+    after_costs = result["gross"] - cost * (1 + result["gross"])   # = (1 - cost) x (1 + gross) - 1
+    if fee_annual == 0:
+        return after_costs
+    return (1 + after_costs) * (1 - fee_annual / MONTHS_PER_YEAR) - 1
 
 
 def evaluate_scenario(monthly: pd.DataFrame, target_weights, *, assets: list[str], benchmark: str,
                       first_month: str, last_month: str, rebalancing: str, cost_bps: float,
-                      rf_annual: float = 0.0, tbill: pd.Series | None = None,
+                      fee_annual: float = 0.0, rf_annual: float = 0.0, tbill: pd.Series | None = None,
                       parameters: dict | None = None) -> dict:
     """Run the strategy for one set of assumptions and collect the results.
 
@@ -188,6 +196,7 @@ def evaluate_scenario(monthly: pd.DataFrame, target_weights, *, assets: list[str
                      weights decided at each month-end
     first_month, last_month   first and last month of returns, written like "2011-01"
     rebalancing      a key of REBALANCE_MONTHS
+    cost_bps, fee_annual   trading cost in basis points and annual fund fee (decimal)
     rf_annual, tbill the risk-free rate: a constant per year, or the T-bill series if given
 
     Only months in which every asset and the benchmark have a price are used.
@@ -206,12 +215,13 @@ def evaluate_scenario(monthly: pd.DataFrame, target_weights, *, assets: list[str
     history = monthly.loc[:prices.index[-1], assets].dropna()
     targets = target_weights(history, **(parameters or {})).reindex(prices.index)
     result, weights = run_backtest(returns[assets], targets, rf,
-                                   REBALANCE_MONTHS[rebalancing], cost_bps)
+                                   REBALANCE_MONTHS[rebalancing], cost_bps, fee_annual)
     bench = returns[benchmark]
     return {
         "prices": prices, "returns": returns, "rf": rf, "targets": targets,
         "result": result, "weights": weights, "benchmark": bench,
         "metrics": performance_metrics(result["net"], bench, rf),
+        "metrics_gross": performance_metrics(result["gross"], bench, rf),
         "metrics_benchmark": performance_metrics(bench, bench, rf),
         "errors": standard_errors(result["net"], bench, rf),
         "trading": trading_summary(result),
@@ -319,6 +329,61 @@ def asset_summary(returns: pd.DataFrame, weights: pd.DataFrame, targets: pd.Data
     })
 
 
+def savings_plan(returns: pd.Series, initial: float, monthly: float,
+                 base_date: pd.Timestamp) -> pd.DataFrame:
+    """Value of an investment with a monthly savings plan, and the money paid in.
+
+    `initial` is invested on `base_date`. From the second month on, `monthly` is
+    paid in at the start of each month and earns that month's return.
+    """
+    value, paid = float(initial), float(initial)
+    rows = {pd.Timestamp(base_date): (value, paid)}
+    for i, (month, r) in enumerate(returns.items()):
+        if i > 0:
+            value += monthly
+            paid += monthly
+        value *= 1 + r
+        rows[month] = (value, paid)
+    return pd.DataFrame.from_dict(rows, orient="index", columns=["value", "paid_in"])
+
+
+def period_return(returns: pd.Series | pd.DataFrame, first_month: str, last_month: str):
+    """Compound return from the start of `first_month` to the end of `last_month`.
+
+    Returns None if the window is not completely inside the sample.
+    """
+    months = returns.index.to_period("M")
+    first, last = pd.Period(first_month, "M"), pd.Period(last_month, "M")
+    if first < months[0] or last > months[-1]:
+        return None
+    window = returns[(months >= first) & (months <= last)]
+    return (1 + window).prod() - 1
+
+
+def trailing_returns(returns: pd.DataFrame, years: list[int]) -> pd.DataFrame:
+    """Compound return a year over the last N years of the sample (NaN if the sample is shorter)."""
+    rows = {}
+    for n in years:
+        months = n * MONTHS_PER_YEAR
+        if len(returns) >= months:
+            rows[f"{n}Y"] = (1 + returns.iloc[-months:]).prod() ** (1 / n) - 1
+        else:
+            rows[f"{n}Y"] = pd.Series(np.nan, index=returns.columns)
+    return pd.DataFrame(rows).T
+
+
+def drawdown_episode(returns: pd.Series) -> dict:
+    """Peak, trough and recovery month of the largest drawdown (recovery None if not regained)."""
+    wealth = growth_of_one(returns, returns.index[0] - pd.offsets.MonthEnd(1))
+    losses = wealth / wealth.cummax() - 1
+    trough = losses.idxmin()
+    peak = wealth.loc[:trough].idxmax()
+    after = wealth.loc[trough:]
+    recovered = after[after >= wealth.loc[peak]]
+    return {"peak": peak, "trough": trough, "depth": losses.min(),
+            "recovery": recovered.index[0] if len(recovered) else None}
+
+
 def calendar_year_returns(returns: pd.Series | pd.DataFrame):
     """Compounded return of each calendar year. A year at the edge of the sample can be incomplete."""
     return (1 + returns).groupby(returns.index.year).prod() - 1
@@ -338,20 +403,23 @@ def longest_time_below_high(returns: pd.Series) -> int:
 # --------------------------------------------------------------------------
 
 def trading_summary(result: pd.DataFrame) -> dict:
-    """Turnover and cost figures for the rebalancing trades.
+    """Turnover, trading costs and fees.
 
     Turnover is one-way: the share of the portfolio sold and replaced per year.
     Costs are charged on both sides, on what is sold and on what is bought.
+    cost_per_year and fee_per_year are the average return lost a year to each.
     """
     years = len(result) / MONTHS_PER_YEAR
+    after_costs = result.get("after_costs", result["net"])
     return {
         "turnover_per_year": result["traded"].sum() / 2 / years,
-        "cost_per_year": MONTHS_PER_YEAR * (result["gross"].mean() - result["net"].mean()),
+        "cost_per_year": MONTHS_PER_YEAR * (result["gross"].mean() - after_costs.mean()),
+        "fee_per_year": MONTHS_PER_YEAR * (after_costs.mean() - result["net"].mean()),
         "trades": int((result["traded"] > 1e-12).sum()),
     }
 
 
-def breakeven_cost_bps(result: pd.DataFrame, comparison: pd.Series,
+def breakeven_cost_bps(result: pd.DataFrame, comparison: pd.Series, fee_annual: float = 0.0,
                        upper_bps: float = 1000.0) -> float | None:
     """Cost level at which the strategy's final value falls to that of `comparison`.
 
@@ -363,7 +431,7 @@ def breakeven_cost_bps(result: pd.DataFrame, comparison: pd.Series,
     comparison_value = (1 + comparison).prod()
 
     def final_value(cost_bps: float) -> float:
-        return (1 + net_returns(result, cost_bps)).prod()
+        return (1 + net_returns(result, cost_bps, fee_annual)).prod()
 
     if final_value(0.0) <= comparison_value:
         return None
@@ -380,13 +448,13 @@ def breakeven_cost_bps(result: pd.DataFrame, comparison: pd.Series,
 
 
 def sensitivity_grid(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Series,
-                     benchmark: pd.Series, costs_bps: list[float]) -> pd.DataFrame:
+                     benchmark: pd.Series, costs_bps: list[float], fee_annual: float = 0.0) -> pd.DataFrame:
     """Performance measures for every combination of rebalancing frequency and cost level."""
     rows = {}
     for name, months in REBALANCE_MONTHS.items():
         result, _ = run_backtest(returns, target_weights, rf, months)
         for cost in costs_bps:
-            rows[(name, cost)] = performance_metrics(net_returns(result, cost), benchmark, rf)
+            rows[(name, cost)] = performance_metrics(net_returns(result, cost, fee_annual), benchmark, rf)
     grid = pd.DataFrame(rows).T
     grid.index.names = ["rebalancing", "cost_bps"]
     return grid

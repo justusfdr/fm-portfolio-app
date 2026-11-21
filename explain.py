@@ -15,8 +15,8 @@ MINUS = "−"
 # Number formats
 # --------------------------------------------------------------------------
 
-def percent(value: float, digits: int = 1, sign: bool = False) -> str:
-    """0.1886 -> '18.9%'; with sign=True '+18.9%'. Uses a typographic minus."""
+def percent(value: float, digits: int = 2, sign: bool = False) -> str:
+    """0.18862 -> '18.86%'; with sign=True '+18.86%'. Uses a typographic minus."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "–"
     text = f"{value:+.{digits}%}" if sign else f"{value:.{digits}%}"
@@ -30,8 +30,8 @@ def number(value: float, digits: int = 2, sign: bool = False) -> str:
     return text.replace("-", MINUS)
 
 
-def points(difference: float, digits: int = 1) -> str:
-    """Difference of two percentages in percentage points: 0.047 -> '+4.7 pp'."""
+def points(difference: float, digits: int = 2) -> str:
+    """Difference of two percentages in percentage points: 0.0465 -> '+4.65 pp'."""
     return f"{100 * difference:+.{digits}f} pp".replace("-", MINUS)
 
 
@@ -61,8 +61,8 @@ def verdict(strategy: dict, benchmark: dict) -> tuple[str, str]:
 
     `strategy` and `benchmark` are performance_metrics() results.
     """
-    ret = rounded_difference(strategy["Annualized average return"], benchmark["Annualized average return"], 3)
-    risk = rounded_difference(strategy["Annualized volatility"], benchmark["Annualized volatility"], 3)
+    ret = rounded_difference(strategy["Annualized average return"], benchmark["Annualized average return"], 4)
+    risk = rounded_difference(strategy["Annualized volatility"], benchmark["Annualized volatility"], 4)
     sharpe = rounded_difference(strategy["Sharpe ratio"], benchmark["Sharpe ratio"], 2)
 
     first = compare(ret, "More return than the benchmark", "Less return than the benchmark",
@@ -70,7 +70,7 @@ def verdict(strategy: dict, benchmark: dict) -> tuple[str, str]:
     second = compare(risk, "with more risk", "with less risk", "with the same risk")
     per_risk = compare(sharpe, "more", "less", "the same")
     detail = (f"Per unit of risk it earned {per_risk}: Sharpe ratio {number(strategy['Sharpe ratio'])} "
-              f"against {number(benchmark['Sharpe ratio'])}.")
+              f"vs {number(benchmark['Sharpe ratio'])}.")
     return f"{first}, {second}.", detail
 
 
@@ -86,7 +86,7 @@ def _average_return(m: dict, b: dict, active: float) -> str:
         text += (f", {points(abs(active)).lstrip('+')} {compare(active, 'above', 'below', '')} the "
                  f"benchmark's {percent(b['Annualized average return'])}.")
     compound = m["Compound growth per year"]
-    if round(compound, 3) < round(m["Annualized average return"], 3):
+    if round(compound, 4) < round(m["Annualized average return"], 4):
         text += (f" Because losses weigh more than gains when returns compound, the money actually grew "
                  f"by {percent(compound)} a year.")
     else:
@@ -107,7 +107,7 @@ def _beta(beta: float) -> str:
 
 
 def _alpha(alpha: float, alpha_error: float) -> str:
-    rounded = round(alpha, 3)
+    rounded = round(alpha, 4)
     if rounded == 0:
         text = "After allowing for that market exposure, nothing was left over: alpha is about zero."
     else:
@@ -170,8 +170,8 @@ def interpretations(m: dict, b: dict, errors: dict, trading: dict, *, years: flo
     trading        trading_summary() of the strategy
     trades_reason  why there were no trades, if there were none
     """
-    active = rounded_difference(m["Annualized average return"], b["Annualized average return"], 3)
-    vol_gap = rounded_difference(m["Annualized volatility"], b["Annualized volatility"], 3)
+    active = rounded_difference(m["Annualized average return"], b["Annualized average return"], 4)
+    vol_gap = rounded_difference(m["Annualized volatility"], b["Annualized volatility"], 4)
     return [
         ("Average return", _average_return(m, b, active)),
         ("Volatility",
@@ -200,3 +200,41 @@ def return_split(m: dict, b: dict, rf_average: float) -> str:
             f"**{percent(rf_average)}** is the risk-free rate, **{percent(market_part)}** comes from market "
             f"exposure (beta {number(m['Beta'])} × the benchmark's {percent(bench_excess)} return above "
             f"the risk-free rate) and **{percent(m['Alpha (annualized)'], sign=True)}** is alpha.")
+
+
+# --------------------------------------------------------------------------
+# Money sentences and the short notes in the measures table
+# --------------------------------------------------------------------------
+
+def money_sentences(*, initial: float, monthly: float, currency: str, start: str, end: str,
+                    strategy_value: float, benchmark_value: float, paid_in: float,
+                    strategy_growth: float, benchmark_growth: float, benchmark_name: str) -> tuple[str, str]:
+    """Two sentences: what the investment became, and what the same money became in the benchmark."""
+    grew = lambda value, paid: "grew to" if value >= paid else "fell to"
+    if monthly == 0:
+        first = (f"{initial:,.0f} {currency} invested in {start} {grew(strategy_value, paid_in)} "
+                 f"<b>{strategy_value:,.0f} {currency}</b> by {end} (compound growth {percent(strategy_growth)} a year).")
+        second = (f"The {benchmark_name} {grew(benchmark_value, paid_in)} {benchmark_value:,.0f} {currency} "
+                  f"({percent(benchmark_growth)} a year).")
+    else:
+        first = (f"{initial:,.0f} {currency} plus {monthly:,.0f} {currency} a month ({paid_in:,.0f} {currency} paid in) "
+                 f"{grew(strategy_value, paid_in)} <b>{strategy_value:,.0f} {currency}</b> by {end}.")
+        second = (f"The same plan in the {benchmark_name} {grew(benchmark_value, paid_in)} "
+                  f"{benchmark_value:,.0f} {currency}.")
+    return first, second
+
+
+def measure_notes(m: dict, episode: dict) -> dict:
+    """One short line per measure for the 'What it means' column."""
+    trough = f"{episode['trough']:%b %Y}"
+    return {
+        "Average return p.a.": "The average monthly return, times 12.",
+        "Volatility p.a.": "How much monthly returns swing around their average, annualized.",
+        "Sharpe ratio": "Return above the risk-free rate per unit of volatility.",
+        "Alpha p.a.": "Return not explained by the benchmark's moves; ± one standard error.",
+        "Information ratio": "Return above the benchmark per unit of tracking error.",
+        "Beta": f"Moved {number(m['Beta'])}% on average for each 1% move of the benchmark.",
+        "Tracking error p.a.": "How far monthly returns stray from the benchmark's, annualized.",
+        "Maximum drawdown": f"Largest fall from a previous high, reached in {trough}.",
+        "Compound growth p.a.": f"The yearly rate that turns 1 into {number(m['Final value of 1 invested'])} over the period.",
+    }

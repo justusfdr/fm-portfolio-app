@@ -1,0 +1,160 @@
+/* Fund-factsheet look for the Streamlit app. Loaded once with st.html("style.css").
+   Classes without "st" come from the HTML blocks written in app.py;
+   .st-key-NAME targets a Streamlit container created with key="NAME". (No angle brackets in
+   this file: the HTML sanitizer would cut the stylesheet off at the first one.) */
+
+:root {
+  --brand: #17406D; --brand-tint: #EAF0F7; --brand-line: #BFD0E3;
+  --bench: #8E98A5;
+  --ink: #0F1A2A; --ink-2: #3D4A5C; --ink-3: #647083; --ink-4: #9AA3AF;
+  --line: #E4E8ED; --line-2: #CED5DE; --panel: #F5F7F9;
+  --pos: #13733B; --pos-bg: #E5F2EA; --neg: #B42318; --neg-bg: #FBEAE8;
+}
+
+/* ---------- page frame */
+.stApp { font-variant-numeric: tabular-nums; }
+[data-testid="stMainBlockContainer"] { max-width: 1180px; padding: 60px 44px 40px; }
+[data-testid="stHeader"] { background: #fff; border-bottom: 1px solid var(--line); }
+h1, h2, h3, h4 { letter-spacing: -0.01em; }
+
+/* ---------- sidebar */
+[data-testid="stSidebarUserContent"] { padding-top: 6px; }
+.side-title { font-size: 17px; font-weight: 600; margin: 0; }
+.side-sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+.side-h { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+          color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+.side-h code { font-size: 10.5px; letter-spacing: 0; text-transform: none; margin-left: 6px; }
+.st-key-strategy_slot { border-style: dashed !important; background: #FAFBFC; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+[data-testid="stSidebar"] .stCaption { font-size: 12px; }
+
+/* ---------- header band (full width grey band behind title and facts) */
+.st-key-band {
+  padding-top: 22px;
+  border-image: linear-gradient(to top, var(--line) 0 1px, var(--panel) 0) fill 0 // 0 100vmax;
+}
+.title h1 { font-size: 30px; line-height: 38px; margin: 0; padding: 0; }
+.ident { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+.tagline { font-size: 15px; color: var(--ink-2); margin-top: 8px; }
+.scn { width: 212px; height: 32px; border-radius: 6px; display: flex; align-items: center; gap: 8px;
+       padding: 0 12px; font-size: 13.5px; font-weight: 500; white-space: nowrap; box-sizing: border-box; }
+.scn.ok { background: #fff; border: 1px solid var(--line-2); color: var(--ink); }
+.scn.chg { background: var(--brand-tint); border: 1px solid var(--brand-line); color: var(--brand); }
+.scn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); flex: none; }
+.scn.chg .dot { background: var(--brand); }
+.st-key-band_top { align-items: flex-end; }
+.st-key-band_top > div:first-child { flex: 1 1 0; min-width: 0; }
+
+.facts { display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(5, minmax(0, 1fr));
+         border-top: 1px solid var(--line); margin-top: 8px; }
+.fact { padding: 11px 14px 12px; min-width: 0; height: 64px; box-sizing: border-box; }
+.fact:first-child { padding-left: 0; }
+.fact + .fact { border-left: 1px solid var(--line); }
+.fact .l { font-size: 11px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+.fact .v { font-size: 14px; font-weight: 500; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact .was { font-size: 11.5px; color: var(--brand); height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fact.changed .v { color: var(--brand); }
+
+/* ---------- the answer: fixed-height sentences, key figures */
+.verdict { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; font-weight: 500; margin-top: 14px; }
+.money { font-size: 15px; line-height: 22px; height: 44px; overflow: hidden; color: var(--ink-2); margin-top: 4px; }
+.money b { color: var(--ink); font-weight: 600; }
+.verdict span, .money span { display: block; }
+
+.sec-row { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
+.sec-row h2, .sec-row h3 { margin: 0; padding: 0; font-size: 17px; line-height: 24px; }
+.sec-note { font-size: 12.5px; color: var(--ink-3); }
+.sec-sub { font-size: 13px; color: var(--ink-3); margin-top: 2px; }
+
+.kf { container-type: inline-size; margin-top: 8px; }
+.kf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--line);
+           border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.kf-c { height: 132px; padding: 14px 10px 0 16px; background: #fff; min-width: 0; box-sizing: border-box; }
+.kf-l { font-size: 12.5px; font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kf-v { font-size: 28px; line-height: 34px; font-weight: 500; letter-spacing: -.015em; margin-top: 5px; color: var(--ink); }
+.kf-d { height: 22px; margin-top: 8px; display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--ink-2); }
+.kf-r { font-size: 12px; color: var(--ink-3); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 4px;
+        font-size: 12px; font-weight: 500; }
+.pill.good { background: var(--pos-bg); color: var(--pos); }
+.pill.bad { background: var(--neg-bg); color: var(--neg); }
+.pill.neutral { background: var(--panel); color: var(--ink-2); }
+@container (max-width: 980px) { .kf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 520px) { .kf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                                .kf-c { padding-left: 12px; } .kf-v { font-size: 24px; } }
+.footnote { font-size: 12px; color: var(--ink-3); height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 8px; }
+
+/* ---------- chart header, legend */
+.st-key-chart_head { align-items: flex-end; flex-wrap: nowrap !important; }
+.st-key-chart_head > div:first-child { flex: 1 1 0 !important; min-width: 0 !important; }
+.st-key-chart_head [data-testid="stWidgetLabel"] p { font-size: 12px; color: var(--ink-3); }
+.ch-title h2 { font-size: 17px; line-height: 24px; margin: 0; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-title .sub { font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; color: var(--ink-2); min-height: 20px; margin: 2px 0 0; }
+.legend b { color: var(--ink); font-weight: 600; margin-left: 6px; }
+.legend .k { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 7px; }
+.legend .k.dash { border-top-style: dashed; }
+.legend .muted { color: var(--ink-4); }
+.legend .muted b { color: var(--ink-4); font-weight: 500; }
+
+/* ---------- tabs */
+[data-testid="stTabs"] { margin-top: 18px; }
+[data-testid="stTab"] p { font-size: 14.5px; font-weight: 500; }
+
+/* ---------- tables written as HTML */
+.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+.tbl th { font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3);
+          text-align: left; padding: 0 0 8px; border-bottom: 1px solid var(--line-2); vertical-align: bottom; background: none; }
+.tbl td { padding: 9px 0 8px; border-bottom: 1px solid var(--line); vertical-align: top; border-top: 0; }
+.tbl th + th, .tbl td + td { padding-left: 12px; }
+.tbl .r { text-align: right; white-space: nowrap; }
+.tbl .tn { font-weight: 500; }
+.tbl .tw { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+.tbl .pos { color: var(--pos); } .tbl .neg { color: var(--neg); }
+.tbl .v1 { font-weight: 600; }
+.tbl .wim { color: var(--ink-2); padding-left: 28px; }
+.tbl tr.out td { color: var(--ink-4); }
+.tbl .grid-cell { text-align: center; font-weight: 500; border-left: 2px solid #fff; }
+.answer { height: 44px; overflow: hidden; margin-top: 6px; font-size: 14px; line-height: 22px; color: var(--ink-2); }
+.answer b { color: var(--ink); font-weight: 600; display: block; }
+.stat { font-size: 12.5px; color: var(--ink-3); }
+.stat b { color: var(--ink); font-weight: 600; }
+.empty { height: 196px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line-2);
+         border-radius: 8px; color: var(--ink-3); font-size: 13px; }
+.foot { border-top: 1px solid var(--line); margin-top: 36px; padding-top: 14px; font-size: 12px; color: var(--ink-3); }
+
+/* ---------- phones */
+@media (max-width: 700px) {
+  [data-testid="stMainBlockContainer"] { padding: 64px 16px 32px; }
+  .title h1 { font-size: 24px; line-height: 30px; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fact, .fact:first-child { padding: 9px 0; }
+  .fact + .fact { border-left: 0; }
+  .fact:nth-child(even) { border-left: 1px solid var(--line); padding-left: 12px; }
+  .fact:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .verdict { font-size: 16px; line-height: 23px; height: 69px; }
+  .verdict span, .money span { display: inline; }
+  .money { font-size: 13.5px; line-height: 20px; height: 60px; }
+  .st-key-chart_head { flex-wrap: wrap !important; }
+  .st-key-chart_head > div:first-child { flex-basis: 100% !important; }
+  .st-key-band_top { flex-wrap: wrap !important; }
+  .st-key-band_top > div:first-child { flex-basis: 100% !important; }
+  .tbl { font-size: 13px; } .tbl th + th, .tbl td + td { padding-left: 8px; } .tbl .wim { display: none; }
+  .answer { height: 66px; }
+}
+
+/* ---------- cost cells and robustness grid */
+.kf-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kf-c.short { height: 104px; }
+.kf-v.small { font-size: 24px; line-height: 30px; }
+@container (max-width: 980px) { .kf-grid.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 520px) { .kf-grid.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tbl.grid { table-layout: fixed; }
+.tbl.grid td.grid-cell { padding: 10px 4px; }
+.tbl.grid th:first-child, .tbl.grid td:first-child { width: 120px; }
+
+/* ---------- phone header: label the button that opens the settings */
+@media (max-width: 700px) {
+  [data-testid="stExpandSidebarButton"] { width: auto; gap: 6px; padding: 0 8px; color: var(--brand); }
+  [data-testid="stExpandSidebarButton"]::after { content: "Scenario settings"; font-size: 14px; font-weight: 500; }
+}
