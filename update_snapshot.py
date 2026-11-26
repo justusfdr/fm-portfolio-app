@@ -1,21 +1,20 @@
-"""Save the data the app falls back on when Yahoo Finance or FRED cannot be reached.
+"""Download the market data once more and save it as the copy the app falls back on.
 
 Run:  python update_snapshot.py
-The app always tries the live sources first; these files are only a backup.
+The app always tries the live sources first; data/market_data.csv and
+data/ecb_curve.json are used only when a source cannot be reached.
 """
 
-from datetime import date
-from pathlib import Path
-
-import backtest as bt
-import strategy
-
-DATA = Path(__file__).parent / "data"
+import data
 
 if __name__ == "__main__":
-    today = date.today().isoformat()
-    tickers = strategy.TICKERS + [b[0] for b in strategy.BENCHMARKS.values()]
-    monthly = bt.month_end_prices(bt.download_prices(tickers, strategy.DATA_FROM, today), today)
-    monthly.rename_axis("month").to_csv(DATA / "prices_monthly.csv", float_format="%.6f")
-    bt.download_tbill().rename("TB3MS").rename_axis("month").to_csv(DATA / "tb3ms.csv")
-    print(f"Saved {monthly.shape[1]} tickers, {monthly.index[0]:%b %Y} to {monthly.index[-1]:%b %Y}.")
+    inputs = data.download_inputs()
+    curve = data.download_curve()
+    try:
+        saved, _ = data.load_snapshot()
+        print(f"Largest change in a monthly return against the saved copy: {data.largest_difference(inputs, saved):.2e}")
+    except FileNotFoundError:
+        pass
+    data.save_snapshot(inputs, curve)
+    print(f"Saved {len(inputs)} months, {inputs.index[0]:%b %Y} to {inputs.index[-1]:%b %Y}; "
+          f"ECB 30-year spot rate of {curve['date']}: {curve['spot_30y_percent']:.4f}%.")
