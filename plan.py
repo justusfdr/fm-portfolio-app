@@ -184,14 +184,9 @@ def simulate_plan(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str
                            weight_matrix(columns, variant, n_retired, retirement_age, path))
 
     wealth = np.full(n_paths, float(start_capital))
-    paid_so_far = float(start_capital)
-    lowest_ratio = np.full(n_paths, np.inf)
     bands = np.empty((n_saving, 3))
     for t in range(n_saving):
         wealth = (wealth + paid[t]) * (1 + saving[:, t])
-        paid_so_far += paid[t]
-        if paid_so_far > 0:                            # nothing to compare with before the first payment
-            lowest_ratio = np.minimum(lowest_ratio, wealth / paid_so_far)
         bands[t] = np.percentile(wealth, [10, 50, 90]) * (1 + inflation) ** (-(t + 1) / 12)
     real_wealth = wealth * (1 + inflation) ** (-n_saving / 12)
     paid_real = np.cumsum(paid * (1 + inflation) ** (-np.arange(n_saving) / 12))
@@ -209,12 +204,9 @@ def simulate_plan(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str
     median, low, high = np.median(real_wealth), np.percentile(real_wealth, 10), np.percentile(real_wealth, 90)
     return {
         "paid_in": paid.sum() + start_capital,
-        "paid_in_real": paid_real_total,
         "wealth_median": median, "wealth_low": low, "wealth_high": high,
         "wealth_median_nominal": np.median(wealth),
         "probability_below_paid_in": float((real_wealth < paid_real_total).mean()),
-        "lowest_ratio_median": float(np.median(lowest_ratio)),
-        "lowest_ratio_low": float(np.percentile(lowest_ratio, 10)),
         "safe_rate": safe_rate,
         "pension_median": median * safe_rate / 12, "pension_low": low * safe_rate / 12,
         "ages": start_age + np.arange(1, n_saving + 1) / 12,

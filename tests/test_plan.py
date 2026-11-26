@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import backtest as bt
 import data
 import explain as ex
 import plan
@@ -51,6 +52,14 @@ def test_weights_move_along_the_glide_path():
     assert plan.block_weights(70, plan.EQUITY, path) == {"equity": 1.0}
     flat = [(50, 1.0), (60, 1.0), (65, 0.8)]                       # two points with the same share
     assert plan.block_weights(55, plan.LIFECYCLE, flat) == {"rule_100": 1.0}
+
+
+def test_weights_give_the_base_equity_share_of_the_glide_path():
+    """Flat before the first and after the last point of the glide path, a straight line between them."""
+    base = {bt.block_name(share): share for _, share in strategy.GLIDE_PATH}
+    for age, share in ((25, 1.0), (50, 1.0), (55, 0.95), (60, 0.90), (62.5, 0.85), (65, 0.80), (85, 0.80)):
+        weights = plan.block_weights(age, plan.LIFECYCLE, strategy.GLIDE_PATH)
+        assert sum(weight * base[name] for name, weight in weights.items()) == pytest.approx(share)
 
 
 def test_weight_matrix_rows_add_up_to_one(blocks):
@@ -179,7 +188,7 @@ def test_months_without_any_payment_are_left_out_of_the_lowest_point(blocks, bon
         history = plan.historical_plan(blocks.returns, blocks.fees, paid=paid)
         simulated = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, bond_return=bond_return,
                                        retirement_age=45, n_paths=200)
-    assert 0 < history["lowest_ratio"] < 2 and 0 < simulated["lowest_ratio_low"] < 2
+    assert 0 < history["lowest_ratio"] < 2 and simulated["wealth_median"] > 0
     nothing_yet = plan.historical_plan(blocks.returns, blocks.fees, paid=np.zeros(12), start_capital=1000.0)
     assert np.isnan(plan.historical_plan(blocks.returns, blocks.fees, paid=np.full(6, 100.0))["lowest_ratio"])
     assert nothing_yet["end_value"] > 0

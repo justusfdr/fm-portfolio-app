@@ -81,14 +81,3 @@ RECOVERY_PERIODS = {
     "Recovery 2009": ("2009-03", "2009-12"),
     "Recovery 2020": ("2020-04", "2020-12"),
 }
-
-
-def base_equity_share(age: float, glide_path: list[tuple[float, float]] | None = None) -> float:
-    """Base equity share at a given age: flat before the first and after the last point, linear in between."""
-    path = GLIDE_PATH if glide_path is None else glide_path
-    if age <= path[0][0]:
-        return path[0][1]
-    for (age0, share0), (age1, share1) in zip(path[:-1], path[1:]):
-        if age0 <= age <= age1:
-            return share0 + (share1 - share0) * (age - age0) / (age1 - age0)
-    return path[-1][1]

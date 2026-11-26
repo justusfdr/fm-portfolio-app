@@ -61,15 +61,14 @@ def _time_scale(domain) -> alt.Scale:
 
 
 def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = False,
-               area: bool = False, area_base: float | None = None, reference: float | None = None,
+               area: bool = False, area_base: float | None = None,
                dashed: tuple[str, ...] = (), zero_based: bool = True, end_points: bool = True,
                labels: dict[str, str] | None = None, x_domain=None, year_step: int = 1) -> alt.LayerChart:
     """One line per column of `wide` over time, with a crosshair that reads out every series.
 
     Column names must be keys of SERIES_COLORS. `area` shades between the first column and
-    `area_base` (default: the bottom of the axis); `reference` draws a thin horizontal line;
-    `dashed` columns are drawn dashed; `labels` renames the series in the tooltip; `year_step`
-    labels every n-th year (for narrow charts).
+    `area_base` (default: the bottom of the axis); `dashed` columns are drawn dashed; `labels`
+    renames the series in the tooltip; `year_step` labels every n-th year (for narrow charts).
     """
     labels = labels or {}
     names = list(wide.columns)
@@ -81,8 +80,6 @@ def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = 
     low, high = float(long["value"].min()), float(long["value"].max())
     if zero_based:
         low = min(low, 0.0)
-    if reference is not None:                          # keep the reference line inside the axis
-        low, high = min(low, reference), max(high, reference)
     ticks = nice_ticks(low, high)
     x = alt.X("month:T", axis=_time_axis(year_step), scale=_time_scale(x_domain))
     y = alt.Y("value:Q", axis=_axis(y_format, ticks, money=money),
@@ -101,9 +98,6 @@ def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = 
         first = long[long["series"] == names[0]]
         layers.append(alt.Chart(first).mark_area(color=STRATEGY, opacity=0.06).encode(
             x=x, y=y, y2=alt.datum(ticks[0] if area_base is None else area_base)))
-    if reference is not None:
-        layers.append(alt.Chart(pd.DataFrame({"value": [reference]}))
-                      .mark_rule(color=AXIS_TEXT, strokeWidth=1, strokeDash=[2, 3]).encode(y=y))
     for name in reversed(names):                       # the first column is drawn last, on top of the others
         layers.append(alt.Chart(long[long["series"] == name]).mark_line(strokeJoin="round", strokeCap="round")
                       .encode(x=x, y=y, color=color, strokeDash=dash, strokeWidth=width))

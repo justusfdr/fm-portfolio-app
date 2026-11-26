@@ -174,7 +174,6 @@ def performance(returns: pd.Series, rf: pd.Series) -> pd.Series:
         "Worst 12 months": rolling_year.min() if n >= 12 else np.nan,
         "Worst month": r.min(),
         "Final value of 1": (1 + r).prod(),
-        "Months": n,
     })
 
 
@@ -348,7 +347,6 @@ def evaluate_scenario(returns: pd.DataFrame, *, base: float = 1.0, months: int =
     return {
         "run": run, "static_run": static, "series": pd.DataFrame(series), "rf": rf,
         "metrics": {name: performance(r, rf) for name, r in series.items()},
-        "metrics_before_costs": performance(free["net"], rf),
         # relative[benchmark][portfolio]: every portfolio measured against each of the two benchmarks
         "relative": {bench: {name: relative(r, series[bench], rf) for name, r in series.items()}
                      for bench in ("static", "market")},

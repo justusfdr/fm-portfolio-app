@@ -14,16 +14,6 @@ def months(n: int, start: str = "2020-01-31") -> pd.DatetimeIndex:
 
 # ------------------------------------------------------------------ the rule
 
-def test_glide_path_is_flat_outside_and_linear_between_its_points():
-    assert strategy.base_equity_share(25) == 1.0
-    assert strategy.base_equity_share(50) == 1.0
-    assert strategy.base_equity_share(55) == pytest.approx(0.95)
-    assert strategy.base_equity_share(60) == pytest.approx(0.90)
-    assert strategy.base_equity_share(62.5) == pytest.approx(0.85)
-    assert strategy.base_equity_share(65) == pytest.approx(0.80)
-    assert strategy.base_equity_share(85) == 0.80
-
-
 def test_defensive_part_is_50_40_10():
     weights = bt.defensive_weights()
     assert weights == pytest.approx({"bund_10y": 0.5, "euro_2y": 0.4, "gold": 0.1})
@@ -188,7 +178,7 @@ def test_scenario_is_consistent(returns):
     trading = result["trading"]
     assert trading["trades"] == int((result["run"]["traded"] > 0).sum())
     assert 0 < trading["cost_per_year"] < 0.005
-    assert result["metrics_before_costs"]["Compound growth"] > result["metrics"]["strategy"]["Compound growth"]
+    assert (1 + result["run"]["gross"]).prod() > (1 + result["run"]["net"]).prod()      # costs lower the result
     assert result["relative"]["market"]["market"]["Beta"] == 1.0
     without_costs = bt.evaluate_scenario(returns, cost_bps=0)
     assert without_costs["trading"]["cost_per_year"] == 0
