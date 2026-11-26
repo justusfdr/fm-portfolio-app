@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 import data
+import explain as ex
 import plan
 import strategy
 
@@ -121,7 +122,11 @@ def test_historical_plan_matches_the_notebook(blocks, tables):
 
 
 def test_crash_at_three_ages_matches_the_notebook(blocks, bond_return, tables):
-    """The notebook builds its series for this test separately, so the match is to four digits, not exact."""
+    """The notebook builds its strategy series for this test a second time, with a trend filter that
+    only starts in January 2006. Its wealth differs from the app's by a few euros, so the match is to
+    four digits and the page shows these amounts rounded to 1,000 €. 100% equities and the static
+    mix agree exactly.
+    """
     paid = plan.contributions(480, 25, PLAN_B)
     names = {plan.LIFECYCLE: "F GEWÄHLT", plan.EQUITY: "Referenz: 100 % Aktien", plan.STATIC: "Referenz: statisch 75/25"}
     for age in (28, 45, 60):
@@ -132,6 +137,11 @@ def test_crash_at_three_ages_matches_the_notebook(blocks, bond_return, tables):
             assert result["wealth_calm"] / 1e3 == pytest.approx(reference["Vermögen 65 ohne Crash (T€)"], rel=1e-4)
             assert result["wealth_crash"] / 1e3 == pytest.approx(reference["Vermögen 65 mit Crash (T€)"], rel=1e-4)
             assert result["change"] == pytest.approx(reference["Verlust durch den Crash"], abs=5e-5)
+            assert ex.percent(result["change"], 1) == ex.percent(reference["Verlust durch den Crash"], 1)
+            for ours, key in (("wealth_calm", "Vermögen 65 ohne Crash (T€)"), ("wealth_crash", "Vermögen 65 mit Crash (T€)")):
+                assert round(result[ours], -3) == round(reference[key] * 1e3, -3)       # as shown on the page
+                if variant != plan.LIFECYCLE:
+                    assert result[ours] / 1e3 == pytest.approx(reference[key], rel=1e-9)
 
 
 # ------------------------------------------------------------------ behaviour

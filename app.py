@@ -962,9 +962,9 @@ def render_plan():
             change = round(change, 3) + 0.0
             return f'<span class="{"neg" if change < 0 else "pos" if change > 0 else ""}">{pct(change, 1, sign=True)}</span>'
 
-        crows = [[f'<span class="tn">{escape(narrow_names[v])}</span>', eur(c["wealth_calm"]),
-                  eur(c["wealth_crash"]), effect(c["change"])] for v, c in crash.items()]
-        st.html(heading(f"Wealth at {retirement_age}, today's euros", "", top=0)
+        crows = [[f'<span class="tn">{escape(narrow_names[v])}</span>', eur(round(c["wealth_calm"], -3)),
+                  eur(round(c["wealth_crash"], -3)), effect(c["change"])] for v, c in crash.items()]
+        st.html(heading(f"Wealth at {retirement_age}, today's euros", "rounded to 1,000 €", top=0)
                 + table(["Portfolio", "Without crash", "With crash", "Effect of the crash"], crows,
                         row_classes=["sel", "rest", "rest"])
                 + '<div class="note">An early crash costs little, because little money is invested yet. Shortly '

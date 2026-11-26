@@ -153,7 +153,9 @@ def test_savings_plan_shows_the_notebooks_numbers(tables):
     equity = tables["plans"]["B|100 % Aktien|fwd"]
     assert ex.euros(equity["Vermögen real Median (€)"]) in whole
     crash = tables["crash"]["Crash mit 60 Jahren|F GEWÄHLT"]
-    assert ex.percent(abs(crash["Verlust durch den Crash"]), 1) in whole
+    assert f'<span class="neg">{ex.percent(crash["Verlust durch den Crash"], 1)}</span>' in whole
+    for key in ("Vermögen 65 ohne Crash (T€)", "Vermögen 65 mit Crash (T€)"):
+        assert f">{ex.euros(round(crash[key] * 1e3, -3))}</td>" in whole               # 389,000 € and 293,000 €
 
 
 def test_plan_a_and_the_historical_assumption(tables):
