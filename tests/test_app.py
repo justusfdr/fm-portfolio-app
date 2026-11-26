@@ -159,7 +159,7 @@ def test_robustness_tab_shows_the_notebooks_grid(tables):
         row = tables["grid"][f"SMA {months} M, Faktor {factor}, Basis 100%"]
         assert f">{ex.percent(row['CAGR'], 1)}</td>" in whole
         assert f">{ex.percent(row['MaxDD'], 1)}</td>" in whole
-    assert ">33 since Jan 2006" in whole.replace("; ", ">")       # the notebook's count from the simulation start
+    assert ">33 from January 2006<" in whole                      # the notebook's count from the simulation start
 
 
 # ------------------------------------------------------------------ changing assumptions

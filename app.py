@@ -646,20 +646,21 @@ def render_risk():
     yearly = bt.calendar_year_returns(series)
     full_years = yearly[[len(g) == 12 for _, g in series.groupby(series.index.year)]]
     worst_year = full_years["strategy"].idxmin() if len(full_years) else None
+    bench_worst_year = full_years[bench].idxmin() if len(full_years) else None
     volatility = m["Volatility"]
     st.html(heading("How large can losses get?", "measured values from the backtest, not a promise")
             + cells([
                 ("Maximum drawdown", pct(m["Maximum drawdown"], 1),
                  f"{bench_short} {pct(b['Maximum drawdown'], 1)}"),
                 ("Worst 12 months", pct(m["Worst 12 months"], 1), f"{bench_short} {pct(b['Worst 12 months'], 1)}"),
-                ("Worst calendar year", pct(full_years.loc[worst_year, "strategy"], 1) if worst_year else "–",
-                 f"{worst_year}; {bench_short} that year {pct(full_years.loc[worst_year, bench], 1)}"
-                 if worst_year else ""),
+                (f"Worst calendar year ({worst_year})" if worst_year else "Worst calendar year",
+                 pct(full_years.loc[worst_year, "strategy"], 1) if worst_year else "–",
+                 f"{bench_short} {pct(full_years.loc[bench_worst_year, bench], 1)} ({bench_worst_year})"
+                 if worst_year else "No full calendar year"),
                 ("Worst month", pct(m["Worst month"], 1), f"{bench_short} {pct(b['Worst month'], 1)}"),
                 ("Longest time below a high", f"{bt.longest_time_below_high(series['strategy'])} months",
                  f"{bench_short} {bt.longest_time_below_high(series[bench])} months"),
-                ("Risk class", f"{bt.risk_class(volatility)} of 7",
-                 f"From volatility {pct(volatility, 1)} (SRRI bands)"),
+                ("Risk class", f"{bt.risk_class(volatility)} of 7", f"Volatility {pct(volatility, 1)}"),
             ]))
     st.html('<div class="note">The filter reacts to a falling trend, so it cannot help in a sudden drop within '
             'one month, and it does not help when bonds fall together with equities, as in 2022. After a crash it '
@@ -818,11 +819,8 @@ def render_plan():
     n_saving = int((retirement_age - start_age) * 12)
     if plan_name == OWN_PLAN:
         paid = plan.stepped_contributions(n_saving, float(first_amount), float(step_amount), step_years)
-        plan_text = (f"{eur(first_amount)} a month" + (f", raised by {eur(step_amount)} every "
-                     f"{step_years} year{'s' if step_years != 1 else ''}" if step_amount else ""))
     else:
         paid = plan.contributions(n_saving, start_age, strategy.PLANS[plan_name])
-        plan_text = plan_name.split(": ", 1)[1] + " a month"
     if paid.sum() + start_capital <= 0:
         st.warning("Enter a monthly amount or a starting capital.", icon=":material/info:")
         return
@@ -838,14 +836,12 @@ def render_plan():
                                              end_age=end_age, safety=safety)
     st.html(f'<div class="plan-text"><span>{sentence1}</span> <span>{sentence2}</span></div>'
             + cells([
-                ("Paid in", eur(mine["paid_in"]), plan_text),
-                (f"Typical outcome at {retirement_age}", eur(mine["wealth_median"]), "Half of the paths end higher"),
+                ("Paid in", eur(mine["paid_in"]), f"Over {n_saving // 12} years"),
+                (f"Typical outcome at {retirement_age}", eur(mine["wealth_median"]), "Half the paths end higher"),
                 ("Weak outcome", eur(mine["wealth_low"]), "One path in ten ends lower"),
                 ("Strong outcome", eur(mine["wealth_high"]), "One path in ten ends higher"),
-                ("Pension a month", eur(mine["pension_median"]),
-                 f"From the typical outcome, to age {end_age}"),
-                ("Ends below paid in", pct(mine["probability_below_paid_in"], 1),
-                 "Share of paths, in purchasing power"),
+                ("Pension a month", eur(mine["pension_median"]), f"Typical outcome, to age {end_age}"),
+                ("Ends below paid in", pct(mine["probability_below_paid_in"], 1), "Share of simulated paths"),
             ]))
 
     assumption = (f"cautious returns: bonds {expected_bond:.2%}, equities {expected_bond + premium / 100:.2%} "
@@ -975,14 +971,13 @@ def render_robustness():
     st.html(heading("Trading and costs", f"{period_text} · {cost} bps per euro traded", top=0)
             + cells([
                 ("Trades", str(trading["trades"]),
-                 f"{trading['trades_per_year']:.1f} a year"
-                 + (f"; {run['simulation']['trades']} since Jan 2006" if earlier and "period" not in changes else "")),
-                ("Turnover p.a.", pct(trading["turnover_per_year"], 0), "Bought plus sold, share of the portfolio"),
-                ("Trading cost p.a.", pct(trading["cost_per_year"]), "Compound growth lost to trading"),
-                (f"Breakeven vs {bench_short}", breakeven_text(breakeven), "Cost at which the lead is gone"),
-                ("Fund costs p.a.", pct(fund_cost), "Not deducted in the backtest"),
-                ("Trend down", pct(trading["share_of_months_trend_down"], 0),
-                 f"Of the months; equity share {pct(trading['average_equity_share'], 0)} on average"),
+                 f"{run['simulation']['trades']} from January 2006" if earlier and "period" not in changes
+                 else f"{trading['trades_per_year']:.1f} a year"),
+                ("Turnover p.a.", pct(trading["turnover_per_year"], 0), "Bought plus sold"),
+                ("Trading cost p.a.", pct(trading["cost_per_year"]), "Growth lost to trading"),
+                (f"Breakeven vs {bench_short}", breakeven_text(breakeven), "Where the lead is gone"),
+                ("Fund costs p.a.", pct(fund_cost), "Not in the backtest"),
+                ("Trend down", pct(trading["share_of_months_trend_down"], 0), "Share of all months"),
             ]))
 
     lengths = sorted({6, 8, 10, 12, months})
