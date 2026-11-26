@@ -84,8 +84,10 @@ streamlit run app.py
 ```
 
 The app opens at http://localhost:8501. The data comes from Yahoo Finance (`yfinance`), FRED and
-the ECB Data Portal; no API key is needed. If a source cannot be reached, the app uses the saved
-copy in `data/` and says so on the page. Refresh the copy with `python update_snapshot.py`.
+the ECB Data Portal; no API key is needed. The sample ends in October 2026, so the sources should
+always deliver the same values as the saved copy in `data/`. If a source cannot be reached, or
+delivers other values than the copy, the app uses the copy and says so on the page, so the figures
+stay those of the prospectus. Refresh the copy with `python update_snapshot.py`.
 
 Run the tests:
 

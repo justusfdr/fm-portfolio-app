@@ -59,8 +59,8 @@ def test_every_tab_runs_without_an_error(tab):
 
 def test_saved_copy_is_used_and_announced_when_the_sources_fail():
     page = open_page("Method & data")
-    assert any("saved copy of the market data" in note.value for note in page.info)
-    assert "The saved copy in the repository is shown" in text(page)
+    assert any("could not be reached" in note.value for note in page.info)
+    assert "because a source could not be reached" in text(page)
 
 
 def test_live_data_is_used_without_a_notice(monkeypatch):
@@ -69,7 +69,21 @@ def test_live_data_is_used_without_a_notice(monkeypatch):
     monkeypatch.setattr(data, "download_curve", lambda: curve)
     page = open_page("Method & data")
     assert not page.exception and not page.info
-    assert "exactly the same monthly returns as the saved copy" in text(page)
+    assert "exactly the same monthly returns as the copy" in text(page)
+
+
+def test_revised_source_data_does_not_move_the_figures(monkeypatch):
+    """If a source changes its history, the page stays on the saved copy and says so."""
+    inputs, curve = data.load_snapshot()
+    revised = inputs.copy()
+    revised.loc["2015-03-31", "gold_usd"] *= 1.02
+    offline = key_figures(open_page())
+    st.cache_data.clear()
+    monkeypatch.setattr(data, "download_inputs", lambda: revised)
+    monkeypatch.setattr(data, "download_curve", lambda: curve)
+    page = open_page()
+    assert any("now delivers other values" in note.value for note in page.info)
+    assert key_figures(page) == offline
 
 
 # ------------------------------------------------------------------ the prospectus view shows the notebook's numbers

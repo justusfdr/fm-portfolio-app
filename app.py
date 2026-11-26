@@ -71,21 +71,28 @@ def load_live_data() -> tuple[pd.DataFrame, dict]:
 
 
 def load_data() -> dict:
-    """The monthly input series and the ECB curve, live if possible, otherwise the saved copy.
+    """The monthly input series and the ECB curve, with a note on where they come from.
 
-    After a failed download the session uses the saved copy until the page is
-    reloaded, so a slow or blocked source does not delay every click.
+    The live sources are tried first. The sample ends in October 2026, so they should deliver
+    exactly what the saved copy holds, and the page then runs on the live data ("live"). If a
+    source cannot be reached ("unreachable"), or now delivers other values than the saved copy
+    ("revised"), the saved copy is used, so the figures stay those the prospectus was written
+    from. The outcome is kept for the session, so a slow source does not delay every click.
     """
     saved_inputs, saved_curve = data.load_snapshot()
-    problem = st.session_state.get("data_problem")
-    if problem is None:
+    status, difference = st.session_state.get("data_status", (None, 0.0))
+    if status is None:
         try:
             inputs, curve = load_live_data()
-            return {"inputs": inputs, "curve": curve, "live": True, "problem": None,
-                    "difference": data.largest_difference(inputs, saved_inputs)}
-        except Exception as error:                     # any failure of a source: fall back, and say so
-            problem = st.session_state["data_problem"] = f"{type(error).__name__}: {error}"[:160]
-    return {"inputs": saved_inputs, "curve": saved_curve, "live": False, "problem": problem, "difference": 0.0}
+            difference = data.largest_difference(inputs, saved_inputs)
+            same_curve = abs(curve["spot_30y_percent"] - saved_curve["spot_30y_percent"]) < 1e-9
+            if difference < 1e-9 and same_curve:
+                return {"inputs": inputs, "curve": curve, "status": "live", "difference": 0.0}
+            status = "revised"
+        except Exception:                              # any failure of a source: use the saved copy
+            status, difference = "unreachable", 0.0
+        st.session_state["data_status"] = (status, difference)
+    return {"inputs": saved_inputs, "curve": saved_curve, "status": status, "difference": difference}
 
 
 @st.cache_data(show_spinner="Simulating the savings plan…", max_entries=48)
@@ -396,9 +403,14 @@ with st.container(key="header"):
         f'<div class="v">{escape(value)}</div><div class="was">{escape(was) if changed else ""}</div></div>'
         for label, value, changed, was in facts) + "</div>")
 
-if not market["live"]:
-    st.info("The data sources could not be reached, so the saved copy of the market data is shown. It gives the "
-            "same results as the notebook. Reload the page to try the live sources again.", icon=":material/cloud_off:")
+saved_on = f"{pd.Timestamp(market['curve']['downloaded']):%d %B %Y}"
+if market["status"] == "unreachable":
+    st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
+            "Reload the page to try the live sources again.", icon=":material/cloud_off:")
+elif market["status"] == "revised":
+    st.info(f"A data source now delivers other values than on {saved_on} (up to "
+            f"{market['difference'] * 100:.3f} percentage points in one monthly return). The page uses the copy "
+            "saved on that day, so its figures stay those of the prospectus.", icon=":material/info:")
 
 
 # ==========================================================================
@@ -1089,14 +1101,14 @@ All series are downloaded through free APIs, from {strategy.DATA_START} to {stra
             ["Euro 30Y spot rate", "ECB yield curve", f"on {market['curve']['date']}"],
         ]
         st.html(table(["Series", "Source", "Value used"], source_rows, right_from=9))
-        if market["live"]:
-            status = ("Loaded live from the sources. " + (
-                "It gives exactly the same monthly returns as the saved copy in the repository."
-                if market["difference"] < 1e-9 else
-                f"It differs from the saved copy in the repository by up to {market['difference'] * 100:.3f} "
-                "percentage points in one monthly return, so figures can deviate slightly from the prospectus."))
-        else:
-            status = "The saved copy in the repository is shown, because a source could not be reached."
+        status = {
+            "live": "Loaded live from the sources. They deliver exactly the same monthly returns as the copy "
+                    f"saved in the repository on {saved_on}.",
+            "revised": f"The copy saved in the repository on {saved_on} is shown, because a source now delivers "
+                       "other values.",
+            "unreachable": f"The copy saved in the repository on {saved_on} is shown, because a source could "
+                           "not be reached.",
+        }[market["status"]]
         st.caption(status)
         export = pd.DataFrame({"strategy_after_trading_costs": sim["net"], "strategy_before_costs": sim["gross"],
                                "equity_share": sim["equity_share"], "static_mix": series[STATIC],

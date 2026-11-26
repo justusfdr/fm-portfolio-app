@@ -41,7 +41,7 @@ ECB_URL = "https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C
 INPUT_COLUMNS = ["msci_world_usd", "eurusd", "gold_usd", "bund_10y_yield", "euro_2y_yield", "euribor_3m"]
 RETURN_COLUMNS = ["equity", "bund_10y", "euro_2y", "gold", "risk_free"]
 COMPLETE_FROM = "2005-12-31"          # from here on every series must have a value in every month
-TIMEOUT = 20                          # seconds per request
+TIMEOUT = 12                          # seconds per request
 
 
 # --------------------------------------------------------------------------
@@ -132,9 +132,11 @@ def check_inputs(inputs: pd.DataFrame) -> None:
 # --------------------------------------------------------------------------
 
 def save_snapshot(inputs: pd.DataFrame, curve: dict) -> None:
+    """Save the inputs and the curve, with the day of the download."""
     DATA_DIR.mkdir(exist_ok=True)
     inputs.to_csv(INPUTS_FILE)                         # full precision, so the copy reproduces the same numbers
-    CURVE_FILE.write_text(json.dumps(curve, indent=2) + "\n")
+    saved = {**curve, "downloaded": pd.Timestamp.today().strftime("%Y-%m-%d")}
+    CURVE_FILE.write_text(json.dumps(saved, indent=2) + "\n")
 
 
 def load_snapshot() -> tuple[pd.DataFrame, dict]:
