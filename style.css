@@ -46,7 +46,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .st-key-header_top { align-items: flex-end; }
 .st-key-header_top > div:first-child { flex: 1 1 0; min-width: 0; }
 
-.facts { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.25fr) minmax(0, 1.45fr) repeat(3, minmax(0, .8fr));
+.facts { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, .95fr) minmax(0, .9fr) minmax(0, .85fr);
          border-top: 1px solid var(--line); margin-top: 8px; }
 .fact { padding: 10px 14px 10px; min-width: 0; height: 76px; box-sizing: border-box; }
 .fact:first-child { padding-left: 0; }
