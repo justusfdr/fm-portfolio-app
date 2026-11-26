@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 
 MINUS = "−"
+ABOUT_THE_SAME = 0.0025               # differences below a quarter of a percentage point read as "about the same"
 
 
 # --------------------------------------------------------------------------
@@ -35,8 +36,8 @@ def points(difference: float, digits: int = 2) -> str:
     return f"{100 * difference:+.{digits}f} pp".replace("-", MINUS)
 
 
-def money(value: float, currency: str) -> str:
-    return f"{currency} {value:,.0f}"
+def euros(value: float) -> str:
+    return f"{value:,.0f} €".replace("-", MINUS)
 
 
 def rounded_difference(a: float, b: float, digits: int) -> float:
@@ -52,192 +53,225 @@ def compare(difference: float, more: str, less: str, same: str) -> str:
     return same
 
 
+def years_text(months: int) -> str:
+    years = months / 12
+    return f"{years:.0f} years" if abs(years - round(years)) < 0.05 else f"{years:.1f} years"
+
+
 # --------------------------------------------------------------------------
-# The one-sentence answer at the top of the page
+# The answer at the top of the page
 # --------------------------------------------------------------------------
 
-def verdict(strategy: dict, benchmark: dict) -> tuple[str, str]:
-    """Headline and follow-up sentence comparing the strategy with its benchmark.
-
-    `strategy` and `benchmark` are performance_metrics() results.
-    """
-    ret = rounded_difference(strategy["Annualized average return"], benchmark["Annualized average return"], 4)
-    risk = rounded_difference(strategy["Annualized volatility"], benchmark["Annualized volatility"], 4)
+def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, str]:
+    """Headline and follow-up sentence comparing the strategy with the chosen benchmark."""
+    ret = rounded_difference(strategy["Average return"], benchmark["Average return"], 4)
+    risk = rounded_difference(strategy["Volatility"], benchmark["Volatility"], 4)
     sharpe = rounded_difference(strategy["Sharpe ratio"], benchmark["Sharpe ratio"], 2)
 
-    first = compare(ret, "More return than the benchmark", "Less return than the benchmark",
-                    "The same return as the benchmark")
-    second = compare(risk, "with more risk", "with less risk", "with the same risk")
+    if abs(ret) < ABOUT_THE_SAME:
+        first = f"About the same return as {benchmark_name}"
+    else:
+        first = compare(ret, f"More return than {benchmark_name}", f"Less return than {benchmark_name}", "")
+    if abs(risk) < ABOUT_THE_SAME:
+        second = "with about the same swings"
+    else:
+        second = compare(risk, "with larger swings", "with smaller swings", "")
+    loss = (f"its largest loss was {percent(abs(strategy['Maximum drawdown']), 1)} "
+            f"against {percent(abs(benchmark['Maximum drawdown']), 1)}")
     per_risk = compare(sharpe, "more", "less", "the same")
     detail = (f"Per unit of risk it earned {per_risk}: Sharpe ratio {number(strategy['Sharpe ratio'])} "
               f"vs {number(benchmark['Sharpe ratio'])}.")
-    return f"{first}, {second}.", detail
+    return f"{first}, {second}; {loss}.", detail
+
+
+def money_sentences(*, amount: float, start: str, end: str, values: dict[str, float], growth: dict[str, float],
+                    names: dict[str, str]) -> tuple[str, str]:
+    """What the investment became, and what the same money became in the two benchmarks.
+
+    values and growth have the keys "strategy", "static" and "market"; names holds the short names.
+    """
+    grew = lambda value: "grew to" if value >= amount else "fell to"
+    first = (f"{euros(amount)} invested at the end of {start} {grew(values['strategy'])} "
+             f"<b>{euros(values['strategy'])}</b> by {end} (compound growth {percent(growth['strategy'])} a year).")
+    second = (f"The same money {grew(values['static'])} {euros(values['static'])} in the {names['static']} "
+              f"({percent(growth['static'])}) and {grew(values['market'])} {euros(values['market'])} in "
+              f"{names['market']} ({percent(growth['market'])}).")
+    return first, second
 
 
 # --------------------------------------------------------------------------
 # What each measure means for an investor
 # --------------------------------------------------------------------------
 
-def _average_return(m: dict, b: dict, active: float) -> str:
-    text = f"In an average year the strategy returned {percent(m['Annualized average return'])} after costs"
+def _average_return(m: dict, b: dict, name: str) -> str:
+    active = rounded_difference(m["Average return"], b["Average return"], 4)
+    text = f"In an average year the strategy returned {percent(m['Average return'])} after trading costs"
     if active == 0:
-        text += f", the same as the benchmark."
+        text += f", the same as {name}."
     else:
-        text += (f", {points(abs(active)).lstrip('+')} {compare(active, 'above', 'below', '')} the "
-                 f"benchmark's {percent(b['Annualized average return'])}.")
-    compound = m["Compound growth per year"]
-    if round(compound, 4) < round(m["Annualized average return"], 4):
-        text += (f" Because losses weigh more than gains when returns compound, the money actually grew "
-                 f"by {percent(compound)} a year.")
-    else:
-        text += f" Compounded, the money grew by {percent(compound)} a year."
+        text += (f", {points(abs(active)).lstrip('+')} {compare(active, 'above', 'below', '')} "
+                 f"{name}'s {percent(b['Average return'])}.")
+    text += (f" Losses weigh more than gains when returns compound, so the money actually grew by "
+             f"{percent(m['Compound growth'])} a year, against {percent(b['Compound growth'])} for {name}.")
+    if active < 0 and round(m["Compound growth"], 4) > round(b["Compound growth"], 4):
+        text += " Smaller swings cost less of that compounding, which is why it ends ahead despite the lower average."
     return text
 
 
-def _beta(beta: float) -> str:
+def _volatility(m: dict, b: dict, name: str) -> str:
+    gap = rounded_difference(m["Volatility"], b["Volatility"], 4)
+    return (f"Yearly returns typically landed within about {percent(m['Volatility'])} either side of that average, "
+            f"against {percent(b['Volatility'])} for {name}, so the ride was "
+            f"{compare(gap, 'rougher', 'smoother', 'just as bumpy')}. It is a typical swing in both directions, "
+            "not the largest possible loss.")
+
+
+def _sharpe(m: dict, b: dict, name: str, years: float, rf_average: float) -> str:
+    return (f"For each unit of volatility the strategy earned {number(m['Sharpe ratio'])} units of return above the "
+            f"risk-free rate ({percent(rf_average)} a year on average), against {number(b['Sharpe ratio'])} for "
+            f"{name}. {years:.0f} years are a short sample for a Sharpe ratio, so a small gap between two ratios "
+            "can be chance.")
+
+
+def _beta(beta: float, name: str) -> str:
     rounded = round(beta, 2)
-    if rounded < 0:
-        return (f"When the benchmark rose by 1%, the strategy moved by about {number(abs(beta))}% in the "
-                "opposite direction on average: it partly offset market moves. Beta is an average "
-                "sensitivity, not a measure of total risk.")
     risk = compare(rounded - 1, "more market risk than", "less market risk than", "as much market risk as")
-    return (f"When the benchmark moved by 1%, the strategy moved by about {number(beta)}% in the same "
-            f"direction on average, so it carried {risk} the benchmark. Beta is an average sensitivity, "
-            "not a measure of total risk.")
+    return (f"When {name} moved by 1%, the strategy moved by about {number(beta)}% in the same direction on "
+            f"average, so it carried {risk} the benchmark. Beta is an average sensitivity, not a measure of "
+            "total risk, and it is not annualised.")
 
 
-def _alpha(alpha: float, alpha_error: float) -> str:
-    rounded = round(alpha, 4)
-    if rounded == 0:
-        text = "After allowing for that market exposure, nothing was left over: alpha is about zero."
-    else:
-        text = (f"After allowing for that market exposure, the strategy returned {percent(abs(alpha))} a year "
-                f"{compare(rounded, 'more', 'less', '')} than a mix of benchmark and cash with the same beta.")
-    clear = abs(alpha) > 2 * alpha_error
-    return (text + f" The estimate is uncertain by about ± {100 * alpha_error:.2f} pp (one standard error), so it "
-            + ("is clearly different from zero." if clear
-               else "cannot be told apart from zero: it is no evidence of skill."))
+def _alpha(rel: dict) -> str:
+    alpha, t = rel["Alpha"], rel["Alpha t-statistic"]
+    if round(alpha, 4) == 0:
+        return "After allowing for that market exposure, nothing was left over: alpha is about zero."
+    text = (f"After allowing for that market exposure, the strategy returned {percent(abs(alpha))} a year "
+            f"{compare(round(alpha, 4), 'more', 'less', '')} than a mix of benchmark and cash with the same beta. "
+            f"Its t-statistic is {number(t)} (Newey-West): ")
+    if abs(t) >= 2:
+        return (text + "above 2, so taken alone it would pass the usual test. The rule was chosen among several "
+                "variants, which makes a single test look better than it is, so it is no proof of skill.")
+    return text + "below 2, so the alpha cannot be told apart from zero."
 
 
-def _information_ratio(m: dict, b: dict, active: float, rf_average: float) -> str:
-    te = percent(m["Tracking error (annualized)"])
+def _information_ratio(m: dict, b: dict, rel: dict, name: str) -> str:
+    active = rounded_difference(m["Average return"], b["Average return"], 4)
+    te = percent(rel["Tracking error"])
     if active == 0:
-        text = f"The strategy matched the benchmark's average return while deviating from it by {te} a year"
+        text = f"The strategy matched {name}'s average return while deviating from it by {te} a year"
     else:
-        text = (f"The strategy {compare(active, 'beat', 'lagged', '')} the benchmark by "
+        text = (f"The strategy {compare(active, 'beat', 'lagged', '')} {name} by "
                 f"{points(abs(active)).lstrip('+')} a year while deviating from it by {te} a year")
-    text += f" (tracking error): an information ratio of {number(m['Information ratio'])}."
-    market_rose = b["Annualized average return"] > rf_average
-    if m["Beta"] > 1.1 and active > 0 and market_rose:
-        text += (f" With a beta of {number(m['Beta'])} in a rising market, part of this lead comes from "
-                 "extra market exposure rather than skill; alpha shows what is left.")
-    elif m["Beta"] < 0.9 and active < 0 and market_rose:
-        text += (f" With a beta of {number(m['Beta'])} in a rising market, part of this gap comes from "
-                 "lower market exposure; alpha shows what is left.")
-    return text
+    text += f" (tracking error): an information ratio of {number(rel['Information ratio'])}."
+    return (text + f" In the regression form, alpha divided by the volatility of what the benchmark does not "
+            f"explain, it is {number(rel['Appraisal ratio'])}. The two differ when the strategy carries a "
+            "different amount of market risk than the benchmark.")
 
 
-def _sharpe(m: dict, b: dict, errors: dict, years: float, rf_average: float) -> str:
-    gap = rounded_difference(m["Sharpe ratio"], b["Sharpe ratio"], 2)
-    error = errors["Sharpe ratio"]
-    text = (f"For each unit of volatility the strategy earned {number(m['Sharpe ratio'])} units of return above "
-            f"the risk-free rate ({percent(rf_average)} a year on average), against {number(b['Sharpe ratio'])} "
-            f"for the benchmark. With {years:.0f} years of data a Sharpe ratio is uncertain by about "
-            f"±{number(error)}, so ")
-    if abs(gap) < 2 * error:
-        return text + "a gap of this size can easily be chance."
-    return text + "the gap is large compared with that uncertainty."
+def _trend_filter(trading: dict, keep: float) -> str:
+    share = trading["share_of_months_trend_down"]
+    if keep >= 1:
+        return ("The filter is switched off in this scenario: the equity share stays at its base, whatever the "
+                f"trend. The index was below its average in {percent(share, 0)} of the months.")
+    return (f"The index was below its average in {percent(share, 0)} of the months, and in those the equity share "
+            f"was cut. Over the period it averaged {percent(trading['average_equity_share'], 0)} and ranged from "
+            f"{percent(trading['lowest_equity_share'], 0)} to {percent(trading['highest_equity_share'], 0)}.")
 
 
-def _costs(trading: dict, cost_bps: float, trades_reason: str | None, fee_percent: float) -> str:
-    fee = (f" The fund fee of {fee_percent:.2f}% a year was charged on top. Taxes are not included."
-           if fee_percent > 0 else " No fund fee is set; taxes are not included.")
+def _costs(trading: dict, cost_bps: float, months: int) -> str:
     if trading["trades"] == 0:
-        because = f" because {trades_reason}" if trades_reason else ""
-        return f"There were no rebalancing trades{because}, so trading costs played no role." + fee
-    text = (f"To stay with the rule, about {percent(trading['turnover_per_year'], 0)} of the portfolio was "
-            "sold and replaced each year")
+        return ("There were no trades after the first purchase, so trading costs played no role. "
+                "Fund costs and taxes are not included.")
+    text = (f"The equity weight was reset {trading['trades']} times in {years_text(months)}. Bought plus sold came to "
+            f"{percent(trading['turnover_per_year'], 0)} of the portfolio a year")
     if cost_bps == 0:
-        return text + ". With trading costs set to 0 bps, none of the return was lost to them." + fee
-    return (text + f", which cost {percent(trading['cost_per_year'], 2)} of return a year at {cost_bps:g} bps "
-            "per amount traded." + fee)
+        return text + ". With trading costs set to 0 bps, none of the return was lost to them. Fund costs and taxes are not included."
+    return (text + f", which cost {percent(trading['cost_per_year'])} of return a year at {cost_bps:g} bps per "
+            "euro traded. Fund costs and taxes are not included.")
 
 
-def interpretations(m: dict, b: dict, errors: dict, trading: dict, *, years: float,
-                    rf_average: float, cost_bps: float, worst_month: str, months_below: int,
-                    trades_reason: str | None = None, fee_percent: float = 0.0) -> list[tuple[str, str]]:
-    """One sentence per measure, filled with the current numbers.
+def interpretations(m: dict, b: dict, rel: dict, trading: dict, *, benchmark_name: str, months: int,
+                    rf_average: float, cost_bps: float, keep: float, worst_month: str,
+                    months_below: int) -> list[tuple[str, str]]:
+    """One short paragraph per measure, filled with the current numbers.
 
-    m, b           performance_metrics() of the strategy and of the benchmark
-    errors         standard_errors() of the strategy
-    trading        trading_summary() of the strategy
-    trades_reason  why there were no trades, if there were none
+    m, b      performance of the strategy and of the chosen benchmark
+    rel       the strategy's measures against that benchmark
+    trading   trading summary of the strategy
     """
-    active = rounded_difference(m["Annualized average return"], b["Annualized average return"], 4)
-    vol_gap = rounded_difference(m["Annualized volatility"], b["Annualized volatility"], 4)
     return [
-        ("Average return", _average_return(m, b, active)),
-        ("Volatility",
-         f"Yearly returns typically landed within about {percent(m['Annualized volatility'])} either side of "
-         f"that average, against {percent(b['Annualized volatility'])} for the benchmark, so the ride was "
-         f"{compare(vol_gap, 'rougher', 'smoother', 'just as bumpy')}. It is a typical swing in both "
-         "directions, not the largest possible loss."),
-        ("Sharpe ratio", _sharpe(m, b, errors, years, rf_average)),
-        ("Beta", _beta(m["Beta"])),
-        ("Alpha", _alpha(m["Alpha (annualized)"], errors["Alpha (annualized)"])),
-        ("Information ratio", _information_ratio(m, b, active, rf_average)),
+        ("Average return", _average_return(m, b, benchmark_name)),
+        ("Volatility", _volatility(m, b, benchmark_name)),
+        ("Sharpe ratio", _sharpe(m, b, benchmark_name, months / 12, rf_average)),
+        ("Beta", _beta(rel["Beta"], benchmark_name)),
+        ("Alpha", _alpha(rel)),
+        ("Information ratio", _information_ratio(m, b, rel, benchmark_name)),
         ("Maximum drawdown",
          f"At its worst, at the end of {worst_month}, the investment stood {percent(abs(m['Maximum drawdown']))} "
-         f"below its previous high (benchmark: {percent(abs(b['Maximum drawdown']))}). The longest spell below "
-         f"a previous high lasted {months_below} months. Losses within a month were larger than month-end "
+         f"below its previous high ({benchmark_name}: {percent(abs(b['Maximum drawdown']))}). The longest spell "
+         f"below a previous high lasted {months_below} months. Losses within a month were larger than month-end "
          "values show."),
-        ("Turnover and costs", _costs(trading, cost_bps, trades_reason, fee_percent)),
+        ("Trend filter", _trend_filter(trading, keep)),
+        ("Trading and costs", _costs(trading, cost_bps, months)),
     ]
 
 
-def return_split(m: dict, b: dict, rf_average: float) -> str:
-    """Average return = risk-free rate + beta x benchmark excess return + alpha (exact, per year)."""
-    bench_excess = b["Annualized average return"] - rf_average
-    market_part = m["Beta"] * bench_excess
-    return (f"Of the strategy's {percent(m['Annualized average return'])} average return a year, "
-            f"**{percent(rf_average)}** is the risk-free rate, **{percent(market_part)}** comes from market "
-            f"exposure (beta {number(m['Beta'])} × the benchmark's {percent(bench_excess)} return above "
-            f"the risk-free rate) and **{percent(m['Alpha (annualized)'], sign=True)}** is alpha.")
+def measure_notes(m: dict, rel: dict, benchmark_name: str, trough: str) -> dict:
+    """One short line per measure for the 'What it means' column."""
+    return {
+        "Average return p.a.": "The average monthly return, times 12.",
+        "Volatility p.a.": "How much monthly returns swing around their average, annualised.",
+        "Sharpe ratio": "Return above the risk-free rate per unit of volatility.",
+        "Alpha p.a.": f"Return not explained by the moves of {benchmark_name}.",
+        "Information ratio": f"Return above {benchmark_name} per unit of tracking error.",
+        "Beta": f"Moved {number(rel['Beta'])}% on average for each 1% move of {benchmark_name}.",
+        "Information ratio (regression)": "Alpha per unit of the risk the benchmark does not explain.",
+        "Tracking error p.a.": f"How far monthly returns stray from those of {benchmark_name}, annualised.",
+        "Maximum drawdown": f"Largest fall from a previous high, reached in {trough}.",
+        "Worst 12 months": "The weakest result over any twelve months in a row.",
+        "Compound growth p.a.": f"The yearly rate that turns 1 into {number(m['Final value of 1'])} over the period.",
+    }
 
 
 # --------------------------------------------------------------------------
-# Money sentences and the short notes in the measures table
+# Risk, plan and robustness
 # --------------------------------------------------------------------------
 
-def money_sentences(*, initial: float, monthly: float, currency: str, start: str, end: str,
-                    strategy_value: float, benchmark_value: float, paid_in: float,
-                    strategy_growth: float, benchmark_growth: float, benchmark_name: str) -> tuple[str, str]:
-    """Two sentences: what the investment became, and what the same money became in the benchmark."""
-    grew = lambda value, paid: "grew to" if value >= paid else "fell to"
-    if monthly == 0:
-        first = (f"{initial:,.0f} {currency} invested in {start} {grew(strategy_value, paid_in)} "
-                 f"<b>{strategy_value:,.0f} {currency}</b> by {end} (compound growth {percent(strategy_growth)} a year).")
-        second = (f"{benchmark_name} {grew(benchmark_value, paid_in)} {benchmark_value:,.0f} {currency} "
-                  f"({percent(benchmark_growth)} a year).")
-    else:
-        first = (f"{initial:,.0f} {currency} plus {monthly:,.0f} {currency} a month ({paid_in:,.0f} {currency} paid in) "
-                 f"{grew(strategy_value, paid_in)} <b>{strategy_value:,.0f} {currency}</b> by {end}.")
-        second = (f"The same plan in {benchmark_name} {grew(benchmark_value, paid_in)} "
-                  f"{benchmark_value:,.0f} {currency}.")
+def stress_sentence(crisis_gap: float | None, recovery_gap: float | None, n_crises: int, n_recoveries: int,
+                    benchmark_name: str) -> str:
+    """Average lead or lag against the benchmark in stress periods and in recoveries (gaps as decimals)."""
+    parts = []
+    if crisis_gap is not None:
+        side = compare(round(crisis_gap, 3), "ahead of", "behind", "level with")
+        parts.append(f"In the {n_crises} stress period{'s' if n_crises != 1 else ''} the strategy was on average "
+                     f"{points(abs(crisis_gap), 1).lstrip('+')} {side} {benchmark_name}")
+    if recovery_gap is not None:
+        side = compare(round(recovery_gap, 3), "ahead", "behind", "level")
+        parts.append(f"in the {n_recoveries} recover{'ies' if n_recoveries != 1 else 'y'} it was "
+                     f"{points(abs(recovery_gap), 1).lstrip('+')} {side}")
+    if not parts:
+        return "No stress period lies inside this sample."
+    text = "; ".join(parts) + "."
+    text = text[0].upper() + text[1:]
+    if crisis_gap is not None and recovery_gap is not None and crisis_gap > 0 > recovery_gap:
+        text += " Falling behind in recoveries is the price of the protection."
+    return text
+
+
+def plan_sentences(result: dict, *, years: float, retirement_age: float, end_age: float, safety: float) -> tuple[str, str]:
+    """Two sentences on the simulated savings plan (amounts in today's purchasing power)."""
+    first = (f"{euros(result['paid_in'])} paid in over {years:.0f} years. In today's purchasing power the typical "
+             f"outcome at {retirement_age:.0f} is about <b>{euros(round(result['wealth_median'], -3))}</b>; one path "
+             f"in ten ends below {euros(round(result['wealth_low'], -3))}, one in ten above "
+             f"{euros(round(result['wealth_high'], -3))}.")
+    second = (f"From the typical outcome, a pension of about <b>{euros(round(result['pension_median'], -1))} a "
+              f"month</b>, raised with inflation every year, lasted to age {end_age:.0f} in {safety:.0f}% of the "
+              f"paths ({percent(result['safe_rate'], 1)} of the capital in the first year).")
     return first, second
 
 
-def measure_notes(m: dict, episode: dict) -> dict:
-    """One short line per measure for the 'What it means' column."""
-    trough = f"{episode['trough']:%b %Y}"
-    return {
-        "Average return p.a.": "The average monthly return, times 12.",
-        "Volatility p.a.": "How much monthly returns swing around their average, annualized.",
-        "Sharpe ratio": "Return above the risk-free rate per unit of volatility.",
-        "Alpha p.a.": "Return not explained by the benchmark's moves; ± one standard error.",
-        "Information ratio": "Return above the benchmark per unit of tracking error.",
-        "Beta": f"Moved {number(m['Beta'])}% on average for each 1% move of the benchmark.",
-        "Tracking error p.a.": "How far monthly returns stray from the benchmark's, annualized.",
-        "Maximum drawdown": f"Largest fall from a previous high, reached in {trough}.",
-        "Compound growth p.a.": f"The yearly rate that turns 1 into {number(m['Final value of 1 invested'])} over the period.",
-    }
+def crash_sentence(strategy_loss: float, market_loss: float, age: float, retirement_age: float,
+                   market_name: str) -> str:
+    return (f"A crash like 2007–09 that starts at age {age:.0f} lowers the wealth at {retirement_age:.0f} by "
+            f"<b>{percent(abs(strategy_loss), 1)}</b> with the strategy and by {percent(abs(market_loss), 1)} with "
+            f"{market_name}.")
