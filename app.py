@@ -65,9 +65,17 @@ PLAN = {"p_plan": strategy.PLAN, "p_first": 200, "p_step": 50, "p_every": 5, "p_
 # Data: live from Yahoo Finance, FRED and the ECB, with the saved copy as a backup
 # ==========================================================================
 
-@st.cache_data(ttl="24h", show_spinner="Loading market data from Yahoo Finance, FRED and the ECB…")
-def load_live_data() -> tuple[pd.DataFrame, dict]:
-    return data.download_inputs(), data.download_curve()
+@st.cache_data(ttl="6h", show_spinner="Loading market data from Yahoo Finance, FRED and the ECB…")
+def load_live_data() -> tuple[pd.DataFrame, dict] | None:
+    """The data from the live sources, or None if one of them fails.
+
+    Either result is kept for six hours for all visitors, so a slow or blocked
+    source delays the page once and not for everyone.
+    """
+    try:
+        return data.download_inputs(), data.download_curve()
+    except Exception:                                  # any failure of a source: the saved copy is used
+        return None
 
 
 def load_data() -> dict:
@@ -76,24 +84,19 @@ def load_data() -> dict:
     The live sources are tried first. The sample ends in October 2026, so they should deliver
     exactly what the saved copy holds, and the page then runs on the live data ("live"). If a
     source cannot be reached ("unreachable"), or now delivers other values than the saved copy
-    ("revised"), the saved copy is used, so the figures stay those the prospectus was written
-    from. The outcome is kept for the session, so a slow source does not delay every click.
+    ("revised"), the saved copy is used, so the figures stay those the prospectus was written from.
     """
     saved_inputs, saved_curve = data.load_snapshot()
     saved = {"inputs": saved_inputs, "curve": saved_curve, "saved_on": pd.Timestamp(saved_curve["downloaded"])}
-    status, difference = st.session_state.get("data_status", (None, 0.0))
-    if status is None:
-        try:
-            inputs, curve = load_live_data()
-            difference = data.largest_difference(inputs, saved_inputs)
-            same_curve = abs(curve["spot_30y_percent"] - saved_curve["spot_30y_percent"]) < 1e-9
-            if difference < 1e-9 and same_curve:
-                return {**saved, "inputs": inputs, "curve": curve, "status": "live", "difference": 0.0}
-            status = "revised"
-        except Exception:                              # any failure of a source: use the saved copy
-            status, difference = "unreachable", 0.0
-        st.session_state["data_status"] = (status, difference)
-    return {**saved, "status": status, "difference": difference}
+    live = load_live_data()
+    if live is None:
+        return {**saved, "status": "unreachable", "difference": 0.0}
+    inputs, curve = live
+    difference = data.largest_difference(inputs, saved_inputs)
+    same_curve = abs(curve["spot_30y_percent"] - saved_curve["spot_30y_percent"]) < 1e-9
+    if difference < 1e-9 and same_curve:
+        return {**saved, "inputs": inputs, "curve": curve, "status": "live", "difference": 0.0}
+    return {**saved, "status": "revised", "difference": difference}
 
 
 @st.cache_data(show_spinner="Simulating the savings plan…", max_entries=48)
@@ -407,7 +410,7 @@ with st.container(key="header"):
 saved_on = f"{market['saved_on']:%d %B %Y}"
 if market["status"] == "unreachable":
     st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
-            "Reload the page to try the live sources again.", icon=":material/cloud_off:")
+            "The live sources are tried again later.", icon=":material/cloud_off:")
 elif market["status"] == "revised":
     st.info(f"A data source now delivers other values than on {saved_on} (up to "
             f"{market['difference'] * 100:.3f} percentage points in one monthly return). The page uses the copy "
