@@ -109,6 +109,39 @@ def test_growth_of_one_starts_at_one_a_month_before_the_first_return():
     assert bt.drawdown(r).tolist() == pytest.approx([0.0, 0.0, -0.5])
 
 
+def test_drawdown_counts_from_the_starting_value():
+    """A loss in the very first month is a loss from the money invested, so it is part of the drawdown."""
+    r = pd.Series([-0.10, 0.05, 0.02, 0.10, -0.03], index=months(5))
+    assert bt.drawdown(r).iloc[1:].tolist() == pytest.approx([-0.10, 0.9 * 1.05 - 1, 0.9 * 1.05 * 1.02 - 1, 0.0,
+                                                              -0.03])
+    rf = pd.Series(0.0, index=r.index)
+    assert bt.performance(r, rf)["Maximum drawdown"] == pytest.approx(-0.10)
+    assert bt.longest_time_below_high(r) == 3
+    episode = bt.drawdown_episode(r)
+    assert episode["peak"] == r.index[0] - pd.offsets.MonthEnd(1)             # the starting value
+    assert episode["trough"] == r.index[0] and episode["recovery"] == r.index[3]
+    assert bt.drawdown_episode(pd.Series([0.1, -0.2, 0.05], index=months(3)))["recovery"] is None
+
+
+def test_building_block_statistics_by_hand():
+    index = months(3)
+    frame = pd.DataFrame({"equity": [0.10, -0.10, 0.10], "bund_10y": [-0.02, 0.02, -0.02],
+                          "euro_2y": [0.01, 0.03, 0.01], "gold": [0.10, -0.10, 0.10]}, index=index)
+    stats = bt.block_statistics(frame)
+    assert stats.loc["bund_10y", "Correlation with equities"] == pytest.approx(-1.0)
+    assert stats.loc["gold", "Correlation with equities"] == pytest.approx(1.0)
+    assert stats.loc["bund_10y", "Compound growth"] == pytest.approx((0.98 * 1.02 * 0.98) ** 4 - 1)
+    assert stats.loc["euro_2y", "Volatility"] == pytest.approx(np.std([0.01, 0.03, 0.01], ddof=1) * np.sqrt(12))
+
+
+def test_trailing_returns_by_hand():
+    frame = pd.DataFrame({"a": 0.01, "b": [0.0] * 12 + [0.02] * 12}, index=months(24))
+    trailing = bt.trailing_returns(frame, [1, 2, 3])
+    assert trailing.loc["1Y"].tolist() == pytest.approx([1.01 ** 12 - 1, 1.02 ** 12 - 1])
+    assert trailing.loc["2Y", "b"] == pytest.approx(1.02 ** 6 - 1)            # a year: the square root of two years
+    assert trailing.loc["3Y"].isna().all()                                    # the sample is shorter
+
+
 def test_alpha_and_beta_are_recovered_from_a_constructed_series():
     index = months(120, "2010-01-31")
     rng = np.random.default_rng(7)
