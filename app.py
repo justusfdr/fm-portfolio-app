@@ -512,7 +512,8 @@ st.altair_chart(charts.line_chart(lines, y_format=",.0f" if in_money else ".1~f"
 
 st.html(f'<div class="sec-row" style="margin-top:6px"><h3>Equity share of the strategy</h3><span class="stat">'
         f'average <b>{pct(trading["average_equity_share"], 0)}</b> · trend down in '
-        f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> trades'
+        f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> '
+        f'trade{"" if trading["trades"] == 1 else "s"}'
         '</span></div><div class="sec-sub">The rest is held in the defensive part: Bund 10Y, euro government '
         'bonds 2Y and gold.</div>')
 st.altair_chart(charts.share_strip(sim["equity_share"], x_domain=x_domain), width="stretch")
@@ -602,9 +603,9 @@ def render_performance():
     with right:
         yearly = bt.calendar_year_returns(series)
         lead = (yearly["strategy"] - yearly[bench]).round(3)
-        st.html(heading("Calendar years", f"ahead of {escape(bench_short)} in {int((lead > 0).sum())} years, level "
-                        f"in {int((lead == 0).sum())}, behind in {int((lead < 0).sum())}; first and last year can "
-                        "be incomplete") + series_legend)
+        st.html(heading("Calendar years", f"ahead of {escape(in_text[bench])} in "
+                        f"{ex.count(int((lead > 0).sum()), 'year')}, level in {int((lead == 0).sum())}, behind in "
+                        f"{int((lead < 0).sum())}; first and last year can be incomplete") + series_legend)
         st.altair_chart(charts.year_bars(as_chart(yearly), labels=labels), width="stretch")
 
 

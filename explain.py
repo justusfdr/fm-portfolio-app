@@ -16,28 +16,38 @@ ABOUT_THE_SAME = 0.0025               # differences below a quarter of a percent
 # Number formats
 # --------------------------------------------------------------------------
 
+def _unsigned_zero(text: str) -> str:
+    """A rounded zero carries no sign: '-0.00%' and '+0.00' become '0.00%' and '0.00'."""
+    return text if any(digit in text for digit in "123456789") else text.lstrip("+-")
+
+
 def percent(value: float, digits: int = 2, sign: bool = False) -> str:
     """0.18862 -> '18.86%'; with sign=True '+18.86%'. Uses a typographic minus."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "–"
     text = f"{value:+.{digits}%}" if sign else f"{value:.{digits}%}"
-    return text.replace("-", MINUS)
+    return _unsigned_zero(text).replace("-", MINUS)
 
 
 def number(value: float, digits: int = 2, sign: bool = False) -> str:
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "–"
     text = f"{value:+.{digits}f}" if sign else f"{value:.{digits}f}"
-    return text.replace("-", MINUS)
+    return _unsigned_zero(text).replace("-", MINUS)
 
 
 def points(difference: float, digits: int = 2) -> str:
     """Difference of two percentages in percentage points: 0.0465 -> '+4.65 pp'."""
-    return f"{100 * difference:+.{digits}f} pp".replace("-", MINUS)
+    return _unsigned_zero(f"{100 * difference:+.{digits}f} pp").replace("-", MINUS)
 
 
 def euros(value: float) -> str:
     return f"{value:,.0f} €".replace("-", MINUS)
+
+
+def count(n: int, singular: str, plural: str | None = None) -> str:
+    """1 -> '1 trade', 31 -> '31 trades'."""
+    return f"{n} {singular if n == 1 else plural or singular + 's'}"
 
 
 def rounded_difference(a: float, b: float, digits: int) -> float:
@@ -55,7 +65,7 @@ def compare(difference: float, more: str, less: str, same: str) -> str:
 
 def years_text(months: int) -> str:
     years = months / 12
-    return f"{years:.0f} years" if abs(years - round(years)) < 0.05 else f"{years:.1f} years"
+    return count(round(years), "year") if abs(years - round(years)) < 0.05 else f"{years:.1f} years"
 
 
 # --------------------------------------------------------------------------
@@ -184,7 +194,8 @@ def _costs(trading: dict, cost_bps: float, months: int) -> str:
     if trading["trades"] == 0:
         return ("There were no trades after the first purchase, so trading costs played no role. "
                 "Fund costs and taxes are not included.")
-    text = (f"The equity weight was reset {trading['trades']} times in {years_text(months)}. Bought plus sold came to "
+    times = "once" if trading["trades"] == 1 else f"{trading['trades']} times"
+    text = (f"The equity weight was reset {times} in {years_text(months)}. Bought plus sold came to "
             f"{percent(trading['turnover_per_year'], 0)} of the portfolio a year")
     if cost_bps == 0:
         return text + ". With trading costs set to 0 bps, none of the return was lost to them. Fund costs and taxes are not included."
