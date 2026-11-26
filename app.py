@@ -268,6 +268,11 @@ series, sim = run["series"], run["run"]
 m, b, rel = run["metrics"]["strategy"], run["metrics"][bench], run["relative"][bench]["strategy"]
 base_m, base_rel = base["metrics"]["strategy"], base["relative"][PROSPECTUS["benchmark"]]["strategy"]
 trading = run["trading"]
+# The simulation starts in January 2006, before the first month shown. The notebook counts trades and
+# turnover from there, so both counts are shown as long as the period starts at the first month of the sample.
+whole = None
+if "period" not in changes and run["simulation"]["trades"] != trading["trades"]:
+    whole = {**run["simulation"], "start": f"{run['simulation']['start']:%B %Y}"}
 n_months = len(sim)
 first_label, last_label = period
 period_text = f"{first_label} – {last_label}"
@@ -514,6 +519,7 @@ st.html(f'<div class="sec-row" style="margin-top:6px"><h3>Equity share of the st
         f'average <b>{pct(trading["average_equity_share"], 0)}</b> · trend down in '
         f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> '
         f'trade{"" if trading["trades"] == 1 else "s"}'
+        + (f' ({whole["trades"]} from {whole["start"]})' if whole else '') +
         '</span></div><div class="sec-sub">The rest is held in the defensive part: Bund 10Y, euro government '
         'bonds 2Y and gold.</div>')
 st.altair_chart(charts.share_strip(sim["equity_share"], x_domain=x_domain), width="stretch")
@@ -576,7 +582,7 @@ def render_performance():
         for title, sentence in ex.interpretations(
                 m, b, rel, trading, benchmark_name=in_text[bench], months=n_months, rf_average=run["rf_average"],
                 cost_bps=cost, keep=risk_off, worst_month=f"{episode['trough']:%B %Y}",
-                months_below=bt.longest_time_below_high(series["strategy"])):
+                months_below=bt.longest_time_below_high(series["strategy"]), whole=whole):
             st.markdown(f"**{title}.** {sentence}")
 
     both = []
@@ -981,14 +987,14 @@ def render_robustness():
             return "behind at 0 bps"
         return "above 500 bps" if value == float("inf") else f"{value:,.0f} bps"
 
-    earlier = run["simulation"]["trades"] - trading["trades"]      # trades before the first month shown
     fund_cost = bt.fund_costs({"strategy": trading["average_equity_share"]})["strategy"]
-    st.html(heading("Trading and costs", f"{period_text} · {cost} bps per euro traded", top=0)
+    st.html(heading("Trading and costs", f"{period_text} · {cost} bps per euro traded · turnover is bought plus "
+                    "sold, as a share of the portfolio", top=0)
             + cells([
                 ("Trades", str(trading["trades"]),
-                 f"{run['simulation']['trades']} from January 2006" if earlier and "period" not in changes
-                 else f"{trading['trades_per_year']:.1f} a year"),
-                ("Turnover p.a.", pct(trading["turnover_per_year"], 0), "Bought plus sold"),
+                 f"{whole['trades']} from {whole['start']}" if whole else f"{trading['trades_per_year']:.1f} a year"),
+                ("Turnover p.a.", pct(trading["turnover_per_year"], 0),
+                 f"{pct(whole['turnover_per_year'], 0)} from {whole['start']}" if whole else "Bought plus sold"),
                 ("Trading cost p.a.", pct(trading["cost_per_year"]), "Growth lost to trading"),
                 (f"Breakeven vs {bench_short}", breakeven_text(breakeven), "Where the lead is gone"),
                 ("Fund costs p.a.", pct(fund_cost), "Not in the backtest"),

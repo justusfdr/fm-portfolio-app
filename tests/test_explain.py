@@ -60,6 +60,17 @@ def test_a_filter_that_never_trades_is_not_described_as_cutting():
     assert "fewer than 1% of the months" in trend_filter(share_of_months_trend_down=0.004)
 
 
+def test_cost_sentence():
+    assert ex._costs(TRADING, 10, 241).startswith("The equity weight was reset 31 times in 20.1 years. Bought plus "
+                                                 "sold came to 140% of the portfolio a year, which cost 0.15%")
+    assert "reset once in 3 years" in ex._costs({**TRADING, "trades": 1}, 10, 36)
+    assert "no trades after the first purchase" in ex._costs({**TRADING, "trades": 0}, 10, 36)
+    whole = {"start": "January 2006", "trades": 33, "turnover_per_year": 1.4424}
+    assert "Counted from January 2006, when the simulation starts, it is 33 resets and 144% a year." in \
+        ex._costs(TRADING, 10, 241, whole)
+    assert ex._costs(TRADING, 0, 241).endswith("none of the return was lost to them. Fund costs and taxes are not included.")
+
+
 def test_information_ratio_when_the_strategy_equals_the_benchmark():
     same = {"Average return": 0.0986, "Volatility": 0.1362, "Sharpe ratio": 0.64, "Compound growth": 0.0931}
     rel = {"Information ratio": float("nan"), "Appraisal ratio": float("nan"), "Tracking error": 0.0}

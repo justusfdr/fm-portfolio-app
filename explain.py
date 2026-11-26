@@ -204,27 +204,33 @@ def _trend_filter(trading: dict, keep: float) -> str:
             f"{percent(trading['lowest_equity_share'], 0)} to {percent(trading['highest_equity_share'], 0)}.")
 
 
-def _costs(trading: dict, cost_bps: float, months: int) -> str:
+def _costs(trading: dict, cost_bps: float, months: int, whole: dict | None = None) -> str:
+    """`whole`: start, trades and turnover of the whole simulation, if it began before the period shown."""
+    closing = " Fund costs and taxes are not included."
     if trading["trades"] == 0:
-        return ("There were no trades after the first purchase, so trading costs played no role. "
-                "Fund costs and taxes are not included.")
+        return "There were no trades after the first purchase, so trading costs played no role." + closing
     times = "once" if trading["trades"] == 1 else f"{trading['trades']} times"
     text = (f"The equity weight was reset {times} in {years_text(months)}. Bought plus sold came to "
             f"{percent(trading['turnover_per_year'], 0)} of the portfolio a year")
     if cost_bps == 0:
-        return text + ". With trading costs set to 0 bps, none of the return was lost to them. Fund costs and taxes are not included."
-    return (text + f", which cost {percent(trading['cost_per_year'])} of return a year at {cost_bps:g} bps per "
-            "euro traded. Fund costs and taxes are not included.")
+        text += ". With trading costs set to 0 bps, none of the return was lost to them."
+    else:
+        text += f", which cost {percent(trading['cost_per_year'])} of return a year at {cost_bps:g} bps per euro traded."
+    if whole:
+        text += (f" Counted from {whole['start']}, when the simulation starts, it is "
+                 f"{count(whole['trades'], 'reset')} and {percent(whole['turnover_per_year'], 0)} a year.")
+    return text + closing
 
 
 def interpretations(m: dict, b: dict, rel: dict, trading: dict, *, benchmark_name: str, months: int,
                     rf_average: float, cost_bps: float, keep: float, worst_month: str,
-                    months_below: int) -> list[tuple[str, str]]:
+                    months_below: int, whole: dict | None = None) -> list[tuple[str, str]]:
     """One short paragraph per measure, filled with the current numbers.
 
     m, b      performance of the strategy and of the chosen benchmark
     rel       the strategy's measures against that benchmark
     trading   trading summary of the strategy
+    whole     start, trades and turnover of the whole simulation, if it began before the period shown
     """
     return [
         ("Average return", _average_return(m, b, benchmark_name)),
@@ -239,7 +245,7 @@ def interpretations(m: dict, b: dict, rel: dict, trading: dict, *, benchmark_nam
          f"below a previous high lasted {months_below} months. Losses within a month were larger than month-end "
          "values show."),
         ("Trend filter", _trend_filter(trading, keep)),
-        ("Trading and costs", _costs(trading, cost_bps, months)),
+        ("Trading and costs", _costs(trading, cost_bps, months, whole)),
     ]
 
 
