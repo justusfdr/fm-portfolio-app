@@ -444,7 +444,7 @@ figures = [
     ("Sharpe ratio", num(m["Sharpe ratio"]), pill(sharpe_gap, f"{abs(sharpe_gap):.2f}"),
      f"{bench_short} {num(b['Sharpe ratio'])}"),
     ("Alpha p.a.", pct(rel["Alpha"]), f"t-statistic {num(t_alpha)}",
-     "One test of several" if abs(t_alpha) >= 2 else "Not significant"),
+     "One test of several" if round(abs(t_alpha), 2) >= 2 else "Not significant"),
     ("Information ratio", num(rel["Information ratio"]), f"Tracking error {pct(rel['Tracking error'])}",
      f"Active return {ex.points(ret_gap / 100)}"),
     ("Beta", num(rel["Beta"]), pill(beta_gap, f"{abs(beta_gap):.2f}", good_when_up=None), f"{bench_short} 1.00"),

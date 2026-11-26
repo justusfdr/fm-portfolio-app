@@ -111,8 +111,11 @@ def _average_return(m: dict, b: dict, name: str) -> str:
     else:
         text += (f", {points(abs(active)).lstrip('+')} {compare(active, 'above', 'below', '')} "
                  f"{name}'s {percent(b['Average return'])}.")
+    against = f"against {percent(b['Compound growth'])} for {name}"
+    if round(m["Compound growth"], 4) >= round(m["Average return"], 4):
+        return text + f" Compounded month by month, the money grew by {percent(m['Compound growth'])} a year, {against}."
     text += (f" Losses weigh more than gains when returns compound, so the money actually grew by "
-             f"{percent(m['Compound growth'])} a year, against {percent(b['Compound growth'])} for {name}.")
+             f"{percent(m['Compound growth'])} a year, {against}.")
     if active < 0 and round(m["Compound growth"], 4) > round(b["Compound growth"], 4):
         text += " Smaller swings cost less of that compounding, which is why it ends ahead despite the lower average."
     return text
@@ -134,11 +137,10 @@ def _sharpe(m: dict, b: dict, name: str, years: float, rf_average: float) -> str
 
 
 def _beta(beta: float, name: str) -> str:
-    rounded = round(beta, 2)
-    risk = compare(rounded - 1, "more market risk than", "less market risk than", "as much market risk as")
+    size = compare(round(beta, 2) - 1, "more than", "less than", "as much as")
     return (f"When {name} moved by 1%, the strategy moved by about {number(beta)}% in the same direction on "
-            f"average, so it carried {risk} the benchmark. Beta is an average sensitivity, not a measure of "
-            "total risk, and it is not annualised.")
+            f"average, {size} the benchmark itself. Beta captures only the swings that come with the benchmark, "
+            "so it is not a measure of total risk. It is not annualised.")
 
 
 def _alpha(rel: dict) -> str:
@@ -148,8 +150,8 @@ def _alpha(rel: dict) -> str:
     text = (f"After allowing for that market exposure, the strategy returned {percent(abs(alpha))} a year "
             f"{compare(round(alpha, 4), 'more', 'less', '')} than a mix of benchmark and cash with the same beta. "
             f"Its t-statistic is {number(t)} (Newey-West): ")
-    if abs(t) >= 2:
-        return (text + "above 2, so taken alone it would pass the usual test. The rule was chosen among several "
+    if round(abs(t), 2) >= 2:
+        return (text + "at least 2, so taken alone it would pass the usual test. The rule was chosen among several "
                 "variants, which makes a single test look better than it is, so it is no proof of skill.")
     return text + "below 2, so the alpha cannot be told apart from zero."
 
