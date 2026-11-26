@@ -760,7 +760,7 @@ def render_portfolio():
 
 def render_plan():
     """The savings plan: simulation, the last 20 years and the crash test."""
-    st.html(heading("A savings plan with this strategy", "the prospectus client: saves every month from 25 to 65",
+    st.html(heading("A savings plan with this strategy", "saving every month, then living off the capital",
                     "The glide path is applied as the saver gets older. All results after fund costs "
                     f"({strategy.FEE_EQUITY:.2%} a year on equities, {strategy.FEE_DEFENSIVE:.2%} on the "
                     "defensive part), before taxes.", top=0))
@@ -1005,7 +1005,8 @@ def render_robustness():
                 f'<tbody>{body}</tbody></table>')
 
     on = grid[grid.index.get_level_values("risk_off") < 1]
-    st.html(heading("Does the result hang on the 10 months?", "filter length × equity kept while the trend is down",
+    st.html(heading(f"Does the result hang on the {months} months?",
+                    "filter length × equity kept while the trend is down",
                     f"With the filter on, compound growth ranges from {pct(on['Compound growth'].min(), 1)} to "
                     f"{pct(on['Compound growth'].max(), 1)} a year and the largest loss from "
                     f"{pct(on['Maximum drawdown'].max(), 1)} to {pct(on['Maximum drawdown'].min(), 1)}. "
@@ -1018,7 +1019,8 @@ def render_robustness():
         st.html('<div class="sec-row"><h3 style="font-size:14.5px">Maximum drawdown</h3></div>'
                 + grid_table("Maximum drawdown", True, lambda v: pct(v, 1)))
     st.caption("A robustness check, not an optimiser: choosing the best cell after looking is data snooping, and "
-               "its result would not be expected to repeat. The 10 months come from the literature (Faber, 2007).")
+               f"its result would not be expected to repeat. The prospectus setting of {PROSPECTUS['months']} months "
+               "comes from the literature (Faber, 2007).")
 
     left, right = st.columns(2, gap="large")
     with left:
@@ -1041,6 +1043,17 @@ def render_robustness():
                   'return is already known. The gap to the second row shows how much such a mistake would '
                   'flatter the result, and that the rule does not make it.</div>')
 
+    if changes:
+        conclusion = ('<div class="note">These checks are calculated for your scenario. The conclusions of the '
+                      'prospectus refer to the prospectus settings.</div>')
+    else:
+        conclusion = ('<div class="note"><b>What the statistics allow us to say.</b> The alpha is one test among '
+                      'the variants that were tried, and twenty years contain one very large crash. After allowing '
+                      'for the number of variants, the notebook finds no reliable alpha. What holds across filter '
+                      'lengths and trading costs is a loss far smaller than that of the equity market. The return '
+                      'lead comes from the first half of the period: in the second half the strategy trailed MSCI '
+                      'World and was level with the static mix. The strategy is about loss protection, not about '
+                      'beating the market.</div>')
     halves = bt.two_halves(series, run["rf"])
     hrows, hclasses = [], []
     for half in ("First half", "Second half"):
@@ -1057,11 +1070,7 @@ def render_robustness():
                     "A rule that only worked in one crisis would show it here.")
             + table(["Portfolio", "Compound growth p.a.", "Volatility p.a.", "Sharpe ratio", "Maximum drawdown"],
                     hrows, row_classes=hclasses)
-            + '<div class="note"><b>What the statistics allow us to say.</b> The alpha is one test among the '
-              'variants that were tried, and twenty years contain one very large crash. After allowing for the '
-              'number of variants, the notebook finds no reliable alpha. What does hold across filter lengths, '
-              'costs and both halves is the smaller loss. The strategy is about loss protection, not about '
-              'beating the market.</div>')
+            + conclusion)
 
 
 def render_method():
@@ -1075,6 +1084,7 @@ def render_method():
 - **Trading.** The equity weight drifts with prices and is reset to its target only when it is more than {band} percentage points away. A reset costs {cost} bps of every euro sold and of every euro bought; the first purchase is free, as for the benchmarks.
 - **Benchmarks.** 100% MSCI World, and a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility.
 - **Risk-free rate.** 3-month euro interbank rate (FRED, IR3TIB01EZM156N) ÷ 12 for each month.
+- **Risk class.** The volatility bands of the EU's former fund risk indicator (SRRI, classes 1 to 7), applied to the volatility of the backtest. An approximation, not an official classification.
 - **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error; the regression form (alpha ÷ residual volatility) is shown as well. Maximum drawdown at month-ends.
 
 #### Limitations
