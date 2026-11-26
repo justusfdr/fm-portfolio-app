@@ -35,6 +35,63 @@ def test_differences_use_the_displayed_values():
     assert ex.rounded_difference(0.096652, 0.093148, 4) == 0.0036          # 9.67% - 9.31%, not 0.35 pp
 
 
+# ------------------------------------------------------------------ the answer at the top
+
+def measures(average, volatility, sharpe, growth, drawdown=-0.25) -> dict:
+    return {"Average return": average, "Volatility": volatility, "Sharpe ratio": sharpe, "Compound growth": growth,
+            "Maximum drawdown": drawdown}
+
+
+STRATEGY = measures(0.0983, 0.1064, 0.82, 0.0967, -0.2504)
+MARKET = measures(0.0986, 0.1362, 0.64, 0.0931, -0.4890)
+STATIC = measures(0.0815, 0.1030, 0.68, 0.0790, -0.3587)
+
+
+def test_headline_names_the_average_return_and_explains_a_different_growth():
+    headline, detail = ex.verdict(STRATEGY, MARKET, "MSCI World")
+    assert headline == ("About the same average yearly return as MSCI World, with smaller swings; its largest loss "
+                        "was 25.0% against 48.9%.")
+    assert detail == ("Per unit of risk it earned more: Sharpe ratio 0.82 vs 0.64. Compounded, the money still grew "
+                      "faster (9.67% vs 9.31% a year), because smaller swings cost less growth.")
+
+
+def test_headline_against_the_static_mix_needs_no_second_sentence_on_growth():
+    headline, detail = ex.verdict(STRATEGY, STATIC, "the 75/25 mix")
+    assert headline.startswith("A higher average yearly return than the 75/25 mix, with larger swings;")
+    assert detail == "Per unit of risk it earned more: Sharpe ratio 0.82 vs 0.68."
+
+
+def test_headline_when_the_average_is_higher_but_the_money_grew_more_slowly():
+    wild = measures(0.10, 0.30, 0.25, 0.058)
+    calm = measures(0.09, 0.10, 0.60, 0.085)
+    headline, detail = ex.verdict(wild, calm, "MSCI World")
+    assert headline.startswith("A higher average yearly return than MSCI World, with larger swings;")
+    assert "the money still grew more slowly (5.80% vs 8.50% a year)" in detail
+
+
+def test_negative_sharpe_ratios_are_not_ranked():
+    headline, detail = ex.verdict(measures(-0.01, 0.10, -0.25, -0.02), measures(-0.08, 0.15, -0.67, -0.09), "MSCI World")
+    assert detail.startswith("Neither earned more than the risk-free rate in this period: Sharpe ratio −0.25 vs −0.67.")
+    assert "Per unit of risk" not in detail
+    sentence = ex._sharpe({"Sharpe ratio": -0.25}, {"Sharpe ratio": -0.67}, "MSCI World", 3, 0.02)
+    assert "is negative: −0.25, against −0.67 for MSCI World" in sentence and "should not be ranked" in sentence
+
+
+def test_alpha_is_judged_by_its_p_value():
+    assert ex.significant(0.035) and ex.significant(0.048) and not ex.significant(0.0496) and not ex.significant(0.2)
+    assert not ex.significant(float("nan"))
+    passed = ex._alpha({"Alpha": 0.0232, "Alpha t-statistic": 2.107, "Alpha p-value": 0.0351})
+    assert "t-statistic is 2.11 (Newey-West), a two-sided p-value of 0.035: below 0.05" in passed
+    assert "no proof of skill" in passed
+    close = ex._alpha({"Alpha": 0.012, "Alpha t-statistic": 1.98, "Alpha p-value": 0.048})
+    assert "p-value of 0.048: below 0.05" in close                 # 1.98 is below 2 but passes at the 5% level
+    failed = ex._alpha({"Alpha": 0.010, "Alpha t-statistic": 1.20, "Alpha p-value": 0.230})
+    assert "not below 0.05, so the alpha cannot be told apart from zero" in failed
+    negative = ex._alpha({"Alpha": -0.03, "Alpha t-statistic": -2.60, "Alpha p-value": 0.009})
+    assert "returned 3.00% a year less" in negative and "shortfall is unlikely to be chance alone" in negative
+    assert "about zero" in ex._alpha({"Alpha": 0.0, "Alpha t-statistic": float("nan"), "Alpha p-value": float("nan")})
+
+
 # ------------------------------------------------------------------ what each measure means
 
 TRADING = {"trades": 31, "turnover_per_year": 1.3973, "cost_per_year": 0.0015, "average_equity_share": 0.89,

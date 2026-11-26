@@ -10,6 +10,7 @@ import math
 
 MINUS = "−"
 ABOUT_THE_SAME = 0.0025               # differences below a quarter of a percentage point read as "about the same"
+SIGNIFICANT = 0.05                    # two-sided p-value below which an alpha would pass a single test
 
 
 # --------------------------------------------------------------------------
@@ -72,25 +73,45 @@ def years_text(months: int) -> str:
 # The answer at the top of the page
 # --------------------------------------------------------------------------
 
+def significant(p_value: float) -> bool:
+    """Decided on the p-value as displayed (three decimals), so text and figure agree."""
+    return not math.isnan(p_value) and round(p_value, 3) < SIGNIFICANT
+
+
 def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, str]:
-    """Headline and follow-up sentence comparing the strategy with the chosen benchmark."""
+    """Headline and follow-up sentence comparing the strategy with the chosen benchmark.
+
+    The headline compares the average yearly return, the first key figure below it. If the money
+    nevertheless grew faster or more slowly than the benchmark's, the follow-up says so and why.
+    """
     ret = rounded_difference(strategy["Average return"], benchmark["Average return"], 4)
     risk = rounded_difference(strategy["Volatility"], benchmark["Volatility"], 4)
-    sharpe = rounded_difference(strategy["Sharpe ratio"], benchmark["Sharpe ratio"], 2)
+    growth = rounded_difference(strategy["Compound growth"], benchmark["Compound growth"], 4)
+    own, other = round(strategy["Sharpe ratio"], 2), round(benchmark["Sharpe ratio"], 2)
 
     if abs(ret) < ABOUT_THE_SAME:
-        first = f"About the same return as {benchmark_name}"
+        first = f"About the same average yearly return as {benchmark_name}"
     else:
-        first = compare(ret, f"More return than {benchmark_name}", f"Less return than {benchmark_name}", "")
+        first = compare(ret, f"A higher average yearly return than {benchmark_name}",
+                        f"A lower average yearly return than {benchmark_name}", "")
     if abs(risk) < ABOUT_THE_SAME:
         second = "with about the same swings"
     else:
         second = compare(risk, "with larger swings", "with smaller swings", "")
     loss = (f"its largest loss was {percent(abs(strategy['Maximum drawdown']), 1)} "
             f"against {percent(abs(benchmark['Maximum drawdown']), 1)}")
-    per_risk = compare(sharpe, "more", "less", "the same")
-    detail = (f"Per unit of risk it earned {per_risk}: Sharpe ratio {number(strategy['Sharpe ratio'])} "
-              f"vs {number(benchmark['Sharpe ratio'])}.")
+
+    if own < 0 and other < 0:                          # negative Sharpe ratios cannot be ranked
+        detail = (f"Neither earned more than the risk-free rate in this period: Sharpe ratio {number(own)} vs "
+                  f"{number(other)}.")
+    else:
+        per_risk = compare(round(own - other, 2), "more", "less", "the same")
+        detail = f"Per unit of risk it earned {per_risk}: Sharpe ratio {number(own)} vs {number(other)}."
+    rates = f"({percent(strategy['Compound growth'])} vs {percent(benchmark['Compound growth'])} a year)"
+    if growth >= ABOUT_THE_SAME and ret < ABOUT_THE_SAME:
+        detail += f" Compounded, the money still grew faster {rates}, because smaller swings cost less growth."
+    elif growth <= -ABOUT_THE_SAME and ret > -ABOUT_THE_SAME:
+        detail += f" Compounded, the money still grew more slowly {rates}, because larger swings cost more growth."
     return f"{first}, {second}; {loss}.", detail
 
 
@@ -140,8 +161,13 @@ def _volatility(m: dict, b: dict, name: str) -> str:
 
 
 def _sharpe(m: dict, b: dict, name: str, years: float, rf_average: float) -> str:
-    return (f"For each unit of volatility the strategy earned {number(m['Sharpe ratio'])} units of return above the "
-            f"risk-free rate ({percent(rf_average)} a year on average), against {number(b['Sharpe ratio'])} for "
+    own, other = number(m["Sharpe ratio"]), number(b["Sharpe ratio"])
+    if round(m["Sharpe ratio"], 2) < 0:
+        return (f"The strategy earned less than the risk-free rate ({percent(rf_average)} a year on average) in "
+                f"this period, so its Sharpe ratio is negative: {own}, against {other} for {name}. Negative ratios "
+                "should not be ranked, because more risk makes them look better.")
+    return (f"For each unit of volatility the strategy earned {own} units of return above the "
+            f"risk-free rate ({percent(rf_average)} a year on average), against {other} for "
             f"{name}. {years:.0f} years are a short sample for a Sharpe ratio, so a small gap between two ratios "
             "can be chance.")
 
@@ -154,16 +180,18 @@ def _beta(beta: float, name: str) -> str:
 
 
 def _alpha(rel: dict) -> str:
-    alpha, t = rel["Alpha"], rel["Alpha t-statistic"]
-    if round(alpha, 4) == 0:
+    alpha, t, p = rel["Alpha"], rel["Alpha t-statistic"], rel["Alpha p-value"]
+    if round(alpha, 4) == 0 or math.isnan(t):
         return "After allowing for that market exposure, nothing was left over: alpha is about zero."
     text = (f"After allowing for that market exposure, the strategy returned {percent(abs(alpha))} a year "
             f"{compare(round(alpha, 4), 'more', 'less', '')} than a mix of benchmark and cash with the same beta. "
-            f"Its t-statistic is {number(t)} (Newey-West): ")
-    if round(abs(t), 2) >= 2:
-        return (text + "at least 2, so taken alone it would pass the usual test. The rule was chosen among several "
-                "variants, which makes a single test look better than it is, so it is no proof of skill.")
-    return text + "below 2, so the alpha cannot be told apart from zero."
+            f"Its t-statistic is {number(t)} (Newey-West), a two-sided p-value of {number(p, 3)}: ")
+    if not significant(p):
+        return text + "not below 0.05, so the alpha cannot be told apart from zero."
+    if alpha < 0:
+        return text + "below 0.05, so the shortfall is unlikely to be chance alone."
+    return (text + "below 0.05, so taken alone it would pass the usual test. The rule was chosen among several "
+            "variants, which makes a single test look better than it is, so it is no proof of skill.")
 
 
 def _information_ratio(m: dict, b: dict, rel: dict, name: str) -> str:

@@ -109,6 +109,13 @@ def test_default_view_shows_the_notebooks_required_measures(tables):
     assert page.button(key="reset").disabled
     assert f"largest loss was {ex.percent(abs(reference['MaxDD']), 1)}" in whole
     assert f"compound growth {ex.percent(reference['CAGR'])} a year" in whole
+    alpha = tables["alpha"]["gegen 100 % MSCI World"]
+    assert (f"t {ex.number(alpha['t (Newey-West)'])} · p {ex.number(alpha['p-Wert (zweiseitig)'], 3)}" in figures)
+    # the average return is level with MSCI World, the money grew faster: the page says both
+    assert "About the same average yearly return as MSCI World, with smaller swings" in whole
+    market = tables["measures"]["Benchmark: 100 % MSCI World TR*"]
+    assert (f"Compounded, the money still grew faster ({ex.percent(reference['CAGR'])} vs "
+            f"{ex.percent(market['CAGR'])} a year)") in whole
 
 
 def test_static_benchmark_shows_the_notebooks_regression(tables):
@@ -117,7 +124,8 @@ def test_static_benchmark_shows_the_notebooks_regression(tables):
     figures = key_figures(page)
     assert f'<div class="kf-v">{ex.percent(reference["Alpha p.a."])}</div>' in figures
     assert f'<div class="kf-v">{ex.number(reference["Beta"])}</div>' in figures
-    assert f"t-statistic {ex.number(reference['t (Newey-West)'])}" in figures
+    assert (f"t {ex.number(reference['t (Newey-West)'])} · p {ex.number(reference['p-Wert (zweiseitig)'], 3)}"
+            in figures)
     assert "Your scenario · 1 change" in text(page)
 
 
@@ -258,4 +266,16 @@ def test_a_plan_with_only_a_starting_capital():
     assert "50,000 € invested at age 25 and left for 40 years." in whole
     assert "paid in over" not in whole
     assert "At the start, age 25" in whole
+
+
+def test_an_alpha_with_t_below_two_can_still_pass_at_five_percent():
+    """t = 1.98 gives p = 0.047: the page decides by the p-value it shows."""
+    figures = key_figures(open_page(stage="retired", at60=50, at65=50))
+    assert "t 1.98 · p 0.047" in figures and "One test of several" in figures
+
+
+def test_negative_sharpe_ratios_are_shown_but_not_ranked():
+    page = open_page(period=("Oct 2006", "Sep 2009"))
+    assert "Neither earned more than the risk-free rate in this period: Sharpe ratio −0.25 vs −0.67." in text(page)
+    assert '<span class="pill neutral">▲ 0.42</span>' in key_figures(page)
 
