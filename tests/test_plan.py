@@ -1,0 +1,168 @@
+"""The savings plan: its parts by hand, and its results against the notebook."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import data
+import plan
+import strategy
+
+PLAN_A, PLAN_B = [(25, 200.0)], strategy.PLANS["Plan B: 200 € rising to 500 €"]
+VARIANTS = {"Strategie (Lebenszyklus)": plan.LIFECYCLE, "Strategie ohne Absenkung": plan.CONSTANT,
+            "100 % Aktien": plan.EQUITY, "Statisch 75/25": plan.STATIC}
+RESULTS = {"wealth_median": "Vermögen real Median (€)", "wealth_low": "Vermögen real P10 (€)",
+           "wealth_high": "Vermögen real P90 (€)", "wealth_median_nominal": "Vermögen bei Rentenbeginn nominal Median (€)",
+           "probability_below_paid_in": "Wkt. real unter Einzahlungen", "safe_rate": "Sichere Entnahmerate",
+           "pension_median": "Rente pro Monat real, Median-Kapital (€)",
+           "pension_low": "Rente pro Monat real, P10-Kapital (€)", "paid_in": "Einzahlungen gesamt (€)"}
+
+
+@pytest.fixture(scope="module")
+def bond_return(curve):
+    return data.expected_bond_return(curve)
+
+
+# ------------------------------------------------------------------ parts
+
+def test_contributions_follow_the_schedule():
+    a, b = plan.contributions(480, 25, PLAN_A), plan.contributions(480, 25, PLAN_B)
+    assert a.sum() == 96_000 and b.sum() == 186_000
+    assert b[59] == 200 and b[60] == 300                         # the month of the 30th birthday
+    assert b[179] == 300 and b[180] == 400 and b[299] == 400 and b[300] == 500
+    late = plan.contributions(120, 45, PLAN_B)                    # starting at 45: 400 until 50, then 500
+    assert late[0] == 400 and late[60] == 500
+
+
+def test_stepped_contributions_rise_every_few_years():
+    paid = plan.stepped_contributions(60, first=200.0, step=50.0, step_years=2)
+    assert paid[:24].tolist() == [200.0] * 24 and paid[24] == 250 and paid[48] == 300
+    assert (plan.stepped_contributions(36, 300.0, 0.0, 2) == 300).all()
+
+
+def test_weights_move_along_the_glide_path():
+    path = strategy.GLIDE_PATH
+    assert plan.block_weights(40, plan.LIFECYCLE, path) == {"rule_100": 1.0}
+    assert plan.block_weights(55, plan.LIFECYCLE, path) == pytest.approx({"rule_100": 0.5, "rule_90": 0.5})
+    assert plan.block_weights(62, plan.LIFECYCLE, path) == pytest.approx({"rule_90": 0.6, "rule_80": 0.4})
+    assert plan.block_weights(70, plan.LIFECYCLE, path) == {"rule_80": 1.0}
+    assert plan.block_weights(70, plan.CONSTANT, path) == {"rule_100": 1.0}
+    assert plan.block_weights(70, plan.EQUITY, path) == {"equity": 1.0}
+    flat = [(50, 1.0), (60, 1.0), (65, 0.8)]                       # two points with the same share
+    assert plan.block_weights(55, plan.LIFECYCLE, flat) == {"rule_100": 1.0}
+
+
+def test_weight_matrix_rows_add_up_to_one(blocks):
+    columns = list(blocks.returns.columns)
+    for variant in plan.VARIANTS:
+        weights = plan.weight_matrix(columns, variant, 480, 25, strategy.GLIDE_PATH)
+        assert weights.sum(axis=1) == pytest.approx(1.0)
+    lifecycle = plan.weight_matrix(columns, plan.LIFECYCLE, 480, 25, strategy.GLIDE_PATH)
+    assert lifecycle[0].tolist() == [1, 0, 0, 0, 0] and lifecycle[-1, 2] == pytest.approx(1 - 1 / 60)
+
+
+def test_shifted_returns_hit_the_target_growth():
+    r = np.random.default_rng(2).normal(0.008, 0.04, 241)
+    shifted = plan.shift_to_growth(r, 0.05)
+    assert np.prod(1 + shifted) ** (12 / 241) - 1 == pytest.approx(0.05, abs=1e-10)
+    assert np.std(shifted) == pytest.approx(np.std(r))             # the ups and downs are unchanged
+
+
+def test_cautious_expectations(blocks, bond_return):
+    expected = plan.expected_returns(blocks.shares, bond_return, 0.04)
+    assert expected["equity"] == pytest.approx(bond_return + 0.04)
+    defensive = 0.9 * bond_return + 0.1 * 0.02
+    assert expected["static"] == pytest.approx(0.75 * (bond_return + 0.04) + 0.25 * defensive)
+    assert expected["rule_100"] < expected["equity"]               # no credit for timing
+
+
+def test_drawn_paths_are_blocks_of_consecutive_months():
+    draws = plan.draw_months(480, 241, 50, seed=1)
+    assert draws.shape == (50, 480) and draws.min() >= 0 and draws.max() <= 240
+    inside_block = np.diff(draws, axis=1)[:, [i for i in range(479) if (i + 1) % 12]]
+    assert (inside_block == 1).all()
+    assert np.array_equal(draws, plan.draw_months(480, 241, 50, seed=1))
+    assert not np.array_equal(draws, plan.draw_months(480, 241, 50, seed=2))
+
+
+# ------------------------------------------------------------------ against the notebook
+
+@pytest.mark.parametrize("schedule, name", [(PLAN_A, "A"), (PLAN_B, "B")])
+def test_simulation_matches_the_notebook(blocks, bond_return, tables, schedule, name):
+    """All four variants, both return assumptions, with the notebook's paths and seed."""
+    paid = plan.contributions(480, 25, schedule)
+    for theirs, variant in VARIANTS.items():
+        for kind, key in (("cautious", "fwd"), ("historical", "hist")):
+            result = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
+                                        kind=kind, bond_return=bond_return)
+            reference = tables["plans"][f"{name}|{theirs}|{key}"]
+            for mine, column in RESULTS.items():
+                assert result[mine] == pytest.approx(reference[column], rel=1e-9), (theirs, kind, mine)
+
+
+def test_plan_defaults_are_the_notebooks(tables):
+    defaults = tables["plan_defaults"]
+    assert (strategy.PLAN_PATHS, strategy.PLAN_SEED, strategy.PLAN_BLOCK) == \
+        (defaults["paths"], defaults["seed"], defaults["block"])
+    assert (strategy.INFLATION, strategy.EQUITY_RISK_PREMIUM) == (defaults["inflation"], defaults["risk_premium"])
+
+
+def test_historical_plan_matches_the_notebook(blocks, tables):
+    for schedule, name in ((PLAN_A, "A: 200 € konstant"), (PLAN_B, "B: Staffel 200-500 €")):
+        paid = plan.contributions(240, 25, schedule)
+        for theirs, variant in VARIANTS.items():
+            result = plan.historical_plan(blocks.returns, blocks.fees, paid=paid, variant=variant)
+            reference = tables["historical_plan"][f"{name}|{theirs}"]
+            assert result["end_value"] / 1e3 == pytest.approx(reference["Endwert nominal (T€)"], rel=1e-9)
+            assert result["end_value_real"] / 1e3 == pytest.approx(reference["Endwert real, heutige € (T€)"], rel=1e-9)
+            assert result["multiple"] == pytest.approx(reference["Vielfaches der Einzahlungen"], rel=1e-9)
+            assert result["money_weighted_return"] == pytest.approx(reference["IRR p. a."], rel=1e-8)
+            assert result["lowest_ratio"] == pytest.approx(reference["Tiefster Stand Wert/Einzahlungen"], rel=1e-9)
+
+
+def test_crash_at_three_ages_matches_the_notebook(blocks, bond_return, tables):
+    """The notebook builds its series for this test separately, so the match is to four digits, not exact."""
+    paid = plan.contributions(480, 25, PLAN_B)
+    names = {plan.LIFECYCLE: "F GEWÄHLT", plan.EQUITY: "Referenz: 100 % Aktien", plan.STATIC: "Referenz: statisch 75/25"}
+    for age in (28, 45, 60):
+        for variant, theirs in names.items():
+            result = plan.crash_scenario(blocks.returns, blocks.held_shares, blocks.held_fees, paid=paid,
+                                         crash_age=age, variant=variant, bond_return=bond_return)
+            reference = tables["crash"][f"Crash mit {age} Jahren|{theirs}"]
+            assert result["wealth_calm"] / 1e3 == pytest.approx(reference["Vermögen 65 ohne Crash (T€)"], rel=1e-4)
+            assert result["wealth_crash"] / 1e3 == pytest.approx(reference["Vermögen 65 mit Crash (T€)"], rel=1e-4)
+            assert result["loss"] == pytest.approx(reference["Verlust durch den Crash"], abs=5e-5)
+
+
+# ------------------------------------------------------------------ behaviour
+
+def test_simulation_is_repeatable_and_reacts_to_its_inputs(blocks, bond_return):
+    run = lambda **kw: plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, bond_return=bond_return,
+                                          n_paths=300, **{"paid": plan.contributions(480, 25, PLAN_A), **kw})
+    base = run()
+    assert run()["wealth_median"] == base["wealth_median"]
+    assert run(seed=8)["wealth_median"] != base["wealth_median"]
+    assert run(paid=plan.contributions(480, 25, PLAN_B))["wealth_median"] > base["wealth_median"]
+    assert run(start_capital=10_000.0)["wealth_median"] > base["wealth_median"]
+    assert run(risk_premium=0.05)["wealth_median"] > base["wealth_median"]
+    assert run(inflation=0.03)["wealth_median"] < base["wealth_median"]
+    assert run(safety=95)["safe_rate"] < base["safe_rate"]
+    assert base["wealth_low"] < base["wealth_median"] < base["wealth_high"]
+    assert base["bands"].shape == (480, 3) and (np.diff(base["bands"][-1]) > 0).all()
+    assert base["bands"][-1, 1] == pytest.approx(base["wealth_median"])
+
+
+def test_a_crash_late_in_life_costs_more_than_an_early_one(blocks, bond_return):
+    paid = plan.contributions(480, 25, PLAN_B)
+    crash = lambda age, variant: plan.crash_scenario(blocks.returns, blocks.held_shares, blocks.held_fees, paid=paid,
+                                                     crash_age=age, variant=variant, bond_return=bond_return)
+    assert crash(60, plan.LIFECYCLE)["loss"] < crash(28, plan.LIFECYCLE)["loss"] < 0
+    assert crash(60, plan.EQUITY)["loss"] < crash(60, plan.LIFECYCLE)["loss"]      # the strategy loses less
+    assert crash(64, plan.LIFECYCLE)["crash_months"] == 12                         # cut off at retirement
+    assert crash(45, plan.LIFECYCLE)["crash"][:12 * 19].tolist() == crash(45, plan.LIFECYCLE)["calm"][:12 * 19].tolist()
+
+
+def test_contributions_must_cover_every_month_of_saving(blocks, bond_return):
+    with pytest.raises(ValueError):
+        plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=np.full(100, 200.0),
+                           bond_return=bond_return)
