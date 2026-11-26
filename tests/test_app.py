@@ -220,6 +220,15 @@ def test_a_too_short_period_is_extended_to_three_years():
     assert "Jan 2020 – Dec 2022" in text(page)
 
 
+def test_a_link_with_a_too_short_period_also_moves_the_slider():
+    page = AppTest.from_file(APP, default_timeout=120)
+    page.query_params["period"] = ["Jan 2020", "Jun 2020"]
+    page.run()
+    assert not page.exception
+    assert page.select_slider(key="period").value == ("Jan 2020", "Dec 2022")
+    assert "Jan 2020 – Dec 2022" in text(page)
+
+
 def test_glide_path_cannot_rise_again():
     page = open_page("Portfolio & rule", stage="retired", at60=70, at65=90)
     assert not page.exception

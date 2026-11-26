@@ -207,6 +207,10 @@ with st.sidebar:
             st.session_state["period"] = PROSPECTUS["period"]
     period = st.select_slider("Period", MONTH_LABELS, PROSPECTUS["period"], key="period", bind=BIND,
                               label_visibility="collapsed")
+    if tuple(period) != fit_period(tuple(period)) and not st.session_state.get("refit"):
+        st.session_state["refit"] = True               # a link asked for less than three years:
+        st.rerun()                                     # the next run widens the slider before it is drawn
+    st.session_state["refit"] = False
     st.caption("At least three years. The Max, 10Y, 5Y and 3Y buttons above the chart set this range.")
 
     section("Benchmark")
