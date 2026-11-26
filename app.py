@@ -448,8 +448,8 @@ growth = {key: run["metrics"][key]["Compound growth"] for key in series}
 line1, line2 = ex.money_sentences(amount=amount, start=start_label, end=f"{sim.index[-1]:%B %Y}",
                                   values={key: amount * wealth[key].iloc[-1] for key in series}, growth=growth,
                                   names={STATIC: short[STATIC], MARKET: short[MARKET]})
-st.html(f'<div class="verdict"><span>{escape(headline)}</span> <span>{escape(detail)}</span></div>'
-        f'<div class="money"><span>{line1}</span> <span>{escape(line2)}</span></div>')
+st.html(f'<div class="verdict">{escape(headline)}</div>'
+        f'<div class="money"><span>{escape(detail)}</span> <span>{line1}</span> <span>{escape(line2)}</span></div>')
 
 
 def diff_pp(key: str) -> float:
@@ -1147,7 +1147,7 @@ def render_method():
 - **Benchmarks.** 100% MSCI World, and a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility.
 - **Risk-free rate.** 3-month euro interbank rate (FRED, IR3TIB01EZM156N) ÷ 12 for each month.
 - **Risk class.** The volatility bands of the EU's former fund risk indicator (SRRI, classes 1 to 7), applied to the volatility of the backtest. An approximation, not an official classification.
-- **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error; the regression form (alpha ÷ the annualised standard error of that regression) is shown as well. Differences between two figures are calculated before rounding, so they can deviate by one unit in the last digit from the difference of the rounded figures.
+- **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags) and its two-sided p-value; below 0.05 the alpha would pass a single test. Information ratio = annualised mean return above the benchmark ÷ tracking error; the regression form (alpha ÷ the annualised standard error of that regression) is shown as well. Differences between two figures are calculated before rounding, so they can deviate by one unit in the last digit from the difference of the rounded figures.
 - **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period, the starting value included, so a loss in the first month counts.
 
 #### Limitations

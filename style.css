@@ -54,11 +54,11 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .fact .was { font-size: 11.5px; line-height: 16px; color: var(--brand); height: 16px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fact.changed .v { color: var(--brand); }
 
-/* ---------- the answer: fixed-height sentences, key figures */
-.verdict { font-size: 18px; line-height: 26px; min-height: 52px; font-weight: 500; margin-top: 14px; }
-.money { font-size: 15px; line-height: 22px; min-height: 44px; color: var(--ink-2); margin-top: 4px; }
+/* ---------- the answer: a headline and up to four supporting lines of fixed height, key figures */
+.verdict { font-size: 18px; line-height: 26px; min-height: 26px; font-weight: 500; margin-top: 14px; }
+.money { font-size: 15px; line-height: 22px; min-height: 88px; color: var(--ink-2); margin-top: 4px; }
 .money b { color: var(--ink); font-weight: 600; }
-.verdict span, .money span { display: block; }
+.money span { display: block; }
 
 .sec-row { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; }
 .sec-row h2, .sec-row h3 { margin: 0; padding: 0; font-size: 17px; line-height: 24px; }
@@ -135,8 +135,8 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .fact:nth-child(even) { border-left: 1px solid var(--line); padding-left: 12px; }
   .fact:nth-child(n+3) { border-top: 1px solid var(--line); }
   .verdict { font-size: 16px; line-height: 23px; min-height: 69px; }
-  .verdict span, .money span { display: inline; }
-  .money { font-size: 13.5px; line-height: 20px; min-height: 60px; }
+  .money span { display: inline; }
+  .money { font-size: 13.5px; line-height: 20px; min-height: 120px; }
   .st-key-chart_head { flex-wrap: wrap !important; }
   .st-key-chart_head > div:first-child { flex-basis: 100% !important; }
   .st-key-header_top { flex-wrap: wrap !important; }
@@ -168,10 +168,10 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .fact:nth-child(n+4) { border-top: 1px solid var(--line); }
   .st-key-header_top { flex-wrap: wrap !important; }
   .st-key-header_top > div:first-child { flex-basis: 100% !important; }
-  .verdict span, .money span { display: inline; }
-  .money { min-height: 66px; }
+  .money span { display: inline; }
+  .money { min-height: 88px; }
 }
-@media (min-width: 701px) and (max-width: 1000px) { .verdict { min-height: 78px; } }
+@media (min-width: 701px) and (max-width: 1000px) { .verdict { min-height: 52px; } }
 
 /* ---------- Portfolio tab: the rule as numbered steps, allocation legend */
 .rule { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: step; }
