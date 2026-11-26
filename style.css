@@ -30,7 +30,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 [data-testid="stSidebar"] .stCaption { font-size: 12px; }
 
 /* ---------- header band (full width grey band behind title and facts) */
-.st-key-band {
+.st-key-header {
   padding-top: 22px;
   border-image: linear-gradient(to top, var(--line) 0 1px, var(--panel) 0) fill 0 // 0 100vmax;
 }
@@ -43,10 +43,10 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .scn.chg { background: var(--brand-tint); border: 1px solid var(--brand-line); color: var(--brand); }
 .scn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pos); flex: none; }
 .scn.chg .dot { background: var(--brand); }
-.st-key-band_top { align-items: flex-end; }
-.st-key-band_top > div:first-child { flex: 1 1 0; min-width: 0; }
+.st-key-header_top { align-items: flex-end; }
+.st-key-header_top > div:first-child { flex: 1 1 0; min-width: 0; }
 
-.facts { display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(5, minmax(0, 1fr));
+.facts { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.25fr) minmax(0, 1.45fr) repeat(3, minmax(0, .8fr));
          border-top: 1px solid var(--line); margin-top: 8px; }
 .fact { padding: 10px 14px 10px; min-width: 0; height: 76px; box-sizing: border-box; }
 .fact:first-child { padding-left: 0; }
@@ -149,8 +149,8 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .money { font-size: 13.5px; line-height: 20px; height: 60px; }
   .st-key-chart_head { flex-wrap: wrap !important; }
   .st-key-chart_head > div:first-child { flex-basis: 100% !important; }
-  .st-key-band_top { flex-wrap: wrap !important; }
-  .st-key-band_top > div:first-child { flex-basis: 100% !important; }
+  .st-key-header_top { flex-wrap: wrap !important; }
+  .st-key-header_top > div:first-child { flex-basis: 100% !important; }
   .tbl { font-size: 13px; } .tbl th + th, .tbl td + td { padding-left: 8px; } .tbl .wim { display: none; }
   .answer { height: 66px; }
 }
@@ -181,8 +181,8 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fact:nth-child(4) { border-left: 0; padding-left: 0; }
   .fact:nth-child(n+4) { border-top: 1px solid var(--line); }
-  .st-key-band_top { flex-wrap: wrap !important; }
-  .st-key-band_top > div:first-child { flex-basis: 100% !important; }
+  .st-key-header_top { flex-wrap: wrap !important; }
+  .st-key-header_top > div:first-child { flex-basis: 100% !important; }
   .verdict span, .money span { display: inline; }
   .money { height: 66px; }
 }
@@ -193,3 +193,32 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .st-key-risk_top [data-testid="stHorizontalBlock"] { flex-wrap: wrap; row-gap: 12px; }
   .st-key-risk_top [data-testid="stColumn"] { flex: 1 1 100% !important; min-width: 100%; }
 }
+
+/* ---------- Portfolio tab: the rule as numbered steps, allocation legend */
+.rule { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.rule li { position: relative; padding: 9px 0 9px 34px; border-bottom: 1px solid var(--line); font-size: 13.5px;
+           line-height: 20px; color: var(--ink-2); counter-increment: step; }
+.rule li::before { content: counter(step); position: absolute; left: 0; top: 9px; width: 22px; height: 22px;
+                   border-radius: 50%; background: var(--brand-tint); color: var(--brand); font-size: 12px;
+                   font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.rule li b { color: var(--ink); font-weight: 600; }
+.now { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--brand-line); background: var(--brand-tint);
+       border-radius: 8px; font-size: 13.5px; line-height: 20px; color: var(--ink-2); }
+.now b { color: var(--brand); font-weight: 600; }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: baseline;
+              margin-right: 7px; }
+.tbl tr.sel td { background: var(--brand-tint); }
+.tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--brand); padding-left: 10px; }
+.tbl tr.group td { padding-top: 16px; font-size: 11px; font-weight: 500; letter-spacing: .06em;
+                   text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--line-2); }
+.tbl tr.rest td { color: var(--ink-2); }
+
+/* ---------- Savings plan tab */
+.st-key-plan_inputs { background: var(--panel); border-color: var(--line) !important; }
+.kf-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 980px) { .kf-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.plan-text { font-size: 15px; line-height: 23px; color: var(--ink-2); margin-top: 12px; }
+.plan-text b { color: var(--ink); font-weight: 600; }
+.plan-text span { display: block; }
+.note { font-size: 12.5px; line-height: 19px; color: var(--ink-3); margin-top: 8px; }
+.note b { color: var(--ink-2); font-weight: 600; }
