@@ -190,3 +190,22 @@ def test_life_stages_match_the_notebook(returns, tables, blocks):
 def test_bond_return_assumption_matches_the_notebook(tables, curve):
     assert curve["date"] == tables["curve_date"] == strategy.CURVE_DATE
     assert data.expected_bond_return(curve) == pytest.approx(tables["bond_return"], **EXACT)
+
+
+def test_building_block_statistics_match_the_notebooks_table(returns):
+    """The notebook's table of the defensive building blocks (V.6) covers May 2009 to October 2026.
+
+    Over the same months the app's formulas give the printed figures: correlation with equities,
+    volatility, compound growth and the return in 2022.
+    """
+    printed = {"bund_10y": (0.06, 0.045, 0.012, -0.171), "euro_2y": (0.08, 0.010, 0.004, -0.050),
+               "gold": (-0.01, 0.155, 0.099, 0.061)}
+    sample = bt.window(returns, "2009-05", "2026-10")
+    stats = bt.block_statistics(sample)
+    for block, (correlation, volatility, growth, in_2022) in printed.items():
+        assert round(stats.loc[block, "Correlation with equities"], 2) + 0.0 == correlation
+        assert round(stats.loc[block, "Volatility"], 3) == volatility
+        assert round(stats.loc[block, "Compound growth"], 3) == growth
+        assert round(bt.period_return(sample[block], "2022-01", "2022-12"), 3) == in_2022
+    assert stats.loc["equity", "Correlation with equities"] == pytest.approx(1.0)
+

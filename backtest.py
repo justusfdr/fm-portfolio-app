@@ -264,6 +264,19 @@ def trailing_returns(returns: pd.DataFrame, years: list[int]) -> pd.DataFrame:
     return pd.DataFrame(rows).T
 
 
+def block_statistics(returns: pd.DataFrame) -> pd.DataFrame:
+    """Compound growth and volatility a year of each building block, and its correlation with equities.
+
+    All three use every monthly return of `returns`, which is cut to the period wanted beforehand.
+    """
+    blocks = returns[list(strategy.BLOCKS)]
+    return pd.DataFrame({
+        "Compound growth": (1 + blocks).prod() ** (MONTHS_PER_YEAR / len(blocks)) - 1,
+        "Volatility": blocks.std() * np.sqrt(MONTHS_PER_YEAR),
+        "Correlation with equities": blocks.corrwith(blocks["equity"]),
+    })
+
+
 def drawdown_episode(returns: pd.Series) -> dict:
     """Peak, trough and recovery month of the largest drawdown (recovery None if not regained)."""
     wealth = growth_of_one(returns)

@@ -762,20 +762,22 @@ def render_portfolio():
                     row_classes=stage_classes))
 
     blocks_in_period = bt.window(returns, **window_args)
+    block_stats = bt.block_statistics(blocks_in_period)
     block_rows = []
     for key, (name, source, role) in strategy.BLOCKS.items():
-        r = blocks_in_period[key]
         up = base_share if key == "equity" else (1 - base_share) * defensive[key]
         cut = down if key == "equity" else (1 - down) * defensive[key]
-        in_2022 = bt.period_return(r, "2022-01", "2022-12")
+        in_2022 = bt.period_return(blocks_in_period[key], "2022-01", "2022-12")
         block_rows.append([f'<div class="tn">{escape(name)} <span class="tw" style="display:inline;'
                            f'font-weight:400">· {escape(role.lower())}</span></div>'
                            f'<div class="tw" style="white-space:normal">{escape(source)}</div>',
                            pct(up, 0), pct(cut, 0),
-                           pct((1 + r).prod() ** (12 / len(r)) - 1, 1), pct(r.std() * np.sqrt(12), 1),
-                           "–" if key == "equity" else num(r.corr(blocks_in_period["equity"])),
+                           pct(block_stats.loc[key, "Compound growth"], 1), pct(block_stats.loc[key, "Volatility"], 1),
+                           "–" if key == "equity" else num(block_stats.loc[key, "Correlation with equities"]),
                            "–" if in_2022 is None else pct(in_2022, 1)])
-    st.html(heading("The four building blocks", f"{period_text} · in euros, before costs")
+    st.html(heading("The four building blocks", f"{period_text} · in euros, before costs",
+                    "Growth, volatility and correlation are measured over all months of the period shown, so "
+                    "they change with the period.")
             + table(["Building block", "Weight, trend up", "Weight, trend down", "Compound growth p.a.",
                      "Volatility p.a.", "Correlation with equities", "Return in 2022"], block_rows))
 
