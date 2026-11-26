@@ -392,6 +392,39 @@ def fund_costs(shares: dict[str, float]) -> dict[str, float]:
     return {key: share * strategy.FEE_EQUITY + (1 - share) * strategy.FEE_DEFENSIVE for key, share in shares.items()}
 
 
+def breakeven_cost_bps(run: pd.DataFrame, comparison: pd.Series, upper_bps: float = 500.0) -> float | None:
+    """Trading cost at which the strategy's final value falls to that of `comparison`.
+
+    The trades do not depend on the cost, so the return at any cost is gross - cost x traded.
+    Returns None if the strategy is behind even without costs, infinity if it is ahead at `upper_bps`.
+    """
+    target = (1 + comparison).prod()
+    final = lambda bps: (1 + run["gross"] - bps / 1e4 * run["traded"]).prod()
+    if final(0.0) <= target:
+        return None
+    if final(upper_bps) > target:
+        return np.inf
+    low, high = 0.0, upper_bps
+    for _ in range(50):                                # halve the interval until it is tiny
+        middle = (low + high) / 2
+        low, high = (middle, high) if final(middle) > target else (low, middle)
+    return (low + high) / 2
+
+
+def two_halves(series: pd.DataFrame, rf: pd.Series) -> pd.DataFrame:
+    """Key figures of every column of `series` in the first and in the second half of the sample."""
+    middle = series.index[len(series) // 2]
+    rows = {}
+    for name, part in (("First half", series.loc[:middle]), ("Second half", series.loc[middle:].iloc[1:])):
+        for column in series:
+            stats = performance(part[column], rf)
+            rows[(name, column)] = {"Compound growth": stats["Compound growth"], "Volatility": stats["Volatility"],
+                                    "Sharpe ratio": stats["Sharpe ratio"],
+                                    "Maximum drawdown": stats["Maximum drawdown"],
+                                    "first": part.index[0], "last": part.index[-1]}
+    return pd.DataFrame(rows).T
+
+
 def block_name(base: float) -> str:
     """Name of the rule run with one base equity share, e.g. 'rule_90'."""
     return f"rule_{round(base * 100):d}"
