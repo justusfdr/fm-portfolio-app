@@ -52,3 +52,17 @@ def ecb_file():
 
     return build
 
+
+@pytest.fixture
+def offline(monkeypatch):
+    """Switches the live sources off, so the page runs on the saved copy and needs no network."""
+    import streamlit as st
+
+    def refuse(*args, **kwargs):
+        raise ConnectionError("no network in tests")
+
+    st.cache_data.clear()
+    monkeypatch.setattr(data, "download_inputs", refuse)
+    yield
+    st.cache_data.clear()
+

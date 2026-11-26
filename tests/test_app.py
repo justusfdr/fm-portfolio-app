@@ -4,48 +4,16 @@ The live sources are switched off, so the page uses the saved copy of the market
 and the tests need no network.
 """
 
-from pathlib import Path
-
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 import data
 import explain as ex
+from pagetools import APP, TABS, key_figures, open_page, text
 
-APP = str(Path(__file__).parent.parent / "app.py")
-TABS = ["Performance", "Risk", "Portfolio & rule", "Savings plan", "Robustness & costs", "Method & data"]
+pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
-
-
-@pytest.fixture(autouse=True)
-def no_network(monkeypatch):
-    def refuse(*args, **kwargs):
-        raise ConnectionError("no network in tests")
-
-    st.cache_data.clear()
-    monkeypatch.setattr(data, "download_inputs", refuse)
-    yield
-    st.cache_data.clear()
-
-
-def open_page(tab: str | None = None, **settings) -> AppTest:
-    page = AppTest.from_file(APP, default_timeout=120)
-    if tab:
-        page.query_params["tab"] = tab
-    for key, value in settings.items():
-        page.session_state[key] = value
-    return page.run()
-
-
-def text(page: AppTest) -> str:
-    """Everything the page wrote as HTML, markdown or captions."""
-    parts = [element.value for kind in ("html", "markdown", "caption") for element in page.get(kind)]
-    return "\n".join(str(part) for part in parts)
-
-
-def key_figures(page: AppTest) -> str:
-    return next(element.value for element in page.get("html") if 'class="kf-grid"' in element.value)
 
 
 # ------------------------------------------------------------------ the page runs
