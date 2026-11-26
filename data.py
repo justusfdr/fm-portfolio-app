@@ -81,6 +81,8 @@ def download_ecb_spot(maturity: str, start: str, end: str) -> pd.Series:
     """
     text = _get(ECB_URL.format(key=f"SR_{maturity}"), format="csvdata", startPeriod=start, endPeriod=end,
                 detail="dataonly")
+    if not text.strip():                               # the ECB answers with an empty file if it has no value
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     data = pd.read_csv(io.StringIO(text), parse_dates=["TIME_PERIOD"])
     return data.set_index("TIME_PERIOD")["OBS_VALUE"]
 

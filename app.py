@@ -93,16 +93,18 @@ def load_data() -> dict:
     ("revised"), the saved copy is used, so the figures stay those the prospectus was written from.
     """
     saved_inputs, saved_curve = data.load_snapshot()
-    saved = {"inputs": saved_inputs, "curve": saved_curve, "saved_on": pd.Timestamp(saved_curve["downloaded"])}
+    saved = {"inputs": saved_inputs, "curve": saved_curve, "saved_on": pd.Timestamp(saved_curve["downloaded"]),
+             "difference": 0.0, "curve_changed": False}
     live = load_live_data()
     if live is None:
-        return {**saved, "status": "unreachable", "difference": 0.0}
+        return {**saved, "status": "unreachable"}
     inputs, curve = live
     difference = data.largest_difference(inputs, saved_inputs)
     same_curve = abs(curve["spot_30y_percent"] - saved_curve["spot_30y_percent"]) < 1e-9
     if difference < 1e-9 and same_curve:
-        return {**saved, "inputs": inputs, "curve": curve, "status": "live", "difference": 0.0}
-    return {**saved, "status": "revised", "difference": difference}
+        return {**saved, "inputs": inputs, "curve": curve, "status": "live"}
+    return {**saved, "status": "revised", "difference": difference if difference >= 1e-9 else 0.0,
+            "curve_changed": not same_curve}
 
 
 @st.cache_data(show_spinner="Simulating the savings plan…", max_entries=48)
@@ -429,9 +431,11 @@ if market["status"] == "unreachable":
     st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
             "The live sources are tried again within 15 minutes.", icon=":material/cloud_off:")
 elif market["status"] == "revised":
-    st.info(f"A data source now delivers other values than on {saved_on} (up to "
-            f"{market['difference'] * 100:.3f} percentage points in one monthly return). The page uses the copy "
-            "saved on that day, so its figures stay those of the prospectus.", icon=":material/info:")
+    what = ([f"up to {market['difference'] * 100:.3f} percentage points in one monthly return"]
+            if market["difference"] else []) + (["another 30-year rate of the ECB curve"]
+                                                 if market["curve_changed"] else [])
+    st.info(f"A data source now delivers other values than on {saved_on} ({' and '.join(what)}). The page uses "
+            "the copy saved on that day, so its figures stay those of the prospectus.", icon=":material/info:")
 
 
 # ==========================================================================

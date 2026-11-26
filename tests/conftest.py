@@ -39,3 +39,16 @@ def curve() -> dict:
 @pytest.fixture(scope="session")
 def blocks(returns) -> bt.Blocks:
     return bt.life_stage_blocks(returns)
+
+
+@pytest.fixture(scope="session")
+def ecb_file():
+    """Builds an answer of the ECB Data Portal in the form it arrives (format csvdata, data only)."""
+    head = "KEY,FREQ,REF_AREA,CURRENCY,PROVIDER_FM,INSTRUMENT_FM,PROVIDER_FM_ID,DATA_TYPE_FM,TIME_PERIOD,OBS_VALUE\r\n"
+
+    def build(maturity: str, values: dict) -> str:
+        row = f"YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_{maturity},B,U2,EUR,4F,G_N_A,SV_C_YM,SR_{maturity}"
+        return head + "".join(f"{row},{day},{value}\r\n" for day, value in values.items())
+
+    return build
+

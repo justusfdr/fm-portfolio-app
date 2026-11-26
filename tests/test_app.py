@@ -63,16 +63,22 @@ def test_saved_copy_is_used_and_announced_when_the_sources_fail():
     assert "because a source could not be reached" in text(page)
 
 
-def live_curve() -> dict:
-    """The curve as the ECB download returns it (the saved file also records the day it was saved)."""
-    curve = data.load_snapshot()[1]
-    return {"date": curve["date"], "spot_30y_percent": curve["spot_30y_percent"]}
+@pytest.fixture
+def live(monkeypatch, curve, ecb_file):
+    """Switches the sources on: `live(inputs)` makes Yahoo and FRED deliver `inputs`.
+
+    The ECB answers with the saved 30-year rate in the form the real answer has, and the app's
+    own download function reads it, so the live path runs as it does online.
+    """
+    def switch_on(inputs):
+        answer = ecb_file("30Y", {curve["date"]: curve["spot_30y_percent"]})
+        monkeypatch.setattr(data, "download_inputs", lambda: inputs)
+        monkeypatch.setattr(data, "_get", lambda url, **params: answer)
+    return switch_on
 
 
-def test_live_data_is_used_without_a_notice(monkeypatch):
-    inputs, _ = data.load_snapshot()
-    monkeypatch.setattr(data, "download_inputs", lambda: inputs)
-    monkeypatch.setattr(data, "download_curve", live_curve)
+def test_live_data_is_used_without_a_notice(live):
+    live(data.load_snapshot()[0])
     for tab in TABS:
         st.cache_data.clear()
         page = open_page(tab)
@@ -80,18 +86,34 @@ def test_live_data_is_used_without_a_notice(monkeypatch):
     assert "exactly the same monthly returns as the copy" in text(page)
 
 
-def test_revised_source_data_does_not_move_the_figures(monkeypatch):
+def test_revised_source_data_does_not_move_the_figures(live):
     """If a source changes its history, the page stays on the saved copy and says so."""
     inputs, _ = data.load_snapshot()
     revised = inputs.copy()
     revised.loc["2015-03-31", "gold_usd"] *= 1.02
     offline = key_figures(open_page())
     st.cache_data.clear()
-    monkeypatch.setattr(data, "download_inputs", lambda: revised)
-    monkeypatch.setattr(data, "download_curve", live_curve)
+    live(revised)
     page = open_page()
-    assert any("now delivers other values" in note.value for note in page.info)
+    assert any("now delivers other values" in note.value and "percentage points in one monthly return)" in note.value
+               for note in page.info)
     assert key_figures(page) == offline
+
+
+def test_a_changed_curve_also_keeps_the_page_on_the_saved_copy(live, monkeypatch, curve, ecb_file):
+    live(data.load_snapshot()[0])
+    other_rate = ecb_file("30Y", {curve["date"]: curve["spot_30y_percent"] + 0.05})
+    monkeypatch.setattr(data, "_get", lambda url, **params: other_rate)
+    page = open_page("Savings plan")
+    assert any("(another 30-year rate of the ECB curve)" in note.value for note in page.info)
+
+
+def test_a_failed_download_is_remembered_until_it_is_tried_again(live):
+    assert any("could not be reached" in note.value for note in open_page().info)       # sources off
+    live(data.load_snapshot()[0])
+    assert any("could not be reached" in note.value for note in open_page().info)       # the failure is remembered
+    st.cache_data.clear()                                                               # as after 15 minutes
+    assert not open_page().info
 
 
 # ------------------------------------------------------------------ the prospectus view shows the notebook's numbers
