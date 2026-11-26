@@ -57,8 +57,8 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .fact.changed .v { color: var(--brand); }
 
 /* ---------- the answer: fixed-height sentences, key figures */
-.verdict { font-size: 18px; line-height: 26px; height: 52px; overflow: hidden; font-weight: 500; margin-top: 14px; }
-.money { font-size: 15px; line-height: 22px; height: 44px; overflow: hidden; color: var(--ink-2); margin-top: 4px; }
+.verdict { font-size: 18px; line-height: 26px; min-height: 52px; font-weight: 500; margin-top: 14px; }
+.money { font-size: 15px; line-height: 22px; min-height: 44px; color: var(--ink-2); margin-top: 4px; }
 .money b { color: var(--ink); font-weight: 600; }
 .verdict span, .money span { display: block; }
 
@@ -83,7 +83,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 @container (max-width: 980px) { .kf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 520px) { .kf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
                                 .kf-c { padding-left: 12px; } .kf-v { font-size: 24px; } }
-.footnote { font-size: 12px; line-height: 18px; color: var(--ink-3); height: 36px; overflow: hidden; margin-top: 8px; }
+.footnote { font-size: 12px; line-height: 18px; color: var(--ink-3); min-height: 36px; margin-top: 8px; }
 
 /* ---------- chart header, legend */
 .st-key-chart_head { align-items: flex-end; flex-wrap: nowrap !important; }
@@ -127,8 +127,6 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .tbl .wim { color: var(--ink-2); padding-left: 28px; }
 .tbl tr.out td { color: var(--ink-4); }
 .tbl .grid-cell { text-align: center; font-weight: 500; border-left: 2px solid #fff; }
-.answer { height: 44px; overflow: hidden; margin-top: 6px; font-size: 14px; line-height: 22px; color: var(--ink-2); }
-.answer b { color: var(--ink); font-weight: 600; display: block; }
 .stat { font-size: 12.5px; color: var(--ink-3); }
 .stat b { color: var(--ink); font-weight: 600; }
 .empty { height: 196px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line-2);
@@ -144,15 +142,15 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .fact + .fact { border-left: 0; }
   .fact:nth-child(even) { border-left: 1px solid var(--line); padding-left: 12px; }
   .fact:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .verdict { font-size: 16px; line-height: 23px; height: 69px; }
+  .verdict { font-size: 16px; line-height: 23px; min-height: 69px; }
   .verdict span, .money span { display: inline; }
-  .money { font-size: 13.5px; line-height: 20px; height: 60px; }
+  .money { font-size: 13.5px; line-height: 20px; min-height: 60px; }
   .st-key-chart_head { flex-wrap: wrap !important; }
   .st-key-chart_head > div:first-child { flex-basis: 100% !important; }
   .st-key-header_top { flex-wrap: wrap !important; }
   .st-key-header_top > div:first-child { flex-basis: 100% !important; }
   .tbl { font-size: 13px; } .tbl th + th, .tbl td + td { padding-left: 8px; } .tbl .wim { display: none; }
-  .answer { height: 66px; }
+  .legend > span { white-space: normal; }
 }
 
 /* ---------- cost cells and robustness grid */
@@ -184,9 +182,9 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .st-key-header_top { flex-wrap: wrap !important; }
   .st-key-header_top > div:first-child { flex-basis: 100% !important; }
   .verdict span, .money span { display: inline; }
-  .money { height: 66px; }
+  .money { min-height: 66px; }
 }
-@media (min-width: 701px) and (max-width: 1000px) { .verdict { height: 78px; } }
+@media (min-width: 701px) and (max-width: 1000px) { .verdict { min-height: 78px; } }
 
 /* ---------- Risk tab: drawdown and stress table side by side only where the table fits */
 @media (max-width: 1340px) {
