@@ -167,6 +167,9 @@ def _alpha(rel: dict) -> str:
 
 
 def _information_ratio(m: dict, b: dict, rel: dict, name: str) -> str:
+    if math.isnan(rel["Information ratio"]):
+        return (f"The strategy's monthly returns are those of {name} in this scenario, so there is no active "
+                "return and no tracking error, and the information ratio is not defined.")
     active = rounded_difference(m["Average return"], b["Average return"], 4)
     te = percent(rel["Tracking error"])
     if active == 0:
@@ -264,33 +267,42 @@ def measure_notes(m: dict, rel: dict, benchmark_name: str, trough: str) -> dict:
 def stress_sentence(crisis_gap: float | None, recovery_gap: float | None, n_crises: int, n_recoveries: int,
                     benchmark_name: str) -> str:
     """Average lead or lag against the benchmark in stress periods and in recoveries (gaps as decimals)."""
-    parts = []
+    def lead(gap: float, ahead: str, behind: str, level: str) -> tuple[float, str]:
+        shown = round(100 * gap, 1) + 0.0
+        return shown, level if shown == 0 else f"{abs(shown):.1f} pp {ahead if shown > 0 else behind}"
+
+    parts, crisis, recovery = [], None, None
     if crisis_gap is not None:
-        side = compare(round(crisis_gap, 3), "ahead of", "behind", "level with")
-        parts.append(f"In the {n_crises} stress period{'s' if n_crises != 1 else ''} the strategy was on average "
-                     f"{points(abs(crisis_gap), 1).lstrip('+')} {side} {benchmark_name}")
+        crisis, text = lead(crisis_gap, f"ahead of {benchmark_name}", f"behind {benchmark_name}",
+                            f"level with {benchmark_name}")
+        parts.append(f"In the {count(n_crises, 'stress period')} the strategy was on average {text}")
     if recovery_gap is not None:
-        side = compare(round(recovery_gap, 3), "ahead", "behind", "level")
-        parts.append(f"in the {n_recoveries} recover{'ies' if n_recoveries != 1 else 'y'} it was "
-                     f"{points(abs(recovery_gap), 1).lstrip('+')} {side}")
+        recovery, text = lead(recovery_gap, "ahead", "behind", "level")
+        parts.append(f"in the {count(n_recoveries, 'recovery', 'recoveries')} it was {text}")
     if not parts:
         return "No stress period lies inside this sample."
     text = "; ".join(parts) + "."
     text = text[0].upper() + text[1:]
-    if crisis_gap is not None and recovery_gap is not None and crisis_gap > 0 > recovery_gap:
+    if crisis is not None and recovery is not None and crisis > 0 > recovery:
         text += " Falling behind in recoveries is the price of the protection."
     return text
 
 
-def plan_sentences(result: dict, *, years: float, retirement_age: float, end_age: float, safety: float) -> tuple[str, str]:
+def plan_sentences(result: dict, *, years: float, start_age: float, retirement_age: float, end_age: float,
+                   safety: float, start_capital: float = 0.0) -> tuple[str, str]:
     """Two sentences on the simulated savings plan (amounts in today's purchasing power)."""
-    first = (f"{euros(result['paid_in'])} paid in over {years:.0f} years. In today's purchasing power the typical "
-             f"outcome at {retirement_age:.0f} is about <b>{euros(round(result['wealth_median'], -3))}</b>; one path "
-             f"in ten ends below {euros(round(result['wealth_low'], -3))}, one in ten above "
-             f"{euros(round(result['wealth_high'], -3))}.")
-    second = (f"From the typical outcome, a pension of about <b>{euros(round(result['pension_median'], -1))} a "
-              f"month</b>, raised with inflation every year, lasted to age {end_age:.0f} in {safety:.0f}% of the "
-              f"paths ({percent(result['safe_rate'], 1)} of the capital in the first year).")
+    if result["paid_in"] <= start_capital:             # no monthly savings, only the starting capital
+        first = f"{euros(start_capital)} invested at age {start_age:.0f} and left for {count(round(years), 'year')}."
+    else:
+        first = f"{euros(result['paid_in'])} paid in over {count(round(years), 'year')}"
+        first += f", {euros(start_capital)} of it at the start." if start_capital > 0 else "."
+    first += (f" In today's purchasing power the typical outcome at {retirement_age:.0f} is about "
+              f"<b>{euros(round(result['wealth_median'], -3))}</b>; one path in ten ends below "
+              f"{euros(round(result['wealth_low'], -3))}, one in ten above {euros(round(result['wealth_high'], -3))}.")
+    second = (f"The typical outcome pays a pension of about <b>{euros(round(result['pension_median'], -1))} a "
+              f"month</b>, raised with inflation every year: {percent(result['safe_rate'], 1)} of the capital in "
+              f"the first year, a rate that lasted to age {end_age:.0f} in {safety:.0f}% of the simulated "
+              f"retirements. The weak outcome pays about {euros(round(result['pension_low'], -1))}.")
     return first, second
 
 

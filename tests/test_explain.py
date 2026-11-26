@@ -60,6 +60,25 @@ def test_a_filter_that_never_trades_is_not_described_as_cutting():
     assert "fewer than 1% of the months" in trend_filter(share_of_months_trend_down=0.004)
 
 
+def test_information_ratio_when_the_strategy_equals_the_benchmark():
+    same = {"Average return": 0.0986, "Volatility": 0.1362, "Sharpe ratio": 0.64, "Compound growth": 0.0931}
+    rel = {"Information ratio": float("nan"), "Appraisal ratio": float("nan"), "Tracking error": 0.0}
+    sentence = ex._information_ratio(same, same, rel, "MSCI World")
+    assert "not defined" in sentence and "–" not in sentence
+
+
+def test_stress_sentence():
+    ahead = ex.stress_sentence(0.1234, -0.0512, 6, 2, "MSCI World")
+    assert ahead == ("In the 6 stress periods the strategy was on average 12.3 pp ahead of MSCI World; in the "
+                     "2 recoveries it was 5.1 pp behind. Falling behind in recoveries is the price of the protection.")
+    level = ex.stress_sentence(0.0, 0.0, 6, 1, "MSCI World")
+    assert level == "In the 6 stress periods the strategy was on average level with MSCI World; in the 1 recovery it was level."
+    assert "0.0 pp" not in level
+    assert ex.stress_sentence(-0.02, None, 1, 0, "the 75/25 mix") == \
+        "In the 1 stress period the strategy was on average 2.0 pp behind the 75/25 mix."
+    assert ex.stress_sentence(None, None, 0, 0, "MSCI World") == "No stress period lies inside this sample."
+
+
 # ------------------------------------------------------------------ savings plan
 
 def test_crash_sentence_follows_the_sign():
@@ -71,3 +90,31 @@ def test_crash_sentence_follows_the_sign():
     assert "lowers it by 50.3% with MSCI World" in gain
     assert "lowers the wealth" not in gain
     assert "leaves the wealth at 65 unchanged" in ex.crash_sentence(0.0001, -0.2, 60, 65, "MSCI World")
+
+
+PLAN_RESULT = {"paid_in": 186_000.0, "wealth_median": 333_780.0, "wealth_low": 190_018.0, "wealth_high": 613_968.0,
+               "pension_median": 1_509.0, "pension_low": 859.0, "safe_rate": 0.0543}
+
+
+def plan_text(**changed) -> tuple[str, str]:
+    result = {**PLAN_RESULT, **{k: v for k, v in changed.items() if k in PLAN_RESULT}}
+    return ex.plan_sentences(result, years=40, start_age=25, retirement_age=65, end_age=85, safety=90,
+                             start_capital=changed.get("start_capital", 0.0))
+
+
+def test_plan_sentences_name_the_condition_of_the_pension():
+    first, second = plan_text()
+    assert first.startswith("186,000 € paid in over 40 years. In today's purchasing power the typical outcome at 65")
+    assert "<b>334,000 €</b>" in first and "below 190,000 €" in first and "above 614,000 €" in first
+    assert "The typical outcome pays a pension of about <b>1,510 € a month</b>" in second
+    assert "5.4% of the capital in the first year" in second
+    assert "lasted to age 85 in 90% of the simulated retirements" in second
+    assert "The weak outcome pays about 860 €." in second
+
+
+def test_plan_sentences_with_a_starting_capital():
+    assert plan_text(paid_in=50_000.0, start_capital=50_000.0)[0].startswith(
+        "50,000 € invested at age 25 and left for 40 years.")
+    assert plan_text(paid_in=196_000.0, start_capital=10_000.0)[0].startswith(
+        "196,000 € paid in over 40 years, 10,000 € of it at the start.")
+

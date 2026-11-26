@@ -644,8 +644,7 @@ def render_risk():
                                               in_text[bench])))
             + (table(["Period", "Strategy", escape(bench_short), escape(other_short),
                       f"vs {escape(bench_short)}", "Equity share"], srows,
-                     row_classes=sclasses)
-               if srows else '<div class="empty" style="height:120px">No stress period in this sample.</div>'))
+                     row_classes=sclasses) if srows else ""))
 
     yearly = bt.calendar_year_returns(series)
     full_years = yearly[[len(g) == 12 for _, g in series.groupby(series.index.year)]]
@@ -701,8 +700,10 @@ def render_portfolio():
                 f'<li><b>Trading.</b> The equity weight drifts with prices and is reset only when it is more than '
                 f'{band} percentage points from its target. A reset costs {cost} bps per euro traded.</li></ol>'
                 f'<div class="now">End of {sim.index[-1]:%B %Y}: the index is <b>'
-                f'{"below" if signal_down else "above"}</b> its {months}-month average, so the target for the '
-                f'next month is <b>{next_share:.0%}</b> equities. Held in {sim.index[-1]:%B}: {held:.0%} equities, '
+                f'{"below" if signal_down else "above"}</b> its {months}-month average'
+                + (f', so the target for the next month is <b>{next_share:.0%}</b> equities.' if keep < 100 else
+                   f'. The filter is off, so the target stays at the base of <b>{next_share:.0%}</b> equities.')
+                + f' Held in {sim.index[-1]:%B}: {held:.0%} equities, '
                 f'{(1 - held) * defensive["bund_10y"]:.0%} Bund 10Y, {(1 - held) * defensive["euro_2y"]:.0%} euro 2Y, '
                 f'{(1 - held) * defensive["gold"]:.0%} gold.</div>')
     with right:
@@ -839,11 +840,13 @@ def render_plan():
     results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, kind, expected_bond,
                                 premium / 100, retirement_age, end_age, safety, common)
     mine, equity_plan = results[plan.LIFECYCLE], results[plan.EQUITY]
-    sentence1, sentence2 = ex.plan_sentences(mine, years=n_saving / 12, retirement_age=retirement_age,
-                                             end_age=end_age, safety=safety)
+    sentence1, sentence2 = ex.plan_sentences(mine, years=n_saving / 12, start_age=start_age,
+                                             retirement_age=retirement_age, end_age=end_age, safety=safety,
+                                             start_capital=float(start_capital))
     st.html(f'<div class="plan-text"><span>{sentence1}</span> <span>{sentence2}</span></div>'
             + cells([
-                ("Paid in", eur(mine["paid_in"]), f"Over {n_saving // 12} years"),
+                ("Paid in", eur(mine["paid_in"]),
+                 f"Over {n_saving // 12} years" if paid.sum() > 0 else f"At the start, age {start_age}"),
                 (f"Typical outcome at {retirement_age}", eur(mine["wealth_median"]), "Half the paths end higher"),
                 ("Weak outcome", eur(mine["wealth_low"]), "One path in ten ends lower"),
                 ("Strong outcome", eur(mine["wealth_high"]), "One path in ten ends higher"),

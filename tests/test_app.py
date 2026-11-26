@@ -225,3 +225,24 @@ def test_a_cut_inside_the_tolerance_band_is_explained():
     assert "in those the equity share was cut" not in performance
     assert "never led to a trade" in text(open_page("Portfolio & rule", keep=90, band=10))
 
+
+def test_filter_off_reads_sensibly_on_every_tab():
+    """With the filter off and a base of 100% the strategy is MSCI World itself."""
+    risk = text(open_page("Risk", keep=100))
+    assert "on average level with MSCI World" in risk and "0.0 pp level" not in risk
+    assert "information ratio is not defined" in text(open_page("Performance", keep=100))
+    assert "The filter is off, so the target stays at the base of <b>100%</b> equities." in \
+        text(open_page("Portfolio & rule", keep=100))
+
+
+def test_a_period_without_a_stress_period_says_so_once():
+    risk = text(open_page("Risk", period=("Jan 2012", "Dec 2014")))
+    assert risk.count("No stress period") == 1
+
+
+def test_a_plan_with_only_a_starting_capital():
+    whole = text(open_page("Savings plan", p_plan="Own plan", p_first=0, p_step=0, p_capital=50_000))
+    assert "50,000 € invested at age 25 and left for 40 years." in whole
+    assert "paid in over" not in whole
+    assert "At the start, age 25" in whole
+
