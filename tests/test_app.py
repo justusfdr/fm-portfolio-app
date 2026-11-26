@@ -1,0 +1,187 @@
+"""The page itself, run headless with Streamlit's test harness.
+
+The live sources are switched off, so the page uses the saved copy of the market data
+and the tests need no network.
+"""
+
+from pathlib import Path
+
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+import data
+import explain as ex
+
+APP = str(Path(__file__).parent.parent / "app.py")
+TABS = ["Performance", "Risk", "Portfolio & rule", "Savings plan", "Robustness & costs", "Method & data"]
+STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise ConnectionError("no network in tests")
+
+    st.cache_data.clear()
+    monkeypatch.setattr(data, "download_inputs", refuse)
+    yield
+    st.cache_data.clear()
+
+
+def open_page(tab: str | None = None, **settings) -> AppTest:
+    page = AppTest.from_file(APP, default_timeout=120)
+    if tab:
+        page.query_params["tab"] = tab
+    for key, value in settings.items():
+        page.session_state[key] = value
+    return page.run()
+
+
+def text(page: AppTest) -> str:
+    """Everything the page wrote as HTML, markdown or captions."""
+    parts = [element.value for kind in ("html", "markdown", "caption") for element in page.get(kind)]
+    return "\n".join(str(part) for part in parts)
+
+
+def key_figures(page: AppTest) -> str:
+    return next(element.value for element in page.get("html") if 'class="kf-grid"' in element.value)
+
+
+# ------------------------------------------------------------------ the page runs
+
+@pytest.mark.parametrize("tab", TABS)
+def test_every_tab_runs_without_an_error(tab):
+    page = open_page(tab)
+    assert not page.exception
+    assert [t.label for t in page.tabs] == TABS
+
+
+def test_saved_copy_is_used_and_announced_when_the_sources_fail():
+    page = open_page("Method & data")
+    assert any("saved copy of the market data" in note.value for note in page.info)
+    assert "The saved copy in the repository is shown" in text(page)
+
+
+def test_live_data_is_used_without_a_notice(monkeypatch):
+    inputs, curve = data.load_snapshot()
+    monkeypatch.setattr(data, "download_inputs", lambda: inputs)
+    monkeypatch.setattr(data, "download_curve", lambda: curve)
+    page = open_page("Method & data")
+    assert not page.exception and not page.info
+    assert "exactly the same monthly returns as the saved copy" in text(page)
+
+
+# ------------------------------------------------------------------ the prospectus view shows the notebook's numbers
+
+def test_default_view_shows_the_notebooks_required_measures(tables):
+    page = open_page()
+    reference = tables["measures"][STRATEGY]
+    figures = key_figures(page)
+    for value in (ex.percent(reference["Ø Rendite p.a."]), ex.percent(reference["Vola p.a."]),
+                  ex.number(reference["Sharpe"]), ex.percent(reference["Alpha p.a."]),
+                  ex.number(reference["Information Ratio"]), ex.number(reference["Beta (nicht annualisiert)"])):
+        assert f'<div class="kf-v">{value}</div>' in figures, value
+    whole = text(page)
+    assert "Prospectus settings" in whole and "Your scenario" not in whole
+    assert page.button(key="reset").disabled
+    assert f"largest loss was {ex.percent(abs(reference['MaxDD']), 1)}" in whole
+    assert f"compound growth {ex.percent(reference['CAGR'])} a year" in whole
+
+
+def test_static_benchmark_shows_the_notebooks_regression(tables):
+    page = open_page(benchmark="static")
+    reference = tables["alpha"]["gegen statisch 75/25"]
+    figures = key_figures(page)
+    assert f'<div class="kf-v">{ex.percent(reference["Alpha p.a."])}</div>' in figures
+    assert f'<div class="kf-v">{ex.number(reference["Beta"])}</div>' in figures
+    assert f"t-statistic {ex.number(reference['t (Newey-West)'])}" in figures
+    assert "Your scenario · 1 change" in text(page)
+
+
+@pytest.mark.parametrize("stage, name", [("sixty", "Filter, Basis 90 % (Alter 60)"),
+                                         ("retired", "Filter, Basis 80 % (ab Alter 65)")])
+def test_life_stages_show_the_notebooks_numbers(tables, stage, name):
+    page = open_page(stage=stage)
+    reference = tables["risk"][name]
+    assert f'<div class="kf-v">{ex.percent(reference["Vola p.a."])}</div>' in key_figures(page)
+    assert f"largest loss was {ex.percent(abs(reference['Max. Verlust vom Höchststand']), 1)}" in text(page)
+
+
+def test_savings_plan_shows_the_notebooks_numbers(tables):
+    page = open_page("Savings plan")
+    reference = tables["plans"]["B|Strategie (Lebenszyklus)|fwd"]
+    whole = text(page)
+    for value in (reference["Einzahlungen gesamt (€)"], reference["Vermögen real Median (€)"],
+                  reference["Vermögen real P10 (€)"], reference["Vermögen real P90 (€)"],
+                  reference["Rente pro Monat real, Median-Kapital (€)"]):
+        assert ex.euros(value) in whole, value
+    equity = tables["plans"]["B|100 % Aktien|fwd"]
+    assert ex.euros(equity["Vermögen real Median (€)"]) in whole
+    crash = tables["crash"]["Crash mit 60 Jahren|F GEWÄHLT"]
+    assert ex.percent(abs(crash["Verlust durch den Crash"]), 1) in whole
+
+
+def test_plan_a_and_the_historical_assumption(tables):
+    page = open_page("Savings plan", p_plan="Plan A: 200 € a month", p_kind="historical")
+    reference = tables["plans"]["A|Strategie (Lebenszyklus)|hist"]
+    whole = text(page)
+    assert ex.euros(reference["Vermögen real Median (€)"]) in whole
+    assert ex.euros(96_000) in whole
+
+
+def test_robustness_tab_shows_the_notebooks_grid(tables):
+    page = open_page("Robustness & costs")
+    whole = text(page)
+    for months, factor in ((6, "0.5"), (8, "0"), (12, "0.5")):
+        row = tables["grid"][f"SMA {months} M, Faktor {factor}, Basis 100%"]
+        assert f">{ex.percent(row['CAGR'], 1)}</td>" in whole
+        assert f">{ex.percent(row['MaxDD'], 1)}</td>" in whole
+    assert ">33 since Jan 2006" in whole.replace("; ", ">")       # the notebook's count from the simulation start
+
+
+# ------------------------------------------------------------------ changing assumptions
+
+def test_changing_an_assumption_marks_the_scenario_and_reset_restores_it():
+    page = open_page()
+    before = key_figures(page)
+    page.slider(key="cost").set_value(50).run()
+    whole = text(page)
+    assert "Your scenario · 1 change" in whole and "was 10 bps" in whole
+    assert "With the prospectus settings" in whole
+    assert key_figures(page) != before
+    assert not page.button(key="reset").disabled
+    page.button(key="reset").click().run()
+    assert key_figures(page) == before
+    assert "Your scenario" not in text(page)
+
+
+def test_filter_off_equals_the_market():
+    page = open_page(keep=100)
+    whole = text(page)
+    assert not page.exception
+    assert '<div class="v">Off</div>' in whole
+    assert '<div class="kf-v">1.00</div>' in key_figures(page)          # beta against MSCI World
+
+
+def test_a_too_short_period_is_extended_to_three_years():
+    page = open_page(period=("Jan 2020", "Jun 2020"))
+    assert not page.exception
+    assert page.select_slider(key="period").value == ("Jan 2020", "Dec 2022")
+    assert "Jan 2020 – Dec 2022" in text(page)
+
+
+def test_glide_path_cannot_rise_again():
+    page = open_page("Portfolio & rule", stage="retired", at60=70, at65=90)
+    assert not page.exception
+    assert "From 65 · base 70%" in text(page)
+
+
+def test_extreme_settings_do_not_break_any_tab():
+    extreme = dict(months=14, keep=0, band=0, cost=50, at60=50, at65=50, stage="retired",
+                   period=("Mar 2015", "Feb 2018"), benchmark="static")
+    for tab in TABS:
+        assert not open_page(tab, **extreme).exception, tab
+    plan = dict(p_plan="Own plan", p_first=0, p_step=0, p_capital=50_000, p_start=60, p_retire=65, p_end=76,
+                p_kind="historical", p_safety=95)
+    assert not open_page("Savings plan", **plan).exception
