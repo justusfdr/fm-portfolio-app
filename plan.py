@@ -297,5 +297,5 @@ def crash_scenario(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[st
             values[t] = value
         result[name] = values * deflate
     result["wealth_calm"], result["wealth_crash"] = result["calm"][-1], result["crash"][-1]
-    result["loss"] = result["wealth_crash"] / result["wealth_calm"] - 1
+    result["change"] = result["wealth_crash"] / result["wealth_calm"] - 1      # negative: the crash costs wealth
     return result

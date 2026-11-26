@@ -207,3 +207,11 @@ def test_extreme_settings_do_not_break_any_tab():
     plan = dict(p_plan="Own plan", p_first=0, p_step=0, p_capital=50_000, p_start=60, p_retire=65, p_end=76,
                 p_kind="historical", p_safety=95)
     assert not open_page("Savings plan", **plan).exception
+
+
+def test_a_crash_that_raises_wealth_is_not_called_a_loss():
+    """With equities sold completely in a downtrend, the crash months beat the cautious assumption."""
+    whole = text(open_page("Savings plan", keep=0, at60=70, at65=50))
+    assert "raises the wealth at 65 by <b>2.2%</b> with the strategy" in whole
+    assert '<span class="pos">+2.2%</span>' in whole
+    assert '<span class="neg">−50.3%</span>' in whole

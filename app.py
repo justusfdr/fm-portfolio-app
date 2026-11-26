@@ -928,7 +928,7 @@ def render_plan():
     left, right = st.columns([1.25, 1], gap="large")
     with left:
         st.html(f'<div class="plan-text" style="margin-top:0">'
-                f'{ex.crash_sentence(own_crash["loss"], eq_crash["loss"], crash_age, retirement_age, short[MARKET])}'
+                f'{ex.crash_sentence(own_crash["change"], eq_crash["change"], crash_age, retirement_age, short[MARKET])}'
                 '</div>' + legend_html([(charts.STRATEGY, "Strategy with glide path", ""),
                                         (charts.BENCHMARK, escape(short[MARKET]), ""),
                                         (charts.AXIS_TEXT, "Without the crash", "dash")]))
@@ -943,11 +943,14 @@ def render_plan():
                                                  "Benchmark, no crash": f"{short[MARKET]}, no crash"}),
                         width="stretch")
     with right:
+        def effect(change: float) -> str:
+            change = round(change, 3) + 0.0
+            return f'<span class="{"neg" if change < 0 else "pos" if change > 0 else ""}">{pct(change, 1, sign=True)}</span>'
+
         crows = [[f'<span class="tn">{escape(narrow_names[v])}</span>', eur(c["wealth_calm"]),
-                  eur(c["wealth_crash"]), f'<span class="neg">{pct(c["loss"], 1)}</span>']
-                 for v, c in crash.items()]
+                  eur(c["wealth_crash"]), effect(c["change"])] for v, c in crash.items()]
         st.html(heading(f"Wealth at {retirement_age}, today's euros", "", top=0)
-                + table(["Portfolio", "Without crash", "With crash", "Loss"], crows,
+                + table(["Portfolio", "Without crash", "With crash", "Effect of the crash"], crows,
                         row_classes=["sel", "rest", "rest"])
                 + '<div class="note">An early crash costs little, because little money is invested yet. Shortly '
                   'before retirement it costs the most, and that is where the filter and the lower equity share '

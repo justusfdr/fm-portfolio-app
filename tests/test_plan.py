@@ -131,7 +131,7 @@ def test_crash_at_three_ages_matches_the_notebook(blocks, bond_return, tables):
             reference = tables["crash"][f"Crash mit {age} Jahren|{theirs}"]
             assert result["wealth_calm"] / 1e3 == pytest.approx(reference["Vermögen 65 ohne Crash (T€)"], rel=1e-4)
             assert result["wealth_crash"] / 1e3 == pytest.approx(reference["Vermögen 65 mit Crash (T€)"], rel=1e-4)
-            assert result["loss"] == pytest.approx(reference["Verlust durch den Crash"], abs=5e-5)
+            assert result["change"] == pytest.approx(reference["Verlust durch den Crash"], abs=5e-5)
 
 
 # ------------------------------------------------------------------ behaviour
@@ -156,8 +156,8 @@ def test_a_crash_late_in_life_costs_more_than_an_early_one(blocks, bond_return):
     paid = plan.contributions(480, 25, PLAN_B)
     crash = lambda age, variant: plan.crash_scenario(blocks.returns, blocks.held_shares, blocks.held_fees, paid=paid,
                                                      crash_age=age, variant=variant, bond_return=bond_return)
-    assert crash(60, plan.LIFECYCLE)["loss"] < crash(28, plan.LIFECYCLE)["loss"] < 0
-    assert crash(60, plan.EQUITY)["loss"] < crash(60, plan.LIFECYCLE)["loss"]      # the strategy loses less
+    assert crash(60, plan.LIFECYCLE)["change"] < crash(28, plan.LIFECYCLE)["change"] < 0
+    assert crash(60, plan.EQUITY)["change"] < crash(60, plan.LIFECYCLE)["change"]      # the strategy loses less
     assert crash(64, plan.LIFECYCLE)["crash_months"] == 12                         # cut off at retirement
     assert crash(45, plan.LIFECYCLE)["crash"][:12 * 19].tolist() == crash(45, plan.LIFECYCLE)["calm"][:12 * 19].tolist()
 

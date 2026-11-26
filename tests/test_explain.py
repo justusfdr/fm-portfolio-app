@@ -33,3 +33,16 @@ def test_singular_and_plural():
 
 def test_differences_use_the_displayed_values():
     assert ex.rounded_difference(0.096652, 0.093148, 4) == 0.0036          # 9.67% - 9.31%, not 0.35 pp
+
+
+# ------------------------------------------------------------------ savings plan
+
+def test_crash_sentence_follows_the_sign():
+    both = ex.crash_sentence(-0.2454, -0.5031, 60, 65, "MSCI World")
+    assert both == ("A crash like 2007–09 that starts at age 60 lowers the wealth at 65 by <b>24.5%</b> with the "
+                    "strategy and by 50.3% with MSCI World.")
+    gain = ex.crash_sentence(0.0220, -0.5031, 60, 65, "MSCI World")
+    assert "raises the wealth at 65 by <b>2.2%</b> with the strategy" in gain
+    assert "lowers it by 50.3% with MSCI World" in gain
+    assert "lowers the wealth" not in gain
+    assert "leaves the wealth at 65 unchanged" in ex.crash_sentence(0.0001, -0.2, 60, 65, "MSCI World")

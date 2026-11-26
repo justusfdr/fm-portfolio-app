@@ -283,8 +283,23 @@ def plan_sentences(result: dict, *, years: float, retirement_age: float, end_age
     return first, second
 
 
-def crash_sentence(strategy_loss: float, market_loss: float, age: float, retirement_age: float,
+def crash_sentence(strategy_change: float, market_change: float, age: float, retirement_age: float,
                    market_name: str) -> str:
-    return (f"A crash like 2007–09 that starts at age {age:.0f} lowers the wealth at {retirement_age:.0f} by "
-            f"<b>{percent(abs(strategy_loss), 1)}</b> with the strategy and by {percent(abs(market_loss), 1)} with "
-            f"{market_name}.")
+    """What a crash that starts at `age` does to the wealth at retirement (changes are negative for a loss)."""
+    wealth = f"the wealth at {retirement_age:.0f}"
+    own, market = round(strategy_change, 3) + 0.0, round(market_change, 3) + 0.0
+
+    def effect(change: float, what: str, bold: bool = False) -> str:
+        if change == 0:
+            return f"leaves {what} unchanged"
+        size = f"<b>{percent(abs(change), 1)}</b>" if bold else percent(abs(change), 1)
+        return f"{'lowers' if change < 0 else 'raises'} {what} by {size}"
+
+    start = f"A crash like 2007–09 that starts at age {age:.0f}"
+    if own < 0 and market < 0:
+        return (f"{start} {effect(own, wealth, bold=True)} with the strategy and by {percent(abs(market), 1)} "
+                f"with {market_name}.")
+    text = f"{start} {effect(own, wealth, bold=True)} with the strategy and {effect(market, 'it')} with {market_name}."
+    if own > 0:
+        text += " Over those months the strategy earned more than the cautious expected return."
+    return text
