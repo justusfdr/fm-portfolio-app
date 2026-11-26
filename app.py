@@ -339,7 +339,8 @@ def table(header: list[str], rows: list[list[str]], right_from: int = 1, row_cla
 
 
 def signed_pp(x: float, digits: int = 2) -> str:
-    x = round(x, 4) + 0.0
+    """A difference in percentage points, rounded once from the unrounded value."""
+    x = round(x, digits + 2) + 0.0
     cls = "pos" if x > 0 else "neg" if x < 0 else ""
     return f'<span class="{cls}">{ex.points(x, digits)}</span>'
 
@@ -437,13 +438,13 @@ st.html(f'<div class="verdict"><span>{escape(headline)}</span> <span>{escape(det
 
 
 def diff_pp(key: str) -> float:
-    """Strategy minus benchmark in percentage points, from the values as displayed."""
-    return round(round(m[key] * 100, 2) - round(b[key] * 100, 2), 2)
+    """Strategy minus benchmark in percentage points, from the unrounded values (as the notebook reports it)."""
+    return round((m[key] - b[key]) * 100, 2) + 0.0
 
 
 ret_gap, vol_gap = diff_pp("Average return"), diff_pp("Volatility")
-sharpe_gap = round(round(m["Sharpe ratio"], 2) - round(b["Sharpe ratio"], 2), 2)
-beta_gap = round(round(rel["Beta"], 2) - 1.0, 2)
+sharpe_gap = round(m["Sharpe ratio"] - b["Sharpe ratio"], 2) + 0.0
+beta_gap = round(rel["Beta"] - 1.0, 2) + 0.0
 t_alpha, p_alpha = rel["Alpha t-statistic"], rel["Alpha p-value"]
 both_negative = round(m["Sharpe ratio"], 2) < 0 and round(b["Sharpe ratio"], 2) < 0   # such ratios cannot be ranked
 figures = [
@@ -474,7 +475,7 @@ if changes:
 else:
     footnote = (f"Average return is arithmetic (12 × the mean monthly return); compounded, the strategy grew "
                 f"{pct(m['Compound growth'])} a year. {n_months} monthly returns, annualised. Before fund costs "
-                "and taxes.")
+                "and taxes. Differences are calculated before rounding.")
 st.html(f'<div class="footnote">{escape(footnote)}</div>')
 
 
@@ -610,7 +611,7 @@ def render_performance():
                        f"vs {escape(bench_short)}"], trows))
     with right:
         yearly = bt.calendar_year_returns(series)
-        lead = (yearly["strategy"] - yearly[bench]).round(3)
+        lead = (yearly["strategy"].round(3) - yearly[bench].round(3)).round(3)     # as the chart shows them
         st.html(heading("Calendar years", f"ahead of {escape(in_text[bench])} in "
                         f"{ex.count(int((lead > 0).sum()), 'year')}, level in {int((lead == 0).sum())}, behind in "
                         f"{int((lead < 0).sum())}; first and last year can be incomplete") + series_legend)
@@ -1110,7 +1111,8 @@ def render_method():
 - **Benchmarks.** 100% MSCI World, and a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility.
 - **Risk-free rate.** 3-month euro interbank rate (FRED, IR3TIB01EZM156N) ÷ 12 for each month.
 - **Risk class.** The volatility bands of the EU's former fund risk indicator (SRRI, classes 1 to 7), applied to the volatility of the backtest. An approximation, not an official classification.
-- **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error; the regression form (alpha ÷ residual volatility) is shown as well. Maximum drawdown at month-ends.
+- **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error; the regression form (alpha ÷ residual volatility) is shown as well. Differences between two figures are calculated before rounding, so they can deviate by one unit in the last digit from the difference of the rounded figures.
+- **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period, the starting value included, so a loss in the first month counts.
 
 #### Limitations
 - **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds.

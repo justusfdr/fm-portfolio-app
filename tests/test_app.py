@@ -126,6 +126,10 @@ def test_static_benchmark_shows_the_notebooks_regression(tables):
     assert f'<div class="kf-v">{ex.number(reference["Beta"])}</div>' in figures
     assert (f"t {ex.number(reference['t (Newey-West)'])} · p {ex.number(reference['p-Wert (zweiseitig)'], 3)}"
             in figures)
+    # differences are rounded once from the unrounded values: 1.68 pp, although 9.83% - 8.16% = 1.67
+    active = ex.points(reference["Aktive Rendite p.a."])
+    assert active == "+1.68 pp"
+    assert f"Active return {active}" in figures and f"▲ {active.lstrip('+')}" in figures
     assert "Your scenario · 1 change" in text(page)
 
 
@@ -277,5 +281,5 @@ def test_an_alpha_with_t_below_two_can_still_pass_at_five_percent():
 def test_negative_sharpe_ratios_are_shown_but_not_ranked():
     page = open_page(period=("Oct 2006", "Sep 2009"))
     assert "Neither earned more than the risk-free rate in this period: Sharpe ratio −0.25 vs −0.67." in text(page)
-    assert '<span class="pill neutral">▲ 0.42</span>' in key_figures(page)
+    assert '<span class="pill neutral">▲ 0.41</span>' in key_figures(page)
 

@@ -31,8 +31,11 @@ def test_singular_and_plural():
     assert ex.years_text(241) == "20.1 years"
 
 
-def test_differences_use_the_displayed_values():
-    assert ex.rounded_difference(0.096652, 0.093148, 4) == 0.0036          # 9.67% - 9.31%, not 0.35 pp
+def test_a_difference_is_rounded_once_from_the_unrounded_values():
+    """9.6652% - 9.3148% is 0.35 pp, although the rounded figures 9.67% and 9.31% differ by 0.36."""
+    assert ex.difference(0.096652, 0.093148, 4) == 0.0035
+    assert ex.rounded_difference(0.096652, 0.093148, 4) == 0.0036
+    assert ex.difference(0.0983, 0.09831, 4) == 0 and str(ex.difference(0.0983, 0.09831, 4)) == "0.0"
 
 
 # ------------------------------------------------------------------ the answer at the top

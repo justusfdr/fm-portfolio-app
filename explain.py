@@ -1,7 +1,9 @@
 """Plain-English sentences that explain the numbers. No calculations happen here.
 
-Every number shown is rounded first, and comparisons use the rounded values,
-so a sentence never contradicts the figures printed next to it.
+A difference between two figures is calculated from the unrounded values and
+rounded once, as in the notebook. Words such as "more", "less" and "the same"
+follow that rounded difference, or the two rounded figures when both are
+printed in the sentence, so the wording never contradicts the numbers in it.
 """
 
 from __future__ import annotations
@@ -51,8 +53,13 @@ def count(n: int, singular: str, plural: str | None = None) -> str:
     return f"{n} {singular if n == 1 else plural or singular + 's'}"
 
 
+def difference(a: float, b: float, digits: int) -> float:
+    """a - b from the unrounded values, rounded once to `digits` decimals."""
+    return round(a - b, digits) + 0.0
+
+
 def rounded_difference(a: float, b: float, digits: int) -> float:
-    """a - b computed from the values as displayed with `digits` decimals."""
+    """a - b computed from the values as displayed with `digits` decimals (for wording next to both figures)."""
     return round(round(a, digits) - round(b, digits), digits)
 
 
@@ -84,9 +91,9 @@ def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, 
     The headline compares the average yearly return, the first key figure below it. If the money
     nevertheless grew faster or more slowly than the benchmark's, the follow-up says so and why.
     """
-    ret = rounded_difference(strategy["Average return"], benchmark["Average return"], 4)
-    risk = rounded_difference(strategy["Volatility"], benchmark["Volatility"], 4)
-    growth = rounded_difference(strategy["Compound growth"], benchmark["Compound growth"], 4)
+    ret = difference(strategy["Average return"], benchmark["Average return"], 4)
+    risk = difference(strategy["Volatility"], benchmark["Volatility"], 4)
+    growth = difference(strategy["Compound growth"], benchmark["Compound growth"], 4)
     own, other = round(strategy["Sharpe ratio"], 2), round(benchmark["Sharpe ratio"], 2)
 
     if abs(ret) < ABOUT_THE_SAME:
@@ -135,7 +142,7 @@ def money_sentences(*, amount: float, start: str, end: str, values: dict[str, fl
 # --------------------------------------------------------------------------
 
 def _average_return(m: dict, b: dict, name: str) -> str:
-    active = rounded_difference(m["Average return"], b["Average return"], 4)
+    active = difference(m["Average return"], b["Average return"], 4)
     text = f"In an average year the strategy returned {percent(m['Average return'])} after trading costs"
     if active == 0:
         text += f", the same as {name}."
@@ -198,7 +205,7 @@ def _information_ratio(m: dict, b: dict, rel: dict, name: str) -> str:
     if math.isnan(rel["Information ratio"]):
         return (f"The strategy's monthly returns are those of {name} in this scenario, so there is no active "
                 "return and no tracking error, and the information ratio is not defined.")
-    active = rounded_difference(m["Average return"], b["Average return"], 4)
+    active = difference(m["Average return"], b["Average return"], 4)
     te = percent(rel["Tracking error"])
     if active == 0:
         text = f"The strategy matched {name}'s average return while deviating from it by {te} a year"
