@@ -23,9 +23,7 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .side-sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
 .side-h { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
           color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
-.side-h code { font-size: 10.5px; letter-spacing: 0; text-transform: none; margin-left: 6px; }
 .side-h.first { border: 0; padding-top: 0; margin: 0; }
-.st-key-strategy_slot { border-style: dashed !important; background: #FAFBFC; }
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
 [data-testid="stSidebar"] .stCaption { font-size: 12px; }
 
@@ -118,14 +116,10 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 .tbl .r { text-align: right; white-space: nowrap; }
 .tbl .tn { font-weight: 500; white-space: nowrap; }
 .tbl .tw { white-space: nowrap; }
-.tbl.stress { table-layout: fixed; }
-.tbl.stress th:first-child { width: 42%; }
-.tbl.stress .tw.out-note { white-space: normal; }
 .tbl .tw { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
 .tbl .pos { color: var(--pos); } .tbl .neg { color: var(--neg); }
 .tbl .v1 { font-weight: 600; }
 .tbl .wim { color: var(--ink-2); padding-left: 28px; }
-.tbl tr.out td { color: var(--ink-4); }
 .tbl .grid-cell { text-align: center; font-weight: 500; border-left: 2px solid #fff; }
 .stat { font-size: 12.5px; color: var(--ink-3); }
 .stat b { color: var(--ink); font-weight: 600; }
@@ -168,8 +162,6 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 
 /* ---------- quieter Streamlit chrome */
 [data-testid="stElementToolbar"] { display: none; }
-[data-testid="stMultiSelectTagsContainer"] [data-tag] { background: var(--brand-tint) !important; color: var(--brand) !important; }
-[data-testid="stMultiSelectTagsContainer"] [data-tag] span, [data-testid="stMultiSelectTagsContainer"] [data-tag] button { color: var(--brand) !important; }
 
 /* ---------- medium screens: facts in three columns, title on its own row, sentences may wrap */
 @media (min-width: 701px) and (max-width: 1240px) {
@@ -182,12 +174,6 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   .money { min-height: 66px; }
 }
 @media (min-width: 701px) and (max-width: 1000px) { .verdict { min-height: 78px; } }
-
-/* ---------- Risk tab: drawdown and stress table side by side only where the table fits */
-@media (max-width: 1340px) {
-  .st-key-risk_top [data-testid="stHorizontalBlock"] { flex-wrap: wrap; row-gap: 12px; }
-  .st-key-risk_top [data-testid="stColumn"] { flex: 1 1 100% !important; min-width: 100%; }
-}
 
 /* ---------- Portfolio tab: the rule as numbered steps, allocation legend */
 .rule { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: step; }

@@ -45,7 +45,6 @@ RISK_OFF_FACTOR = 0.5             # share of the base equity weight that is kept
 TOLERANCE_BAND = 0.05             # trade only if the equity weight is more than this far from its target
 COST_BPS = 10                     # trading cost, basis points of every euro bought or sold
 GLIDE_PATH = [(50, 1.00), (60, 0.90), (65, 0.80)]   # (age, base equity share); linear in between, flat outside
-INVESTOR_AGE = 25                 # the life stage the page opens on
 STATIC_EQUITY_SHARE = 0.75        # benchmark with similar volatility: 75% equities, 25% defensive part
 
 BENCHMARKS = {                    # key: (name, short name, description)

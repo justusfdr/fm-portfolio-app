@@ -165,16 +165,13 @@ def performance(returns: pd.Series, rf: pd.Series) -> pd.Series:
     n = len(r)
     volatility = r.std() * np.sqrt(MONTHS_PER_YEAR)
     rolling_year = (1 + r).rolling(12).apply(np.prod, raw=True) - 1
-    downside = np.sqrt((np.minimum(excess, 0) ** 2).mean()) * np.sqrt(MONTHS_PER_YEAR)
     return pd.Series({
         "Average return": r.mean() * MONTHS_PER_YEAR,
         "Volatility": volatility,
         "Sharpe ratio": excess.mean() * MONTHS_PER_YEAR / volatility if volatility > 1e-12 else np.nan,
-        "Sortino ratio": excess.mean() * MONTHS_PER_YEAR / downside if downside > 1e-12 else np.nan,
         "Compound growth": (1 + r).prod() ** (MONTHS_PER_YEAR / n) - 1,
         "Maximum drawdown": drawdown(r).min(),
         "Worst 12 months": rolling_year.min() if n >= 12 else np.nan,
-        "Best 12 months": rolling_year.max() if n >= 12 else np.nan,
         "Worst month": r.min(),
         "Final value of 1": (1 + r).prod(),
         "Months": n,
