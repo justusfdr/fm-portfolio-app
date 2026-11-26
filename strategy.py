@@ -49,10 +49,10 @@ INVESTOR_AGE = 25                 # the life stage the page opens on
 STATIC_EQUITY_SHARE = 0.75        # benchmark with similar volatility: 75% equities, 25% defensive part
 
 BENCHMARKS = {                    # key: (name, short name, description)
-    "static": ("Static 75/25 mix", "75/25 mix", "Same building blocks without the trend filter; similar volatility"),
     "market": ("100% MSCI World", "MSCI World", "The global equity market, always fully invested"),
+    "static": ("Static 75/25 mix", "75/25 mix", "Same building blocks without the trend filter; similar volatility"),
 }
-BENCHMARK = "static"              # the prospectus benchmark
+BENCHMARK = "market"              # alpha, beta and the information ratio are measured against this one by default
 
 # ---------------------------------------------------------------- savings plan (the target client)
 PLAN_START_AGE, RETIREMENT_AGE, END_AGE = 25, 65, 85
