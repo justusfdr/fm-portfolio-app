@@ -177,7 +177,8 @@ def scenario_inputs(s: dict) -> dict:
 
 with st.sidebar:
     st.html('<div class="side-title">Scenario</div>'
-            '<div class="side-sub">The assumptions behind every figure on this page.</div>')
+            '<div class="side-sub">The assumptions of the backtest. The savings plan has further inputs in its '
+            'tab.</div>')
 
     section("Investor's life stage")
     stage = st.pills("Life stage", list(STAGES), default=PROSPECTUS["stage"], format_func=STAGES.get, required=True,
@@ -784,7 +785,9 @@ def render_plan():
     st.html(heading("A savings plan with this strategy", "saving every month, then living off the capital",
                     "The glide path is applied as the saver gets older. All results after fund costs "
                     f"({strategy.FEE_EQUITY:.2%} a year on equities, {strategy.FEE_DEFENSIVE:.2%} on the "
-                    "defensive part), before taxes.", top=0))
+                    "defensive part), before taxes. The rule and the glide path are those of the sidebar. Life "
+                    f"stage, period, benchmark and amount do not apply here: the plan always draws on "
+                    f"{MONTH_LABELS[0]} to {MONTH_LABELS[-1]}.", top=0))
     with st.container(border=True, key="plan_inputs"):
         one, two, three = st.columns(3, gap="large")
         with one:
@@ -798,6 +801,7 @@ def render_plan():
                 step_amount = b_.number_input("Raise by (€)", 0, 2_000, PLAN["p_step"], step=25, key="p_step",
                                               bind=BIND)
                 step_years = c.number_input("Every (years)", 1, 20, PLAN["p_every"], key="p_every", bind=BIND)
+            schedule_note = st.empty()                 # the amounts by age, filled once the ages are known
             start_capital = st.number_input("Starting capital (€)", 0, 5_000_000, PLAN["p_capital"], step=1_000,
                                             key="p_capital", bind=BIND)
         with two:
@@ -825,10 +829,12 @@ def render_plan():
                                        help=f"The cautious assumption starts from the 30-year euro government "
                                             f"yield of {strategy.CURVE_DATE} ({bond_return:.2%}). Equities are "
                                             "expected to earn this yield plus the risk premium.")
-            safety = more2.select_slider("Certainty of the pension", [80, 90, 95], PLAN["p_safety"],
-                                         format_func=lambda x: f"{x}% of paths", key="p_safety", bind=BIND,
-                                         help="The pension has to last to the end age in this share of the "
-                                              "simulated paths.")
+            safety = more2.select_slider("The pension has to last in", [80, 90, 95], PLAN["p_safety"],
+                                         format_func=lambda x: f"{x}% of retirements", key="p_safety", bind=BIND,
+                                         help="Share of the simulated retirements in which the pension, raised "
+                                              "with inflation, lasts to the end age. The pension is stated for "
+                                              "the typical capital at retirement; a saver who ends with less "
+                                              "gets less.")
 
     if retirement_age - start_age < 5 or end_age <= retirement_age:
         st.warning("Choose at least five years of saving and an end age after retirement.", icon=":material/info:")
@@ -841,6 +847,12 @@ def render_plan():
     if paid.sum() + start_capital <= 0:
         st.warning("Enter a monthly amount or a starting capital.", icon=":material/info:")
         return
+    amounts = ex.schedule_text(paid, start_age)
+    schedule = strategy.PLANS.get(plan_name, [])
+    if len(schedule) > 1 and start_age > schedule[0][0]:          # the plan sets the amount by age
+        by_age = ", ".join(f"{eur(amount)} from {age:g}" for age, amount in schedule)
+        amounts = f"The plan sets the amount by age ({by_age}). Starting at {start_age}: {amounts}"
+    schedule_note.caption(amounts + " The amounts are not raised with inflation.")
     blocks = bt.life_stage_blocks(returns, glide_path=path, **rule_inputs(settings))
     expected_bond = bond_return + yield_shift / 100
     common = dict(start_age=start_age, start_capital=float(start_capital), inflation=inflation / 100,
@@ -859,7 +871,7 @@ def render_plan():
                 (f"Typical outcome at {retirement_age}", eur(mine["wealth_median"]), "Half the paths end higher"),
                 ("Weak outcome", eur(mine["wealth_low"]), "One path in ten ends lower"),
                 ("Strong outcome", eur(mine["wealth_high"]), "One path in ten ends higher"),
-                ("Pension a month", eur(mine["pension_median"]), f"Typical outcome, to age {end_age}"),
+                ("Pension a month", eur(mine["pension_median"]), "From the typical outcome"),
                 ("Ends below paid in", pct(mine["probability_below_paid_in"], 1), "Share of simulated paths"),
             ]))
 
@@ -869,8 +881,9 @@ def render_plan():
                     f"{strategy.PLAN_PATHS:,} simulated paths · {assumption} · inflation {inflation:.1f}%")
             + legend_html([(charts.STRATEGY, "Strategy with glide path: typical outcome", ""),
                            (charts.BENCHMARK, f"{escape(short[MARKET])}: typical outcome", ""),
-                           (charts.PAID_IN, "Paid in", "dash")])
-            + '<div class="sec-sub">Each shaded band holds 8 of 10 simulated paths.</div>')
+                           (charts.PAID_IN, "Paid in, in today's euros", "dash")])
+            + '<div class="sec-sub">Each shaded band holds 8 of 10 simulated paths. The dashed line is the money '
+              'paid in, also in today\'s purchasing power.</div>')
     ages = mine["ages"]
     keep_rows = np.unique(np.append(np.arange(2, n_saving, 3), n_saving - 1))      # every third month
     fan = pd.DataFrame({"Strategy": mine["bands"][:, 1], "Benchmark": equity_plan["bands"][:, 1],
@@ -880,7 +893,7 @@ def render_plan():
              for name, result in (("Benchmark", equity_plan), ("Strategy", mine))}
     st.altair_chart(charts.age_chart(fan, height=300, bands=bands, dashed=("Paid in",),
                                      labels={"Strategy": "Strategy, typical", "Benchmark": f"{short[MARKET]}, typical",
-                                             "Paid in": "Paid in"}), width="stretch")
+                                             "Paid in": "Paid in (today's euros)"}), width="stretch")
 
     variant_names = {plan.LIFECYCLE: plan.VARIANTS[plan.LIFECYCLE], plan.CONSTANT: plan.VARIANTS[plan.CONSTANT],
                      plan.STATIC: strategy.BENCHMARKS[STATIC][0], plan.EQUITY: strategy.BENCHMARKS[MARKET][0]}
@@ -890,10 +903,11 @@ def render_plan():
               eur(r["pension_low"]), eur(r["pension_median"])] for v, r in results.items()]
     st.html(heading("The same plan in four portfolios", "today's euros · the same simulated paths for all",
                     "Below paid in: share of paths that end with less purchasing power than was paid in. "
-                    f"Safe withdrawal: the first-year share of the capital that lasted to age {end_age} in "
-                    f"{safety}% of paths.")
+                    f"Withdrawal rate: the first-year share of the capital that lasted to age {end_age} in "
+                    f"{safety}% of the simulated retirements; a pension is this rate applied to the outcome "
+                    "named in its column.")
             + table(["Portfolio", "Weak outcome", "Typical outcome", "Strong outcome", "Below paid in",
-                     "Safe withdrawal", "Pension, weak outcome", "Pension, typical"], vrows,
+                     "Withdrawal rate", "Pension, weak outcome", "Pension, typical"], vrows,
                     row_classes=["sel", "", "rest", "rest"]))
 
     n_history = min(240, n_saving)
@@ -928,8 +942,12 @@ def render_plan():
                   'paid in at its worst month-end, after the first year.</div>')
 
     st.html(heading("What if a crash hits at the wrong time?", "a stress test, not a forecast",
-                    "Every month earns the cautious expected return, except for 18 months in which the "
-                    "portfolio earns what it earned from October 2007 to March 2009."))
+                    f"Every month earns the cautious expected return (bonds {expected_bond:.2%}, equities "
+                    f"{expected_bond + premium / 100:.2%} a year before fund costs"
+                    + ("" if kind == "cautious" else "; this test uses it also when the historical assumption "
+                                                     "is chosen above")
+                    + "), except for 18 months in which the portfolio earns what it earned from October 2007 "
+                      "to March 2009."))
     crash_min, crash_max = start_age + 1, retirement_age - 2
     if "p_crash" in st.session_state:              # the range moves with the ages of the plan
         st.session_state["p_crash"] = min(max(st.session_state["p_crash"], crash_min), crash_max)

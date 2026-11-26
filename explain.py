@@ -329,6 +329,21 @@ def stress_sentence(crisis_gap: float | None, recovery_gap: float | None, n_cris
     return text
 
 
+def schedule_text(paid, start_age: float) -> str:
+    """The monthly savings in words: '200 € a month from age 25, 300 € from 30, 400 € from 40, 500 € from 50.'"""
+    steps = [(start_age, float(paid[0]))]
+    for t in range(1, len(paid)):
+        if paid[t] != paid[t - 1]:
+            steps.append((start_age + t / 12, float(paid[t])))
+    if len(steps) == 1:
+        return f"{euros(steps[0][1])} a month from age {start_age:g}." if steps[0][1] else "No monthly savings."
+    first = f"{euros(steps[0][1])} a month from age {start_age:g}"
+    if len(steps) > 6:                                 # too many steps to list
+        return (f"{first}, raised in {len(steps) - 1} steps to {euros(steps[-1][1])} a month from age "
+                f"{steps[-1][0]:g}.")
+    return first + "".join(f", {euros(amount)} from {age:g}" for age, amount in steps[1:]) + "."
+
+
 def plan_sentences(result: dict, *, years: float, start_age: float, retirement_age: float, end_age: float,
                    safety: float, start_capital: float = 0.0) -> tuple[str, str]:
     """Two sentences on the simulated savings plan (amounts in today's purchasing power)."""

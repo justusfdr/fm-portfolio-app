@@ -189,3 +189,17 @@ def test_plan_sentences_with_a_starting_capital():
     assert plan_text(paid_in=196_000.0, start_capital=10_000.0)[0].startswith(
         "196,000 € paid in over 40 years, 10,000 € of it at the start.")
 
+
+def test_savings_schedule_in_words():
+    import numpy as np
+    import plan
+    import strategy
+
+    plan_b = strategy.PLANS[strategy.PLAN]
+    assert ex.schedule_text(plan.contributions(480, 25, plan_b), 25) == \
+        "200 € a month from age 25, 300 € from 30, 400 € from 40, 500 € from 50."
+    assert ex.schedule_text(plan.contributions(60, 60, plan_b), 60) == "500 € a month from age 60."
+    assert ex.schedule_text(plan.stepped_contributions(480, 100, 25, 1), 25) == \
+        "100 € a month from age 25, raised in 39 steps to 1,075 € a month from age 64."
+    assert ex.schedule_text(np.zeros(120), 30) == "No monthly savings."
+

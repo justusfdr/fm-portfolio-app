@@ -285,3 +285,20 @@ def test_negative_sharpe_ratios_are_shown_but_not_ranked():
     assert "Neither earned more than the risk-free rate in this period: Sharpe ratio −0.25 vs −0.67." in text(page)
     assert '<span class="pill neutral">▲ 0.41</span>' in key_figures(page)
 
+
+def test_savings_plan_states_its_amounts_and_its_scope():
+    whole = text(open_page("Savings plan"))
+    assert "200 € a month from age 25, 300 € from 30, 400 € from 40, 500 € from 50." in whole
+    assert "Life stage, period, benchmark and amount do not apply here" in whole
+    assert "lasted to age 85 in 90% of the simulated retirements" in whole
+    assert "Safe withdrawal" not in whole and "Certainty" not in whole
+    late = text(open_page("Savings plan", p_start=60, p_kind="historical"))
+    assert "The plan sets the amount by age" in late and "Starting at 60: 500 € a month from age 60." in late
+    assert "this test uses it also when the historical assumption is chosen above" in late
+
+
+def test_period_and_benchmark_do_not_move_the_savings_plan(tables):
+    reference = tables["plans"]["B|Strategie (Lebenszyklus)|fwd"]
+    whole = text(open_page("Savings plan", period=("Jan 2012", "Dec 2014"), benchmark="static", stage="retired"))
+    assert ex.euros(reference["Vermögen real Median (€)"]) in whole
+
