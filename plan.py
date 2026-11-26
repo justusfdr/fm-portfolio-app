@@ -190,7 +190,8 @@ def simulate_plan(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str
     for t in range(n_saving):
         wealth = (wealth + paid[t]) * (1 + saving[:, t])
         paid_so_far += paid[t]
-        lowest_ratio = np.minimum(lowest_ratio, wealth / paid_so_far)
+        if paid_so_far > 0:                            # nothing to compare with before the first payment
+            lowest_ratio = np.minimum(lowest_ratio, wealth / paid_so_far)
         bands[t] = np.percentile(wealth, [10, 50, 90]) * (1 + inflation) ** (-(t + 1) / 12)
     real_wealth = wealth * (1 + inflation) ** (-n_saving / 12)
     paid_real = np.cumsum(paid * (1 + inflation) ** (-np.arange(n_saving) / 12))
@@ -246,13 +247,15 @@ def historical_plan(blocks: pd.DataFrame, fees: dict[str, float], *, paid: np.nd
         value = (value + paid[t]) * (1 + returns[t])
         values[t] = value
     paid_in = start_capital + np.cumsum(paid)
+    after_first_year = paid_in[12:] > 0                # compare only once money has been paid in
     gap = lambda x: start_capital * (1 + x) ** n + sum(paid[t] * (1 + x) ** (n - t) for t in range(n)) - value
     return {
         "index": history.index, "value": values, "paid_in": paid_in,
         "end_value": value, "end_value_real": value / (1 + inflation) ** (n / 12),
         "multiple": value / paid_in[-1],
         "money_weighted_return": (1 + brentq(gap, -0.05, 0.1)) ** 12 - 1,
-        "lowest_ratio": float((values[12:] / paid_in[12:]).min()) if n > 12 else np.nan,
+        "lowest_ratio": (float((values[12:][after_first_year] / paid_in[12:][after_first_year]).min())
+                         if after_first_year.any() else np.nan),
     }
 
 

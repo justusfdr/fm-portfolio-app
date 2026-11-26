@@ -162,6 +162,19 @@ def test_a_crash_late_in_life_costs_more_than_an_early_one(blocks, bond_return):
     assert crash(45, plan.LIFECYCLE)["crash"][:12 * 19].tolist() == crash(45, plan.LIFECYCLE)["calm"][:12 * 19].tolist()
 
 
+def test_months_without_any_payment_are_left_out_of_the_lowest_point(blocks, bond_return):
+    """A plan that starts with 0 euros: no division by zero, and the lowest point counts from the first payment."""
+    paid = plan.stepped_contributions(240, first=0.0, step=100.0, step_years=2)
+    with np.errstate(all="raise"):
+        history = plan.historical_plan(blocks.returns, blocks.fees, paid=paid)
+        simulated = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, bond_return=bond_return,
+                                       retirement_age=45, n_paths=200)
+    assert 0 < history["lowest_ratio"] < 2 and 0 < simulated["lowest_ratio_low"] < 2
+    nothing_yet = plan.historical_plan(blocks.returns, blocks.fees, paid=np.zeros(12), start_capital=1000.0)
+    assert np.isnan(plan.historical_plan(blocks.returns, blocks.fees, paid=np.full(6, 100.0))["lowest_ratio"])
+    assert nothing_yet["end_value"] > 0
+
+
 def test_contributions_must_cover_every_month_of_saving(blocks, bond_return):
     with pytest.raises(ValueError):
         plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=np.full(100, 200.0),

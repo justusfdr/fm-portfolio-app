@@ -898,6 +898,8 @@ def render_plan():
                                                   "Paid in": "Paid in"}, year_step=2), width="stretch")
     with right:
         def below(ratio: float) -> str:
+            if np.isnan(ratio):
+                return "–"
             return "never below" if ratio >= 1 else f"{pct(1 - ratio, 0)} below"
 
         hrows = [[f'<span class="tn">{escape(narrow_names[v])}</span>', eur(h["end_value"]),
