@@ -51,7 +51,7 @@ The page is laid out like a fund factsheet.
 | Where | Assumption |
 |---|---|
 | Sidebar | Life stage (base equity share), trend filter length, equity kept while the trend is down (100% switches the filter off), tolerance band, trading cost, period, benchmark, glide path, amount invested |
-| Savings plan tab | Monthly savings (Plan A, Plan B or your own), starting capital, start, retirement and end age, cautious or historical returns, equity risk premium, inflation, long bond yield, certainty of the pension, age at which a crash starts |
+| Savings plan tab | Monthly savings (Plan A, Plan B or your own), starting capital, start, retirement and end age, cautious or historical returns, equity risk premium, inflation, long bond yield, how often the pension has to last, age at which a crash starts |
 
 Every setting is kept in the page address, so a link reproduces the exact view.
 
@@ -65,8 +65,27 @@ sources, adjustments and formulas of the group's notebook, and the tests prove i
 - `tests/test_notebook.py` checks that the app reproduces them: the monthly euro returns of every
   building block, the rule month by month, the static mix, the required measures, the regressions,
   the parameter grid, the stress periods and the life stages.
-- `tests/test_plan.py` does the same for the savings plan, and `tests/test_app.py` runs the page
-  itself and checks the figures it shows.
+- `tests/test_plan.py` does the same for the savings plan.
+- `tests/test_page_figures.py` runs the page and reads every figure of the prospectus view from its
+  own cell. Each one is compared with the notebook's table, or with a value worked out in the test
+  from the notebook's monthly returns.
+- `tests/test_app.py` runs the page with changed settings and with live, revised and unreachable
+  data. `tests/test_data.py` checks the download functions against recorded answers of the three
+  sources. `tests/test_engine.py` and `tests/test_explain.py` check the formulas and the wording
+  against cases worked out by hand.
+
+Four conventions matter when a figure is compared with the notebook:
+
+- **Trades and turnover.** The notebook counts from January 2006, when the simulation starts
+  (33 trades, 144% a year). The page counts inside the period shown (31 trades, 140%) and names the
+  notebook's count next to it.
+- **Differences** between two figures are calculated before rounding, so they can deviate by one
+  unit in the last digit from the difference of the rounded figures.
+- **Drawdowns** are measured from the value at the start of the period. For the prospectus period
+  this gives the notebook's figure; for a period that starts with a loss it gives the larger loss
+  an investor would have had.
+- **The crash test** shows wealth rounded to 1,000 €, the precision at which it agrees with the
+  notebook's table.
 
 After a change in the notebook: run the export cell there, copy `notebook_monthly.csv` and
 `notebook_tables.json` into `tests/notebook_reference/`, run `python update_snapshot.py` and then
@@ -108,7 +127,7 @@ pytest
 | `charts.py` | The Altair charts. |
 | `explain.py` | The sentences that explain the numbers. |
 | `style.css` | The factsheet look (loaded by `app.py`). Avoid angle brackets in it: Streamlit's HTML filter drops the whole stylesheet otherwise. |
-| `tests/` | Tests against hand-worked numbers, against the notebook and of the page itself. |
+| `tests/` | Tests against hand-worked numbers, against the notebook, of the downloads and of the page itself. |
 | `update_snapshot.py`, `data/` | The saved copy of the market data. |
 | `.streamlit/config.toml` | Theme: colours and the IBM Plex fonts. |
 
@@ -131,8 +150,9 @@ pytest
   deviation; Sharpe ratio = annualised mean return above the risk-free rate (3-month euro rate) ÷
   annualised volatility; beta and alpha from regressing the return above the risk-free rate on the
   benchmark's (beta not annualised), with Newey-West t-statistics; information ratio = annualised
-  mean return above the benchmark ÷ tracking error, and in its regression form (alpha ÷ residual
-  volatility); maximum drawdown at month-ends.
+  mean return above the benchmark ÷ tracking error, and in its regression form (alpha ÷ the
+  standard error of that regression); an alpha passes a single test if its two-sided p-value is
+  below 0.05; maximum drawdown at month-ends, measured from the value at the start of the period.
 - **Savings plan.** 2,000 paths built from 12-month blocks of the historical monthly returns
   (block bootstrap, fixed seed). The cautious assumption shifts the returns to today's long bond
   yield plus a 4% risk premium for equities; the trend filter gets no credit for timing.
