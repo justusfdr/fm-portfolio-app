@@ -182,11 +182,22 @@ def _information_ratio(m: dict, b: dict, rel: dict, name: str) -> str:
 
 def _trend_filter(trading: dict, keep: float) -> str:
     share = trading["share_of_months_trend_down"]
+    average = percent(trading["average_equity_share"], 0)
+    months = "fewer than 1%" if 0 < share < 0.005 else percent(share, 0)
+    below = f"The index was below its average in {months} of the months"
     if keep >= 1:
         return ("The filter is switched off in this scenario: the equity share stays at its base, whatever the "
-                f"trend. The index was below its average in {percent(share, 0)} of the months.")
-    return (f"The index was below its average in {percent(share, 0)} of the months, and in those the equity share "
-            f"was cut. Over the period it averaged {percent(trading['average_equity_share'], 0)} and ranged from "
+                f"trend. {below}.")
+    if share == 0:
+        return ("The index was not below its average in any month of the period, so the filter did not cut the "
+                f"equity share. It averaged {average}.")
+    if share == 1:
+        return (f"The index was below its average in every month of the period, so the equity share stayed cut. "
+                f"It averaged {average}.")
+    if trading["trades"] == 0:
+        return (f"{below}, but the equity weight was never reset: the cut did not move the target more than the "
+                f"tolerance band away from the weight held. The equity share averaged {average}.")
+    return (f"{below}, and in those the equity share was cut. Over the period it averaged {average} and ranged from "
             f"{percent(trading['lowest_equity_share'], 0)} to {percent(trading['highest_equity_share'], 0)}.")
 
 

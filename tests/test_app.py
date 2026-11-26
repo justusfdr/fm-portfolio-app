@@ -215,3 +215,13 @@ def test_a_crash_that_raises_wealth_is_not_called_a_loss():
     assert "raises the wealth at 65 by <b>2.2%</b> with the strategy" in whole
     assert '<span class="pos">+2.2%</span>' in whole
     assert '<span class="neg">−50.3%</span>' in whole
+
+
+def test_a_cut_inside_the_tolerance_band_is_explained():
+    """Base 100%, cut to 90%, band 10 pp: the target never moves more than the band, so nothing is traded."""
+    performance = text(open_page("Performance", keep=90, band=10))
+    assert "<b>0</b> trades" in performance
+    assert "the equity weight was never reset" in performance
+    assert "in those the equity share was cut" not in performance
+    assert "never led to a trade" in text(open_page("Portfolio & rule", keep=90, band=10))
+

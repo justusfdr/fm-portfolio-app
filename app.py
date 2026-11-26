@@ -680,6 +680,7 @@ def render_portfolio():
     signal_down = bool(bt.trend_is_down(level, months, lag=0).iloc[-1])
     next_share = base_share * (risk_off if signal_down else 1.0)
     held = float(sim["equity_share"].iloc[-1])
+    never_traded = trading["trades"] == 0 and 0 < trading["share_of_months_trend_down"] < 1
     left, right = st.columns([1.05, 1], gap="large")
     with left:
         st.html(heading("The rule", "decided at each month-end, held during the next month", top=0)
@@ -689,7 +690,9 @@ def render_portfolio():
                 f'{STAGES[stage].lower()}, base <b>{base_share:.0%}</b>.</li>'
                 + (f'<li><b>Trend filter.</b> If the MSCI World (in euros, with dividends) ends a month below '
                    f'its average of the last {months} month-ends, the equity share for the next month is cut to '
-                   f'{keep}% of the base, here <b>{down:.0%}</b>. Above the average it returns to the base.</li>'
+                   f'{keep}% of the base, here <b>{down:.0%}</b>. Above the average it returns to the base.'
+                   + (f' In the period shown this cut never led to a trade, because it stayed inside the '
+                      f'tolerance band of {band} percentage points.' if never_traded else '') + '</li>'
                    if keep < 100 else
                    '<li><b>Trend filter.</b> Switched off in this scenario: the equity share stays at the base.</li>')
                 + f'<li><b>Defensive part.</b> Whatever is not in equities: {defensive["bund_10y"]:.0%} Bund 10Y, '

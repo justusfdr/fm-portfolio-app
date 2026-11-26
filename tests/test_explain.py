@@ -35,6 +35,31 @@ def test_differences_use_the_displayed_values():
     assert ex.rounded_difference(0.096652, 0.093148, 4) == 0.0036          # 9.67% - 9.31%, not 0.35 pp
 
 
+# ------------------------------------------------------------------ what each measure means
+
+TRADING = {"trades": 31, "turnover_per_year": 1.3973, "cost_per_year": 0.0015, "average_equity_share": 0.89,
+           "lowest_equity_share": 0.5, "highest_equity_share": 1.0, "share_of_months_trend_down": 0.22}
+
+
+def trend_filter(keep=0.5, **changed) -> str:
+    return ex._trend_filter({**TRADING, **changed}, keep)
+
+
+def test_trend_filter_sentence_says_what_happened():
+    assert "in those the equity share was cut" in trend_filter()
+    assert "ranged from 50% to 100%" in trend_filter()
+    assert "switched off" in trend_filter(keep=1.0)
+
+
+def test_a_filter_that_never_trades_is_not_described_as_cutting():
+    """A cut that is not larger than the tolerance band never leads to a trade."""
+    sentence = trend_filter(keep=0.9, trades=0, average_equity_share=1.0, lowest_equity_share=1.0)
+    assert "never reset" in sentence and "tolerance band" in sentence
+    assert "was cut" not in sentence
+    assert "not below its average in any month" in trend_filter(share_of_months_trend_down=0.0, trades=0)
+    assert "fewer than 1% of the months" in trend_filter(share_of_months_trend_down=0.004)
+
+
 # ------------------------------------------------------------------ savings plan
 
 def test_crash_sentence_follows_the_sign():
