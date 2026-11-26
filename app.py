@@ -885,8 +885,8 @@ def render_plan():
                 ("Paid in", eur(mine["paid_in"]),
                  f"Over {n_saving // 12} years" if paid.sum() > 0 else f"At the start, age {start_age}"),
                 (f"Typical outcome at {retirement_age}", eur(mine["wealth_median"]), "Half the paths end higher"),
-                ("Weak outcome", eur(mine["wealth_low"]), "One path in ten ends lower"),
-                ("Strong outcome", eur(mine["wealth_high"]), "One path in ten ends higher"),
+                ("Weak outcome", eur(mine["wealth_low"]), "1 in 10 paths ends lower"),
+                ("Strong outcome", eur(mine["wealth_high"]), "1 in 10 paths ends higher"),
                 ("Pension a month", eur(mine["pension_median"]), "From the typical outcome"),
                 ("Ends below paid in", pct(mine["probability_below_paid_in"], 1), "Share of simulated paths"),
             ]))
