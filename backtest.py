@@ -206,7 +206,7 @@ def relative(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> pd.Seri
 
     The information ratio is reported in both forms used in the course:
     "Information ratio"  annualised mean return above the benchmark / tracking error (as in the notebook)
-    "Appraisal ratio"    alpha / annualised volatility of the regression residual
+    "Appraisal ratio"    alpha / annualised standard error of the regression (residuals, n - 2 degrees of freedom)
     """
     r = returns.dropna()
     b = benchmark.reindex(r.index)
@@ -220,7 +220,8 @@ def relative(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> pd.Seri
                           "Alpha t-statistic": np.nan, "Alpha p-value": np.nan})
     coefficients, errors = newey_west(y, x)
     t = coefficients[0] / errors[0]
-    residual_risk = np.std(y - coefficients[0] - coefficients[1] * x, ddof=1) * np.sqrt(MONTHS_PER_YEAR)
+    residual = y - coefficients[0] - coefficients[1] * x
+    residual_risk = np.sqrt((residual ** 2).sum() / (len(y) - 2)) * np.sqrt(MONTHS_PER_YEAR)
     return pd.Series({
         "Alpha": coefficients[0] * MONTHS_PER_YEAR,
         "Beta": coefficients[1],
@@ -402,22 +403,30 @@ def fund_costs(shares: dict[str, float]) -> dict[str, float]:
     return {key: share * strategy.FEE_EQUITY + (1 - share) * strategy.FEE_DEFENSIVE for key, share in shares.items()}
 
 
-def breakeven_cost_bps(run: pd.DataFrame, comparison: pd.Series, upper_bps: float = 500.0) -> float | None:
+def breakeven_cost_bps(run: pd.DataFrame, comparison: pd.Series | pd.DataFrame,
+                       upper_bps: float = 500.0) -> float | None:
     """Trading cost at which the strategy's final value falls to that of `comparison`.
 
     The trades do not depend on the cost, so the return at any cost is gross - cost x traded.
+    `comparison` is a return series that pays no trading costs (the equity index), or a simulated
+    run with its own "gross" and "traded" columns (the static mix), which then pays the same cost
+    per euro traded as the strategy.
     Returns None if the strategy is behind even without costs, infinity if it is ahead at `upper_bps`.
     """
-    target = (1 + comparison).prod()
-    final = lambda bps: (1 + run["gross"] - bps / 1e4 * run["traded"]).prod()
-    if final(0.0) <= target:
+    final = lambda frame, bps: (1 + frame["gross"] - bps / 1e4 * frame["traded"]).prod()
+    if isinstance(comparison, pd.DataFrame):
+        lead = lambda bps: final(run, bps) - final(comparison, bps)
+    else:
+        target = (1 + comparison).prod()
+        lead = lambda bps: final(run, bps) - target
+    if lead(0.0) <= 0:
         return None
-    if final(upper_bps) > target:
+    if lead(upper_bps) > 0:
         return np.inf
     low, high = 0.0, upper_bps
     for _ in range(50):                                # halve the interval until it is tiny
         middle = (low + high) / 2
-        low, high = (middle, high) if final(middle) > target else (low, middle)
+        low, high = (middle, high) if lead(middle) > 0 else (low, middle)
     return (low + high) / 2
 
 

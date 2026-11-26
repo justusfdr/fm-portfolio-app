@@ -144,7 +144,8 @@ def test_both_forms_of_the_information_ratio():
     x, y = (benchmark - rf).to_numpy(), (strategy_returns - rf).to_numpy()
     beta, alpha = np.polyfit(x, y, 1)
     residual = y - alpha - beta * x
-    assert measures["Appraisal ratio"] == pytest.approx(alpha * 12 / (residual.std(ddof=1) * np.sqrt(12)))
+    standard_error = np.sqrt((residual ** 2).sum() / (240 - 2))   # of the regression: two coefficients estimated
+    assert measures["Appraisal ratio"] == pytest.approx(alpha * 12 / (standard_error * np.sqrt(12)))
     assert measures["Appraisal ratio"] != pytest.approx(measures["Information ratio"])
 
 
@@ -203,6 +204,17 @@ def test_breakeven_cost_makes_the_final_values_equal(returns):
     assert bt.breakeven_cost_bps(run, run["gross"] - 0.01) == np.inf         # ahead at any cost tested
     static = bt.evaluate_scenario(returns, risk_off=1.0)                      # no trades: no cost can matter
     assert bt.breakeven_cost_bps(static["run"], static["run"]["net"] - 0.001) == np.inf
+
+
+def test_breakeven_against_the_static_mix_charges_both(returns):
+    """The static mix trades too, so a higher cost per euro traded is charged to both portfolios."""
+    result = bt.evaluate_scenario(returns)
+    run, mix = result["run"], result["static_run"]
+    bps = bt.breakeven_cost_bps(run, mix)
+    final = lambda frame: (1 + frame["gross"] - bps / 1e4 * frame["traded"]).prod()
+    assert final(run) == pytest.approx(final(mix), rel=1e-9)
+    assert bps > bt.breakeven_cost_bps(run, result["series"]["static"])      # than with the mix kept at 10 bps
+    assert bt.breakeven_cost_bps(mix, mix) is None                            # no lead over itself
 
 
 def test_two_halves_split_the_sample_without_overlap(returns):
