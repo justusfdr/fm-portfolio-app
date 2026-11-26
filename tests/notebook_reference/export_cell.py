@@ -49,6 +49,7 @@ _tables = {
     "measures": _rows(FIN),              # the required performance measures, alpha/beta/IR against 100% MSCI World
     "alpha": _rows(ALPHA),               # Newey-West regression against both benchmarks
     "grid": _rows(RB4), "costs": _rows(CS), "lag": _rows(LG), "stress": _rows(ST), "risk": _rows(V9A),
+    "halves": _rows(OOS),                # in-sample / out-of-sample and first / second half
     "trading": infoS,
     "shares": SHARE_C, "fees": TER, "bond_return": E_bond, "curve_date": curve["date"],
     "plan_defaults": {"paths": 2000, "seed": 7, "block": BLOCK, "inflation": INFL, "risk_premium": ERP},

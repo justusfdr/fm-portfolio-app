@@ -152,6 +152,20 @@ def test_stress_periods_match_the_notebook(tables, scenario):
         assert row["months"] == reference["Monate"]
 
 
+def test_two_halves_match_the_notebook(tables, scenario):
+    halves = bt.two_halves(scenario["series"], scenario["rf"])
+    names = {"strategy": "Gewählte Strategie (10 M, 0,5, 100 %)", "static": "Statisch 75/25",
+             "market": "100 % MSCI World TR*"}
+    for mine, theirs in (("First half", "1. Hälfte"), ("Second half", "2. Hälfte")):
+        for portfolio, name in names.items():
+            row, reference = halves.loc[(mine, portfolio)], tables["halves"][f"{theirs}|{name}"]
+            assert row["Compound growth"] == pytest.approx(reference["CAGR"], **EXACT)
+            assert row["Volatility"] == pytest.approx(reference["Vola"], **EXACT)
+            assert row["Sharpe ratio"] == pytest.approx(reference["Sharpe"], **EXACT)
+            assert row["Maximum drawdown"] == pytest.approx(reference["MaxDD"], **EXACT)
+    assert len(scenario["series"].loc[:halves.loc[("First half", "strategy"), "last"]]) == 121
+
+
 def test_life_stages_match_the_notebook(returns, tables, blocks):
     names = {"rule_100": "T100", "rule_90": "T90", "rule_80": "T80", "equity": "100 % Aktien",
              "static": "Statisch 75/25"}

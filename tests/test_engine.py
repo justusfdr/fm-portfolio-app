@@ -193,6 +193,26 @@ def test_scenario_is_consistent(returns):
     assert without_costs["trading"]["cost_per_year"] == 0
 
 
+def test_breakeven_cost_makes_the_final_values_equal(returns):
+    result = bt.evaluate_scenario(returns)
+    run, market = result["run"], result["series"]["market"]
+    bps = bt.breakeven_cost_bps(run, market)
+    at_breakeven = (1 + run["gross"] - bps / 1e4 * run["traded"]).prod()
+    assert 0 < bps < 500 and at_breakeven == pytest.approx((1 + market).prod(), rel=1e-9)
+    assert bt.breakeven_cost_bps(run, run["gross"] + 0.001) is None          # behind even without costs
+    assert bt.breakeven_cost_bps(run, run["gross"] - 0.01) == np.inf         # ahead at any cost tested
+    static = bt.evaluate_scenario(returns, risk_off=1.0)                      # no trades: no cost can matter
+    assert bt.breakeven_cost_bps(static["run"], static["run"]["net"] - 0.001) == np.inf
+
+
+def test_two_halves_split_the_sample_without_overlap(returns):
+    result = bt.evaluate_scenario(returns, first_month="2010-01", last_month="2019-12")
+    halves = bt.two_halves(result["series"], result["rf"])
+    first, second = halves.loc[("First half", "strategy")], halves.loc[("Second half", "strategy")]
+    assert first["first"] == pd.Timestamp("2010-01-31") and second["last"] == pd.Timestamp("2019-12-31")
+    assert second["first"] == first["last"] + pd.offsets.MonthEnd(1)
+
+
 def test_a_period_shorter_than_a_year_is_refused(returns):
     with pytest.raises(ValueError):
         bt.evaluate_scenario(returns, first_month="2020-01", last_month="2020-06")
