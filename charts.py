@@ -216,7 +216,8 @@ def age_chart(wide: pd.DataFrame, *, height: int, bands: dict[str, pd.DataFrame]
     for name, band in bands.items():
         frame = band.rename_axis("age").reset_index()
         layers.append(alt.Chart(frame).mark_area(color=SERIES_COLORS[name], opacity=0.13).encode(
-            x=x, y=alt.Y("low:Q", scale=alt.Scale(domain=[ticks[0], ticks[-1]], nice=False), axis=None), y2="high:Q"))
+            x=x, y=alt.Y("low:Q", axis=_axis(",.0f", ticks, money=True),
+                         scale=alt.Scale(domain=[ticks[0], ticks[-1]], nice=False)), y2="high:Q"))
     for name in reversed(names):
         layers.append(alt.Chart(long[long["series"] == name]).mark_line(strokeJoin="round").encode(
             x=x, y=y, color=color, strokeDash=dash, strokeWidth=width))
@@ -228,7 +229,7 @@ def age_chart(wide: pd.DataFrame, *, height: int, bands: dict[str, pd.DataFrame]
         tooltip=[alt.Tooltip("age:Q", title="Age", format=".0f")]
                 + [alt.Tooltip(f"{k}:Q", title=labels.get(n, n), format=",.0f") for k, n in zip(keys, names)],
     ).add_params(hover))
-    return alt.layer(*layers).resolve_scale(y="shared").properties(height=height).configure_view(stroke=None)
+    return alt.layer(*layers).properties(height=height).configure_view(stroke=None)
 
 
 def glide_chart(path: list[tuple[float, float]], risk_off: float, *, marked_age: float, height: int = 220,
@@ -247,11 +248,12 @@ def glide_chart(path: list[tuple[float, float]], risk_off: float, *, marked_age:
     dash = alt.StrokeDash("state:N", legend=None, scale=alt.Scale(domain=states, range=[[1, 0], [4, 3]]))
     width = alt.StrokeWidth("state:N", legend=None, scale=alt.Scale(domain=states, range=[2.25, 1.5]))
     area = alt.Chart(frame).mark_area(color=STRATEGY, opacity=0.07).encode(
-        x=x, y=alt.Y("Trend down:Q", scale=alt.Scale(domain=[0, 1.04], nice=False), axis=None), y2="Trend up:Q")
+        x=x, y=alt.Y("Trend down:Q", axis=_axis(".0%", [0, 0.25, 0.5, 0.75, 1.0]),
+                     scale=alt.Scale(domain=[0, 1.04], nice=False)), y2="Trend up:Q")
     lines = alt.Chart(long).mark_line(color=STRATEGY).encode(x=x, y=y, strokeDash=dash, strokeWidth=width)
     points = alt.Chart(long[long["age"].isin([age for age, _ in path])]).mark_circle(size=46, color=STRATEGY, opacity=1).encode(
         x=x, y=y, tooltip=[alt.Tooltip("age:Q", title="Age", format="d"), alt.Tooltip("state:N", title="Trend"),
                            alt.Tooltip("share:Q", title="Equity share", format=".0%")])
     marker = alt.Chart(pd.DataFrame({"age": [marked_age]})).mark_rule(color=STRATEGY, strokeWidth=1,
                                                                       strokeDash=[2, 3]).encode(x=x)
-    return alt.layer(area, lines, points, marker).resolve_scale(y="shared").properties(height=height).configure_view(stroke=None)
+    return alt.layer(area, lines, points, marker).properties(height=height).configure_view(stroke=None)
