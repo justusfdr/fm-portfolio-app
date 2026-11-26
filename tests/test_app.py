@@ -63,24 +63,32 @@ def test_saved_copy_is_used_and_announced_when_the_sources_fail():
     assert "because a source could not be reached" in text(page)
 
 
+def live_curve() -> dict:
+    """The curve as the ECB download returns it (the saved file also records the day it was saved)."""
+    curve = data.load_snapshot()[1]
+    return {"date": curve["date"], "spot_30y_percent": curve["spot_30y_percent"]}
+
+
 def test_live_data_is_used_without_a_notice(monkeypatch):
-    inputs, curve = data.load_snapshot()
+    inputs, _ = data.load_snapshot()
     monkeypatch.setattr(data, "download_inputs", lambda: inputs)
-    monkeypatch.setattr(data, "download_curve", lambda: curve)
-    page = open_page("Method & data")
-    assert not page.exception and not page.info
+    monkeypatch.setattr(data, "download_curve", live_curve)
+    for tab in TABS:
+        st.cache_data.clear()
+        page = open_page(tab)
+        assert not page.exception and not page.info, tab
     assert "exactly the same monthly returns as the copy" in text(page)
 
 
 def test_revised_source_data_does_not_move_the_figures(monkeypatch):
     """If a source changes its history, the page stays on the saved copy and says so."""
-    inputs, curve = data.load_snapshot()
+    inputs, _ = data.load_snapshot()
     revised = inputs.copy()
     revised.loc["2015-03-31", "gold_usd"] *= 1.02
     offline = key_figures(open_page())
     st.cache_data.clear()
     monkeypatch.setattr(data, "download_inputs", lambda: revised)
-    monkeypatch.setattr(data, "download_curve", lambda: curve)
+    monkeypatch.setattr(data, "download_curve", live_curve)
     page = open_page()
     assert any("now delivers other values" in note.value for note in page.info)
     assert key_figures(page) == offline

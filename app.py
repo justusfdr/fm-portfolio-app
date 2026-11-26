@@ -80,6 +80,7 @@ def load_data() -> dict:
     from. The outcome is kept for the session, so a slow source does not delay every click.
     """
     saved_inputs, saved_curve = data.load_snapshot()
+    saved = {"inputs": saved_inputs, "curve": saved_curve, "saved_on": pd.Timestamp(saved_curve["downloaded"])}
     status, difference = st.session_state.get("data_status", (None, 0.0))
     if status is None:
         try:
@@ -87,12 +88,12 @@ def load_data() -> dict:
             difference = data.largest_difference(inputs, saved_inputs)
             same_curve = abs(curve["spot_30y_percent"] - saved_curve["spot_30y_percent"]) < 1e-9
             if difference < 1e-9 and same_curve:
-                return {"inputs": inputs, "curve": curve, "status": "live", "difference": 0.0}
+                return {**saved, "inputs": inputs, "curve": curve, "status": "live", "difference": 0.0}
             status = "revised"
         except Exception:                              # any failure of a source: use the saved copy
             status, difference = "unreachable", 0.0
         st.session_state["data_status"] = (status, difference)
-    return {"inputs": saved_inputs, "curve": saved_curve, "status": status, "difference": difference}
+    return {**saved, "status": status, "difference": difference}
 
 
 @st.cache_data(show_spinner="Simulating the savings plan…", max_entries=48)
@@ -403,7 +404,7 @@ with st.container(key="header"):
         f'<div class="v">{escape(value)}</div><div class="was">{escape(was) if changed else ""}</div></div>'
         for label, value, changed, was in facts) + "</div>")
 
-saved_on = f"{pd.Timestamp(market['curve']['downloaded']):%d %B %Y}"
+saved_on = f"{market['saved_on']:%d %B %Y}"
 if market["status"] == "unreachable":
     st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
             "Reload the page to try the live sources again.", icon=":material/cloud_off:")
@@ -652,7 +653,8 @@ def render_risk():
                  f"{bench_short} {pct(b['Maximum drawdown'], 1)}"),
                 ("Worst 12 months", pct(m["Worst 12 months"], 1), f"{bench_short} {pct(b['Worst 12 months'], 1)}"),
                 ("Worst calendar year", pct(full_years.loc[worst_year, "strategy"], 1) if worst_year else "–",
-                 f"{worst_year}; {bench_short} {pct(full_years.loc[worst_year, bench], 1)}" if worst_year else ""),
+                 f"{worst_year}; {bench_short} that year {pct(full_years.loc[worst_year, bench], 1)}"
+                 if worst_year else ""),
                 ("Longest time below a high", f"{bt.longest_time_below_high(series['strategy'])} months",
                  f"{bench_short} {bt.longest_time_below_high(series[bench])} months"),
                 ("Risk class", f"{bt.risk_class(volatility)} of 7",
