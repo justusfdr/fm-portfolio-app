@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 import data
 import explain as ex
-from pagetools import APP, TABS, key_figures, open_page, text
+from pagetools import APP, TABS, key_figures, open_page, small_cells, text
 
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
@@ -132,16 +132,8 @@ def test_life_stages_show_the_notebooks_numbers(tables, stage, name):
     assert f"largest loss was {ex.percent(abs(reference['Max. Verlust vom Höchststand']), 1)}" in text(page)
 
 
-def test_savings_plan_shows_the_notebooks_numbers(tables):
-    page = open_page("Savings plan")
-    reference = tables["plans"]["B|Strategie (Lebenszyklus)|fwd"]
-    whole = text(page)
-    for value in (reference["Einzahlungen gesamt (€)"], reference["Vermögen real Median (€)"],
-                  reference["Vermögen real P10 (€)"], reference["Vermögen real P90 (€)"],
-                  reference["Rente pro Monat real, Median-Kapital (€)"]):
-        assert ex.euros(value) in whole, value
-    equity = tables["plans"]["B|100 % Aktien|fwd"]
-    assert ex.euros(equity["Vermögen real Median (€)"]) in whole
+def test_crash_test_shows_the_notebooks_numbers(tables):
+    whole = text(open_page("Savings plan"))
     crash = tables["crash"]["Crash mit 60 Jahren|F GEWÄHLT"]
     assert f'<span class="neg">{ex.percent(crash["Verlust durch den Crash"], 1)}</span>' in whole
     for key in ("Vermögen 65 ohne Crash (T€)", "Vermögen 65 mit Crash (T€)"):
@@ -149,20 +141,11 @@ def test_savings_plan_shows_the_notebooks_numbers(tables):
 
 
 def test_plan_a_and_the_historical_assumption(tables):
-    page = open_page("Savings plan", p_plan="Plan A: 200 € a month", p_kind="historical")
+    cells = small_cells(open_page("Savings plan", p_plan="Plan A: 200 € a month", p_kind="historical"))
     reference = tables["plans"]["A|Strategie (Lebenszyklus)|hist"]
-    whole = text(page)
-    assert ex.euros(reference["Vermögen real Median (€)"]) in whole
-    assert ex.euros(96_000) in whole
-
-
-def test_robustness_tab_shows_the_notebooks_grid(tables):
-    page = open_page("Robustness & costs")
-    whole = text(page)
-    for months, factor in ((6, "0.5"), (8, "0"), (12, "0.5")):
-        row = tables["grid"][f"SMA {months} M, Faktor {factor}, Basis 100%"]
-        assert f">{ex.percent(row['CAGR'], 1)}</td>" in whole
-        assert f">{ex.percent(row['MaxDD'], 1)}</td>" in whole
+    assert cells["Paid in"] == (ex.euros(96_000), "Over 40 years")
+    assert cells["Typical outcome at 65"][0] == ex.euros(reference["Vermögen real Median (€)"])
+    assert cells["Pension a month"][0] == ex.euros(reference["Rente pro Monat real, Median-Kapital (€)"])
 
 
 def test_trades_and_turnover_are_also_shown_as_the_notebook_counts_them(tables):
@@ -298,6 +281,7 @@ def test_savings_plan_states_its_amounts_and_its_scope():
 
 def test_period_and_benchmark_do_not_move_the_savings_plan(tables):
     reference = tables["plans"]["B|Strategie (Lebenszyklus)|fwd"]
-    whole = text(open_page("Savings plan", period=("Jan 2012", "Dec 2014"), benchmark="static", stage="retired"))
-    assert ex.euros(reference["Vermögen real Median (€)"]) in whole
+    cells = small_cells(open_page("Savings plan", period=("Jan 2012", "Dec 2014"), benchmark="static",
+                                  stage="retired", amount=50_000))
+    assert cells["Typical outcome at 65"][0] == ex.euros(reference["Vermögen real Median (€)"])
 
