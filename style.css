@@ -154,11 +154,8 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 }
 
 /* ---------- cost cells and robustness grid */
-.kf-grid.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .kf-c.short { height: 104px; }
 .kf-v.small { font-size: 24px; line-height: 30px; }
-@container (max-width: 980px) { .kf-grid.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (max-width: 520px) { .kf-grid.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tbl.grid { table-layout: fixed; }
 .tbl.grid td.grid-cell { padding: 10px 4px; }
 .tbl.grid th:first-child, .tbl.grid td:first-child { width: 120px; }
@@ -213,8 +210,6 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 
 /* ---------- Savings plan tab */
 .st-key-plan_inputs { background: var(--panel); border-color: var(--line) !important; }
-.kf-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@container (max-width: 980px) { .kf-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .plan-text { font-size: 15px; line-height: 23px; color: var(--ink-2); margin-top: 12px; }
 .plan-text b { color: var(--ink); font-weight: 600; }
 .plan-text span { display: block; }

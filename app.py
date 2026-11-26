@@ -343,9 +343,9 @@ def legend_html(items: list[tuple[str, str, str]]) -> str:
         for color, label, cls in items) + "</div>"
 
 
-def cells(items: list[tuple[str, str, str]], columns: str = "five") -> str:
-    """A row of small figure cells: (label, value, note)."""
-    return (f'<div class="kf"><div class="kf-grid {columns}">' + "".join(
+def cells(items: list[tuple[str, str, str]]) -> str:
+    """A row of six small figure cells: (label, value, note)."""
+    return ('<div class="kf"><div class="kf-grid">' + "".join(
         f'<div class="kf-c short"><div class="kf-l">{label}</div><div class="kf-v small">{value}</div>'
         f'<div class="kf-r">{escape(note)}</div></div>' for label, value, note in items) + "</div></div>")
 
@@ -639,7 +639,7 @@ def render_risk():
                     escape(ex.stress_sentence(gap(crises), gap(recoveries), len(crises), len(recoveries),
                                               in_text[bench])))
             + (table(["Period", "Strategy", escape(bench_short), escape(other_short),
-                      f"Strategy vs {escape(bench_short)}", "Equity share of the strategy"], srows,
+                      f"vs {escape(bench_short)}", "Equity share"], srows,
                      row_classes=sclasses)
                if srows else '<div class="empty" style="height:120px">No stress period in this sample.</div>'))
 
@@ -655,6 +655,7 @@ def render_risk():
                 ("Worst calendar year", pct(full_years.loc[worst_year, "strategy"], 1) if worst_year else "–",
                  f"{worst_year}; {bench_short} that year {pct(full_years.loc[worst_year, bench], 1)}"
                  if worst_year else ""),
+                ("Worst month", pct(m["Worst month"], 1), f"{bench_short} {pct(b['Worst month'], 1)}"),
                 ("Longest time below a high", f"{bt.longest_time_below_high(series['strategy'])} months",
                  f"{bench_short} {bt.longest_time_below_high(series[bench])} months"),
                 ("Risk class", f"{bt.risk_class(volatility)} of 7",
@@ -843,6 +844,8 @@ def render_plan():
                 ("Strong outcome", eur(mine["wealth_high"]), "One path in ten ends higher"),
                 ("Pension a month", eur(mine["pension_median"]),
                  f"From the typical outcome, to age {end_age}"),
+                ("Ends below paid in", pct(mine["probability_below_paid_in"], 1),
+                 "Share of paths, in purchasing power"),
             ]))
 
     assumption = (f"cautious returns: bonds {expected_bond:.2%}, equities {expected_bond + premium / 100:.2%} "
@@ -978,6 +981,8 @@ def render_robustness():
                 ("Trading cost p.a.", pct(trading["cost_per_year"]), "Compound growth lost to trading"),
                 (f"Breakeven vs {bench_short}", breakeven_text(breakeven), "Cost at which the lead is gone"),
                 ("Fund costs p.a.", pct(fund_cost), "Not deducted in the backtest"),
+                ("Trend down", pct(trading["share_of_months_trend_down"], 0),
+                 f"Of the months; equity share {pct(trading['average_equity_share'], 0)} on average"),
             ]))
 
     lengths = sorted({6, 8, 10, 12, months})
