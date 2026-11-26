@@ -1,363 +1,258 @@
-"""Backtest engine: data, portfolio returns and performance measures.
+"""Backtest engine: the allocation rule, the month-by-month simulation and the performance measures.
 
-This module has no Streamlit code, so the app and the Colab notebook can use
-exactly the same functions and therefore report exactly the same numbers.
+This module has no Streamlit code. Its formulas are the ones of the group's
+notebook, so the app and the notebook report the same numbers.
 
 Conventions
-- Prices: daily closes from Yahoo Finance, adjusted for splits and dividends,
-  sampled on the last trading day of each month.
-- Returns: monthly simple returns.
-- Timing: weights decided at the end of month t are held during month t+1.
-- Costs: a share of the amount bought or sold, charged on rebalancing trades.
-  The first purchase is not charged, for the strategy or for the benchmark,
-  so both start on equal terms. An optional annual fund fee is deducted
-  monthly (fee / 12 of the portfolio value at each month-end).
+- Returns: monthly simple returns in euros (see data.py).
+- The portfolio has two parts: global equities and a defensive part
+  (50% Bund 10Y, 40% euro government bonds 2Y, 10% gold, reset to these
+  shares every month).
+- Timing: the trend signal of a month-end sets the equity weight held during
+  the following month, so no decision uses information from the month in
+  which the return is earned.
+- Trading: the equity weight drifts with prices and is reset to its target
+  only when it is more than the tolerance band away from it. Each reset costs
+  `cost` per euro sold and per euro bought.
 - Annualisation: mean x 12, volatility x sqrt(12). Beta is not annualised.
 """
 
 from __future__ import annotations
 
+import math
+from typing import NamedTuple
+
 import numpy as np
 import pandas as pd
 
+import strategy
+
 MONTHS_PER_YEAR = 12
 
-# Months between two rebalancing dates (0 = never rebalance after the first purchase).
-REBALANCE_MONTHS = {
-    "Monthly": 1,
-    "Quarterly": 3,
-    "Semi-annually": 6,
-    "Annually": 12,
-    "Never (buy and hold)": 0,
-}
-
-FRED_TBILL_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=TB3MS"
-
 
 # --------------------------------------------------------------------------
-# Data
+# The allocation rule
 # --------------------------------------------------------------------------
 
-def download_prices(tickers: list[str], start: str, end: str) -> pd.DataFrame:
-    """Daily adjusted closing prices from Yahoo Finance; start and end inclusive."""
-    import yfinance as yf
-
-    day_after_end = (pd.Timestamp(end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-    data = yf.download(tickers, start=start, end=day_after_end, interval="1d",
-                       auto_adjust=True, progress=False)
-    if data.empty:
-        raise ValueError("Yahoo Finance returned no data for this request.")
-    close = data["Close"]
-    if isinstance(close, pd.Series):
-        close = close.to_frame(tickers[0])
-    close.index = pd.DatetimeIndex(close.index).tz_localize(None)
-    close = close.reindex(columns=tickers).dropna(how="all")
-    missing = [ticker for ticker in tickers if close[ticker].notna().sum() == 0]
-    if missing:
-        raise ValueError(f"Yahoo Finance returned no prices for: {', '.join(missing)}.")
-    return close
+def defensive_return(returns: pd.DataFrame) -> pd.Series:
+    """Monthly return of the defensive part: 50% Bund 10Y, 40% euro 2Y, 10% gold."""
+    short, gold = strategy.DEFENSIVE_SHORT_SPLIT
+    return (strategy.DEFENSIVE_BUND * returns["bund_10y"]
+            + (1 - strategy.DEFENSIVE_BUND) * (short * returns["euro_2y"] + gold * returns["gold"]))
 
 
-def month_end_prices(daily: pd.DataFrame, end: str) -> pd.DataFrame:
-    """Last available price of each calendar month, labelled with the month-end date.
+def defensive_weights() -> dict[str, float]:
+    """Shares of the three defensive building blocks inside the defensive part."""
+    short, gold = strategy.DEFENSIVE_SHORT_SPLIT
+    rest = 1 - strategy.DEFENSIVE_BUND
+    return {"bund_10y": strategy.DEFENSIVE_BUND, "euro_2y": rest * short, "gold": rest * gold}
 
-    A final month that had not finished by `end` is dropped, so every return
-    covers one complete month.
+
+def equity_level(equity: pd.Series) -> pd.Series:
+    """Index level of the equity series (total return in euros), starting at its first month."""
+    return (1 + equity.dropna()).cumprod()
+
+
+def trend_is_down(level: pd.Series, months: int = 10, lag: int = 1) -> pd.Series:
+    """True in the months in which the trend filter is active.
+
+    The index is compared with its own average over the last `months` month-ends.
+    lag=1 uses the comparison of the previous month-end, which is what an investor
+    can know when the month starts. lag=0 would look ahead.
     """
-    monthly = daily.groupby(daily.index.to_period("M")).last()
-    monthly.index = monthly.index.to_timestamp(how="end").normalize()
-    return monthly[monthly.index <= pd.Timestamp(end)]
+    below = (level < level.rolling(months).mean()).to_numpy()
+    if lag:
+        below = np.concatenate([np.zeros(lag, dtype=bool), below[:-lag]])
+    return pd.Series(below, index=level.index)
 
 
-def sample_prices(monthly: pd.DataFrame, first_month: str, last_month: str) -> pd.DataFrame:
-    """Month-end prices for a sample whose returns run from `first_month` to `last_month`.
+def target_equity_share(level: pd.Series, index: pd.DatetimeIndex, base: float = 1.0, months: int = 10,
+                        risk_off: float = 0.5, lag: int = 1) -> pd.Series:
+    """Target equity weight for every month in `index`: the base share, cut to base x risk_off while the trend is down."""
+    multiplier = pd.Series(np.where(trend_is_down(level, months, lag), risk_off, 1.0), index=level.index)
+    return pd.Series(base, index=index) * multiplier.reindex(index)
 
-    Months are written like "2011-01". The month-end before `first_month` is
-    included, because it is the starting value of the first monthly return.
+
+def simulate(equity: pd.Series, defensive: pd.Series, target: pd.Series, band: float = 0.05,
+             cost: float = 0.001) -> pd.DataFrame:
+    """Month-by-month simulation of the two-part portfolio.
+
+    equity, defensive   monthly returns of the two parts
+    target              target equity weight, known at the start of each month
+    band                trade only if the held weight is more than `band` away from the target
+    cost                cost per euro traded; a reset from weight a to weight b trades |b - a| of the
+                        portfolio on each side, so it costs cost x 2 x |b - a|
+
+    Returns one row per month: the return after trading costs ("net") and before them ("gross"),
+    the equity weight held during the month ("equity_share"), its target, and the amount traded
+    as a share of the portfolio (both sides, 0 in months without a trade). run_rule and run_static
+    add "trend_down": whether the trend filter was active in that month.
     """
-    months = monthly.index.to_period("M")
-    first, last = pd.Period(first_month, "M"), pd.Period(last_month, "M")
-    return monthly[(months >= first - 1) & (months <= last)]
+    data = pd.concat([equity, defensive, target], axis=1, keys=["e", "d", "w"]).dropna()
+    e, d, w = data["e"].to_numpy(), data["d"].to_numpy(), data["w"].to_numpy()
+    n = len(data)
+    net, gross, held, traded = np.empty(n), np.empty(n), np.empty(n), np.zeros(n)
+
+    current = None
+    for i in range(n):
+        wanted = float(w[i])
+        if current is None:                            # the first purchase is not charged
+            current = wanted
+        elif abs(current - wanted) > band + 1e-12:
+            traded[i] = 2 * abs(wanted - current)
+            current = wanted
+        g = current * e[i] + (1 - current) * d[i]
+        gross[i], held[i] = g, current
+        net[i] = g - cost * traded[i]
+        current = current * (1 + e[i]) / (1 + g)       # the weight drifts with prices
+
+    return pd.DataFrame({"net": net, "gross": gross, "equity_share": held, "target": w, "traded": traded},
+                        index=data.index)
 
 
-def download_tbill() -> pd.Series:
-    """3-month US Treasury bill rate from FRED (series TB3MS), in percent per year."""
-    data = pd.read_csv(FRED_TBILL_URL, index_col=0, parse_dates=True)
-    return data.iloc[:, 0]
+def run_rule(returns: pd.DataFrame, *, base: float = 1.0, months: int = strategy.TREND_MONTHS,
+             risk_off: float = strategy.RISK_OFF_FACTOR, band: float = strategy.TOLERANCE_BAND,
+             cost_bps: float = strategy.COST_BPS, lag: int = 1) -> pd.DataFrame:
+    """Simulate the trend-filter rule from SIMULATION_START to the end of the data."""
+    index = returns.index[returns.index >= pd.Timestamp(strategy.SIMULATION_START)]
+    level = equity_level(returns["equity"])
+    target = target_equity_share(level, index, base, months, risk_off, lag)
+    run = simulate(returns["equity"], defensive_return(returns), target, band, cost_bps / 1e4)
+    run["trend_down"] = trend_is_down(level, months, lag).reindex(run.index)
+    return run
 
 
-def monthly_risk_free(index: pd.DatetimeIndex, annual_rate: float = 0.0,
-                      tbill: pd.Series | None = None) -> pd.Series:
-    """Risk-free return per month: a constant annual rate / 12, or the T-bill rate / 12."""
-    if tbill is None:
-        return pd.Series(annual_rate / MONTHS_PER_YEAR, index=index)
-    by_month = tbill.copy()
-    by_month.index = by_month.index.to_period("M")
-    rate = by_month.reindex(index.to_period("M")).ffill()   # newest months may not be published yet
-    return pd.Series(rate.to_numpy() / 100 / MONTHS_PER_YEAR, index=index)
+def run_static(returns: pd.DataFrame, equity_share: float = strategy.STATIC_EQUITY_SHARE,
+               band: float = strategy.TOLERANCE_BAND, cost_bps: float = strategy.COST_BPS) -> pd.DataFrame:
+    """Simulate a fixed mix of equities and the defensive part with the same band and costs."""
+    index = returns.index[returns.index >= pd.Timestamp(strategy.SIMULATION_START)]
+    run = simulate(returns["equity"], defensive_return(returns), pd.Series(equity_share, index=index),
+                   band, cost_bps / 1e4)
+    run["trend_down"] = False
+    return run
 
 
-# --------------------------------------------------------------------------
-# Backtest
-# --------------------------------------------------------------------------
-
-def rebalancing_dates(index: pd.DatetimeIndex, rebalance_every: int) -> np.ndarray:
-    """True for every month whose holdings were reset at the preceding month-end.
-
-    Rebalancing follows the calendar: quarterly means at the end of March, June,
-    September and December; annually means at the end of December. Use 1, 3, 6
-    or 12 months (or 0 for never). The first month is always a trading date,
-    because that is when the portfolio is bought.
-    """
-    trade_month = (index.month - 2) % 12 + 1          # calendar month in which the trade is made
-    if rebalance_every > 0:
-        is_rebalancing = np.array(trade_month % rebalance_every == 0)
-    else:
-        is_rebalancing = np.zeros(len(index), dtype=bool)
-    is_rebalancing[0] = True
-    return is_rebalancing
-
-
-def run_backtest(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Series,
-                 rebalance_every: int = 1, cost_bps: float = 0.0, fee_annual: float = 0.0
-                 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Simulate the portfolio month by month.
-
-    returns          monthly simple returns; row t is the return earned during month t
-    target_weights   weights decided at the END of month t, from information up to t
-    rf               monthly risk-free return; any weight not invested earns it
-    rebalance_every  months between rebalancing dates (0 = buy and hold)
-    cost_bps         cost in basis points of the amount bought or sold when rebalancing
-    fee_annual       annual fund fee as a decimal (0.005 = 0.5% a year), charged monthly
-
-    Row t of `target_weights` is first held during month t+1. This one-month lag
-    is what keeps future information out of the investment decision.
-
-    Returns (result, weights). `result` has the monthly return before costs
-    ("gross"), after trading costs ("after_costs") and after costs and fees
-    ("net"), the trading cost paid and the amount traded.
-    `weights` are the weights at the end of each month, after prices have
-    moved and before any rebalancing trade.
-    """
-    held_targets = target_weights.shift(1).reindex(index=returns.index, columns=returns.columns)
-    cash_returns = rf.reindex(returns.index)
-    if returns.isna().any().any() or held_targets.isna().any().any() or cash_returns.isna().any():
-        raise ValueError("Returns, target weights and the risk-free rate must be complete for every "
-                         "month, and target weights must exist for the month-end before the first return.")
-
-    asset_returns = returns.to_numpy()
-    targets = held_targets.to_numpy()
-    is_rebalancing = rebalancing_dates(returns.index, rebalance_every)
-
-    weights = np.zeros(returns.shape[1])
-    gross = np.zeros(len(returns))
-    traded = np.zeros(len(returns))
-    end_weights = np.zeros_like(asset_returns)
-
-    for t in range(len(returns)):
-        if is_rebalancing[t]:
-            if t > 0:                                  # the first purchase is not charged
-                traded[t] = np.abs(targets[t] - weights).sum()
-            weights = targets[t].copy()
-        gross[t] = weights @ asset_returns[t] + (1 - weights.sum()) * cash_returns.iloc[t]
-        weights = weights * (1 + asset_returns[t]) / (1 + gross[t])   # weights drift with prices
-        end_weights[t] = weights
-
-    result = pd.DataFrame({"gross": gross, "traded": traded}, index=returns.index)
-    result["cost"] = result["traded"] * cost_bps / 10_000
-    result["after_costs"] = net_returns(result, cost_bps)
-    result["net"] = net_returns(result, cost_bps, fee_annual)
-    return result, pd.DataFrame(end_weights, index=returns.index, columns=returns.columns)
-
-
-def net_returns(result: pd.DataFrame, cost_bps: float, fee_annual: float = 0.0) -> pd.Series:
-    """Monthly return after transaction costs and the fund fee, for any cost level.
-
-    The trading cost is paid out of the portfolio when trading, before the
-    month's return is earned. The fee (fee_annual / 12) is taken at the end of
-    each month. The trades do not depend on either, so one backtest is enough
-    to evaluate every cost level.
-    """
-    cost = result["traded"] * cost_bps / 10_000
-    after_costs = result["gross"] - cost * (1 + result["gross"])   # = (1 - cost) x (1 + gross) - 1
-    if fee_annual == 0:
-        return after_costs
-    return (1 + after_costs) * (1 - fee_annual / MONTHS_PER_YEAR) - 1
-
-
-def evaluate_scenario(monthly: pd.DataFrame, target_weights, *, assets: list[str], benchmark: str,
-                      first_month: str, last_month: str, rebalancing: str, cost_bps: float,
-                      fee_annual: float = 0.0, rf_annual: float = 0.0, tbill: pd.Series | None = None,
-                      parameters: dict | None = None) -> dict:
-    """Run the strategy for one set of assumptions and collect the results.
-
-    monthly          month-end prices of the assets and the benchmark
-    target_weights   the strategy's rule: function(prices, **parameters) returning the
-                     weights decided at each month-end
-    first_month, last_month   first and last month of returns, written like "2011-01"
-    rebalancing      a key of REBALANCE_MONTHS
-    cost_bps, fee_annual   trading cost in basis points and annual fund fee (decimal)
-    rf_annual, tbill the risk-free rate: a constant per year, or the T-bill series if given
-
-    Only months in which every asset and the benchmark have a price are used.
-    """
-    columns = list(dict.fromkeys(assets + [benchmark]))
-    prices = sample_prices(monthly[columns].dropna(), first_month, last_month)
-    month_number = prices.index.year * 12 + prices.index.month
-    if (np.diff(month_number) != 1).any():
-        raise ValueError("A month is missing inside the price history of at least one ticker, "
-                         "so monthly returns cannot be calculated for this sample.")
-
-    returns = prices.pct_change().dropna()
-    rf = monthly_risk_free(returns.index, rf_annual, tbill)
-    # The rule sees every price of the holdings up to the end of the sample, so rules that look
-    # back over past months have their history. The one-month lag in run_backtest keeps it honest.
-    history = monthly.loc[:prices.index[-1], assets].dropna()
-    targets = target_weights(history, **(parameters or {})).reindex(prices.index)
-    result, weights = run_backtest(returns[assets], targets, rf,
-                                   REBALANCE_MONTHS[rebalancing], cost_bps, fee_annual)
-    bench = returns[benchmark]
-    return {
-        "prices": prices, "returns": returns, "rf": rf, "targets": targets,
-        "result": result, "weights": weights, "benchmark": bench,
-        "metrics": performance_metrics(result["net"], bench, rf),
-        "metrics_gross": performance_metrics(result["gross"], bench, rf),
-        "metrics_benchmark": performance_metrics(bench, bench, rf),
-        "errors": standard_errors(result["net"], bench, rf),
-        "trading": trading_summary(result),
-        "rf_average": MONTHS_PER_YEAR * rf.mean(),
-    }
-
-
-def growth_of_one(returns: pd.Series | pd.DataFrame, base_date: pd.Timestamp):
-    """Cumulative value of 1 invested on `base_date` (the series starts at exactly 1)."""
-    base_date = pd.Timestamp(base_date)
-    if base_date >= returns.index[0]:
-        raise ValueError("The base date must lie before the first return.")
-    wealth = (1 + returns).cumprod()
-    wealth.loc[base_date] = 1.0
-    return wealth.sort_index()
-
-
-def drawdown(returns: pd.Series | pd.DataFrame, base_date: pd.Timestamp | None = None):
-    """Percentage loss from the highest month-end value reached so far (0 at a new high)."""
-    if base_date is None:
-        base_date = returns.index[0] - pd.offsets.MonthEnd(1)
-    wealth = growth_of_one(returns, base_date)
-    return wealth / wealth.cummax() - 1
+def window(data, first_month: str, last_month: str):
+    """Rows whose month lies between first_month and last_month (written like "2006-10"), both included."""
+    months = data.index.to_period("M")
+    return data[(months >= pd.Period(first_month, "M")) & (months <= pd.Period(last_month, "M"))]
 
 
 # --------------------------------------------------------------------------
 # Performance measures
 # --------------------------------------------------------------------------
 
-def performance_metrics(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> pd.Series:
-    """Performance measures from monthly simple returns, following the definitions of Lecture 3."""
-    excess = returns - rf
-    bench_excess = benchmark - rf
-    active = returns - benchmark                      # return relative to the benchmark
-
-    beta = excess.cov(bench_excess) / bench_excess.var()
-    alpha = MONTHS_PER_YEAR * (excess.mean() - beta * bench_excess.mean())
-    tracking_error = np.sqrt(MONTHS_PER_YEAR) * active.std()
-    information_ratio = (MONTHS_PER_YEAR * active.mean() / tracking_error
-                         if tracking_error > 1e-12 else np.nan)
-    sharpe = (np.sqrt(MONTHS_PER_YEAR) * excess.mean() / excess.std()
-              if excess.std() > 1e-12 else np.nan)
-
-    return pd.Series({
-        "Annualized average return": MONTHS_PER_YEAR * returns.mean(),
-        "Annualized volatility": np.sqrt(MONTHS_PER_YEAR) * returns.std(),
-        "Sharpe ratio": sharpe,
-        "Beta": beta,
-        "Alpha (annualized)": alpha,
-        "Information ratio": information_ratio,
-        "Tracking error (annualized)": tracking_error,
-        "Maximum drawdown": drawdown(returns).min(),
-        "Compound growth per year": (1 + returns).prod() ** (MONTHS_PER_YEAR / len(returns)) - 1,
-        "Final value of 1 invested": (1 + returns).prod(),
-    })
+def growth_of_one(returns: pd.Series | pd.DataFrame):
+    """Cumulative value of 1 invested at the month-end before the first return (the series starts at exactly 1)."""
+    wealth = (1 + returns).cumprod()
+    wealth.loc[returns.index[0] - pd.offsets.MonthEnd(1)] = 1.0
+    return wealth.sort_index()
 
 
-def standard_errors(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> pd.Series:
-    """Rough statistical uncertainty (one standard error) of three annualised measures.
+def drawdown(returns: pd.Series | pd.DataFrame):
+    """Loss from the highest month-end value reached so far (0 at a new high)."""
+    wealth = growth_of_one(returns)
+    return wealth / wealth.cummax() - 1
 
-    Average return: volatility / sqrt(years).
-    Sharpe ratio:   sqrt((1 + monthly Sharpe^2 / 2) / months) x sqrt(12), which assumes
-                    independent monthly returns (Lo, 2002).
-    Alpha:          standard error of the intercept in the regression of the strategy's
-                    excess return on the benchmark's excess return, x 12.
+
+def performance(returns: pd.Series, rf: pd.Series) -> pd.Series:
+    """Performance measures of one monthly return series.
+
+    Sharpe ratio = annualised mean return above the risk-free rate / annualised volatility of the return.
     """
-    months = len(returns)
-    excess = returns - rf
-    bench_excess = benchmark - rf
-
-    beta = excess.cov(bench_excess) / bench_excess.var()
-    alpha = excess.mean() - beta * bench_excess.mean()
-    residual = excess - alpha - beta * bench_excess
-    residual_variance = (residual ** 2).sum() / (months - 2) if months > 2 else np.nan
-    benchmark_spread = ((bench_excess - bench_excess.mean()) ** 2).sum()
-    alpha_error = np.sqrt(residual_variance * (1 / months + bench_excess.mean() ** 2 / benchmark_spread))
-    monthly_sharpe = excess.mean() / excess.std()
-
+    r = returns.dropna()
+    excess = r - rf.reindex(r.index).fillna(0)
+    n = len(r)
+    volatility = r.std() * np.sqrt(MONTHS_PER_YEAR)
+    rolling_year = (1 + r).rolling(12).apply(np.prod, raw=True) - 1
+    downside = np.sqrt((np.minimum(excess, 0) ** 2).mean()) * np.sqrt(MONTHS_PER_YEAR)
     return pd.Series({
-        "Annualized average return": np.sqrt(MONTHS_PER_YEAR) * returns.std() / np.sqrt(months / MONTHS_PER_YEAR),
-        "Sharpe ratio": np.sqrt(MONTHS_PER_YEAR) * np.sqrt((1 + monthly_sharpe ** 2 / 2) / months),
-        "Alpha (annualized)": MONTHS_PER_YEAR * alpha_error,
+        "Average return": r.mean() * MONTHS_PER_YEAR,
+        "Volatility": volatility,
+        "Sharpe ratio": excess.mean() * MONTHS_PER_YEAR / volatility if volatility > 1e-12 else np.nan,
+        "Sortino ratio": excess.mean() * MONTHS_PER_YEAR / downside if downside > 1e-12 else np.nan,
+        "Compound growth": (1 + r).prod() ** (MONTHS_PER_YEAR / n) - 1,
+        "Maximum drawdown": drawdown(r).min(),
+        "Worst 12 months": rolling_year.min() if n >= 12 else np.nan,
+        "Best 12 months": rolling_year.max() if n >= 12 else np.nan,
+        "Worst month": r.min(),
+        "Final value of 1": (1 + r).prod(),
+        "Months": n,
     })
 
 
-def rolling_alpha_beta(returns: pd.Series, benchmark: pd.Series, rf: pd.Series,
-                       window: int = 60) -> pd.DataFrame:
-    """Alpha (annualised) and beta estimated on a moving window of `window` months."""
-    excess = returns - rf
-    bench_excess = benchmark - rf
-    beta = excess.rolling(window).cov(bench_excess) / bench_excess.rolling(window).var()
-    alpha = MONTHS_PER_YEAR * (excess.rolling(window).mean()
-                               - beta * bench_excess.rolling(window).mean())
-    return pd.DataFrame({"beta": beta, "alpha": alpha}).dropna()
+def newey_west(y: np.ndarray, x: np.ndarray, lags: int = 4) -> tuple[np.ndarray, np.ndarray]:
+    """OLS of y on a constant and x, with Newey-West standard errors (Bartlett weights).
 
-
-def asset_summary(returns: pd.DataFrame, weights: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFrame:
-    """Per holding: latest target weight, range of month-end weights, average return and volatility."""
-    return pd.DataFrame({
-        "Target (latest)": targets.iloc[-1],
-        "Lowest held": weights.min(),
-        "Highest held": weights.max(),
-        "Average return p.a.": MONTHS_PER_YEAR * returns.mean(),
-        "Volatility p.a.": np.sqrt(MONTHS_PER_YEAR) * returns.std(),
-    })
-
-
-def savings_plan(returns: pd.Series, initial: float, monthly: float,
-                 base_date: pd.Timestamp) -> pd.DataFrame:
-    """Value of an investment with a monthly savings plan, and the money paid in.
-
-    `initial` is invested on `base_date`. From the second month on, `monthly` is
-    paid in at the start of each month and earns that month's return.
+    Returns (coefficients, standard errors), each as [constant, slope].
     """
-    value, paid = float(initial), float(initial)
-    rows = {pd.Timestamp(base_date): (value, paid)}
-    for i, (month, r) in enumerate(returns.items()):
-        if i > 0:
-            value += monthly
-            paid += monthly
-        value *= 1 + r
-        rows[month] = (value, paid)
-    return pd.DataFrame.from_dict(rows, orient="index", columns=["value", "paid_in"])
+    X = np.column_stack([np.ones(len(x)), x])
+    b = np.linalg.lstsq(X, y, rcond=None)[0]
+    e = y - X @ b
+    n = len(y)
+    Xe = X * e[:, None]
+    S = Xe.T @ Xe / n
+    for lag in range(1, lags + 1):
+        G = Xe[lag:].T @ Xe[:-lag] / n
+        S = S + (1 - lag / (lags + 1)) * (G + G.T)
+    Q = np.linalg.inv(X.T @ X / n)
+    V = Q @ S @ Q / n
+    return b, np.sqrt(np.diag(V))
+
+
+def relative(returns: pd.Series, benchmark: pd.Series, rf: pd.Series) -> pd.Series:
+    """Measures of a strategy against a benchmark.
+
+    Alpha and beta come from regressing the strategy's return above the risk-free rate on the
+    benchmark's (alpha x 12, beta not annualised). The t-statistic of alpha uses Newey-West
+    standard errors (4 lags).
+
+    The information ratio is reported in both forms used in the course:
+    "Information ratio"  annualised mean return above the benchmark / tracking error (as in the notebook)
+    "Appraisal ratio"    alpha / annualised volatility of the regression residual
+    """
+    r = returns.dropna()
+    b = benchmark.reindex(r.index)
+    f = rf.reindex(r.index).fillna(0)
+    x, y = (b - f).to_numpy(), (r - f).to_numpy()
+    active = r - b
+    tracking_error = active.std() * np.sqrt(MONTHS_PER_YEAR)
+    if x.std() < 1e-12 or tracking_error < 1e-12:      # the benchmark against itself, or no variation
+        return pd.Series({"Alpha": 0.0, "Beta": 1.0, "Tracking error": tracking_error, "Information ratio": np.nan,
+                          "Appraisal ratio": np.nan, "Active return": active.mean() * MONTHS_PER_YEAR,
+                          "Alpha t-statistic": np.nan, "Alpha p-value": np.nan})
+    coefficients, errors = newey_west(y, x)
+    t = coefficients[0] / errors[0]
+    residual_risk = np.std(y - coefficients[0] - coefficients[1] * x, ddof=1) * np.sqrt(MONTHS_PER_YEAR)
+    return pd.Series({
+        "Alpha": coefficients[0] * MONTHS_PER_YEAR,
+        "Beta": coefficients[1],
+        "Tracking error": tracking_error,
+        "Information ratio": active.mean() * MONTHS_PER_YEAR / tracking_error,
+        "Appraisal ratio": coefficients[0] * MONTHS_PER_YEAR / residual_risk if residual_risk > 1e-12 else np.nan,
+        "Active return": active.mean() * MONTHS_PER_YEAR,
+        "Alpha t-statistic": t,
+        "Alpha p-value": math.erfc(abs(t) / math.sqrt(2)),          # two-sided, normal distribution
+    })
+
+
+def risk_class(volatility: float) -> int:
+    """Risk class 1 to 7 from yearly volatility, with the volatility bands of the EU risk indicator (SRRI)."""
+    return 1 + int(np.searchsorted([0.005, 0.02, 0.05, 0.10, 0.15, 0.25], volatility, side="right"))
 
 
 def period_return(returns: pd.Series | pd.DataFrame, first_month: str, last_month: str):
-    """Compound return from the start of `first_month` to the end of `last_month`.
-
-    Returns None if the window is not completely inside the sample.
-    """
+    """Compound return from the start of first_month to the end of last_month; None if not fully inside the sample."""
     months = returns.index.to_period("M")
     first, last = pd.Period(first_month, "M"), pd.Period(last_month, "M")
     if first < months[0] or last > months[-1]:
         return None
-    window = returns[(months >= first) & (months <= last)]
-    return (1 + window).prod() - 1
+    return (1 + returns[(months >= first) & (months <= last)]).prod() - 1
+
+
+def calendar_year_returns(returns: pd.Series | pd.DataFrame):
+    """Compounded return of each calendar year. A year at the edge of the sample can be incomplete."""
+    return (1 + returns).groupby(returns.index.year).prod() - 1
 
 
 def trailing_returns(returns: pd.DataFrame, years: list[int]) -> pd.DataFrame:
@@ -374,7 +269,7 @@ def trailing_returns(returns: pd.DataFrame, years: list[int]) -> pd.DataFrame:
 
 def drawdown_episode(returns: pd.Series) -> dict:
     """Peak, trough and recovery month of the largest drawdown (recovery None if not regained)."""
-    wealth = growth_of_one(returns, returns.index[0] - pd.offsets.MonthEnd(1))
+    wealth = growth_of_one(returns)
     losses = wealth / wealth.cummax() - 1
     trough = losses.idxmin()
     peak = wealth.loc[:trough].idxmax()
@@ -382,11 +277,6 @@ def drawdown_episode(returns: pd.Series) -> dict:
     recovered = after[after >= wealth.loc[peak]]
     return {"peak": peak, "trough": trough, "depth": losses.min(),
             "recovery": recovered.index[0] if len(recovered) else None}
-
-
-def calendar_year_returns(returns: pd.Series | pd.DataFrame):
-    """Compounded return of each calendar year. A year at the edge of the sample can be incomplete."""
-    return (1 + returns).groupby(returns.index.year).prod() - 1
 
 
 def longest_time_below_high(returns: pd.Series) -> int:
@@ -399,76 +289,155 @@ def longest_time_below_high(returns: pd.Series) -> int:
 
 
 # --------------------------------------------------------------------------
-# Trading, costs and robustness
+# One scenario: the rule, its benchmarks and everything the page shows
 # --------------------------------------------------------------------------
 
-def trading_summary(result: pd.DataFrame) -> dict:
-    """Turnover, trading costs and fees.
+def trading_summary(run: pd.DataFrame, without_costs: pd.DataFrame) -> dict:
+    """Trades, turnover and cost of one simulated period.
 
-    Turnover is one-way: the share of the portfolio sold and replaced per year.
-    Costs are charged on both sides, on what is sold and on what is bought.
-    cost_per_year and fee_per_year are the average return lost a year to each.
+    `without_costs` is the same simulation with a cost of zero; the trades are identical,
+    so the difference in compound growth is what trading cost a year.
     """
-    years = len(result) / MONTHS_PER_YEAR
-    after_costs = result.get("after_costs", result["net"])
+    years = len(run) / MONTHS_PER_YEAR
+    growth = lambda r: (1 + r).prod() ** (1 / years) - 1
+    trades = run["traded"] > 0
     return {
-        "turnover_per_year": result["traded"].sum() / 2 / years,
-        "cost_per_year": MONTHS_PER_YEAR * (result["gross"].mean() - after_costs.mean()),
-        "fee_per_year": MONTHS_PER_YEAR * (after_costs.mean() - result["net"].mean()),
-        "trades": int((result["traded"] > 1e-12).sum()),
+        "trades": int(trades.sum()),
+        "trades_per_year": trades.sum() / years,
+        "turnover_per_year": run["traded"].sum() / years,          # bought plus sold, share of the portfolio
+        "cost_per_year": growth(without_costs["net"]) - growth(run["net"]),
+        "average_equity_share": run["equity_share"].mean(),
+        "lowest_equity_share": run["equity_share"].min(),
+        "highest_equity_share": run["equity_share"].max(),
+        "share_of_months_trend_down": run["trend_down"].mean(),
     }
 
 
-def breakeven_cost_bps(result: pd.DataFrame, comparison: pd.Series, fee_annual: float = 0.0,
-                       upper_bps: float = 1000.0) -> float | None:
-    """Cost level at which the strategy's final value falls to that of `comparison`.
+def evaluate_scenario(returns: pd.DataFrame, *, base: float = 1.0, months: int = strategy.TREND_MONTHS,
+                      risk_off: float = strategy.RISK_OFF_FACTOR, band: float = strategy.TOLERANCE_BAND,
+                      cost_bps: float = strategy.COST_BPS, static_share: float = strategy.STATIC_EQUITY_SHARE,
+                      first_month: str = strategy.FIRST_MONTH, last_month: str = strategy.LAST_MONTH) -> dict:
+    """Run the rule for one set of assumptions and collect the results for the chosen period.
 
-    `comparison` holds the monthly returns of the alternative, for example the
-    benchmark, or the same assets bought once and never rebalanced.
-    Returns None if the strategy is behind even without costs, and infinity if
-    it is still ahead at `upper_bps`.
+    base            base equity share (1.0 = 100%), the share held while the trend is up
+    months          length of the trend filter in months
+    risk_off        share of the base weight kept while the trend is down (0.5 = halved)
+    band, cost_bps  tolerance band (0.05 = 5 percentage points) and trading cost in basis points
+    static_share    equity share of the static benchmark mix
     """
-    comparison_value = (1 + comparison).prod()
+    rule = dict(base=base, months=months, risk_off=risk_off, band=band)
+    simulation = run_rule(returns, cost_bps=cost_bps, **rule)
+    run = window(simulation, first_month, last_month)
+    free = window(run_rule(returns, cost_bps=0, **rule), first_month, last_month)
+    static = window(run_static(returns, static_share, band, cost_bps), first_month, last_month)
+    if len(run) < 12:
+        raise ValueError("The period needs at least 12 months.")
+    rf = returns["risk_free"].reindex(run.index)
+    series = {"strategy": run["net"], "static": static["net"], "market": returns["equity"].reindex(run.index)}
+    return {
+        "run": run, "static_run": static, "series": pd.DataFrame(series), "rf": rf,
+        "metrics": {name: performance(r, rf) for name, r in series.items()},
+        "metrics_before_costs": performance(free["net"], rf),
+        # relative[benchmark][portfolio]: every portfolio measured against each of the two benchmarks
+        "relative": {bench: {name: relative(r, series[bench], rf) for name, r in series.items()}
+                     for bench in ("static", "market")},
+        "trading": trading_summary(run, free),
+        "simulation": {"start": simulation.index[0], "trades": int((simulation["traded"] > 0).sum()),
+                       "turnover_per_year": simulation["traded"].sum() / (len(simulation) / MONTHS_PER_YEAR)},
+        "rf_average": MONTHS_PER_YEAR * rf.mean(),
+    }
 
-    def final_value(cost_bps: float) -> float:
-        return (1 + net_returns(result, cost_bps, fee_annual)).prod()
 
-    if final_value(0.0) <= comparison_value:
-        return None
-    if final_value(upper_bps) > comparison_value:
-        return np.inf
-    low, high = 0.0, upper_bps
-    for _ in range(50):                               # halve the interval until it is tiny
-        middle = (low + high) / 2
-        if final_value(middle) > comparison_value:
-            low = middle
-        else:
-            high = middle
-    return (low + high) / 2
+def life_stage_blocks(returns: pd.DataFrame, *, months: int = strategy.TREND_MONTHS,
+                      risk_off: float = strategy.RISK_OFF_FACTOR, band: float = strategy.TOLERANCE_BAND,
+                      cost_bps: float = strategy.COST_BPS, static_share: float = strategy.STATIC_EQUITY_SHARE,
+                      glide_path: list[tuple[float, float]] | None = None) -> Blocks:
+    """The return series the savings-plan calculations mix by age, over the prospectus sample.
+
+    One series per point of the glide path (the rule run with that base equity share), plus
+    100% equities and the static mix.
+    """
+    path = strategy.GLIDE_PATH if glide_path is None else glide_path
+    blocks, shares = {}, {}
+    for _, base in path:
+        key = block_name(base)
+        if key in blocks:
+            continue
+        run = window(run_rule(returns, base=base, months=months, risk_off=risk_off, band=band, cost_bps=cost_bps),
+                     strategy.FIRST_MONTH, strategy.LAST_MONTH)
+        blocks[key], shares[key] = run["net"], float(run["equity_share"].mean())
+    static = window(run_static(returns, static_share, band, cost_bps), strategy.FIRST_MONTH, strategy.LAST_MONTH)
+    blocks["equity"], shares["equity"] = window(returns["equity"], strategy.FIRST_MONTH, strategy.LAST_MONTH), 1.0
+    blocks["static"], shares["static"] = static["net"], static_share
+    held = {**shares, "static": float(static["equity_share"].mean())}
+    return Blocks(pd.DataFrame(blocks).dropna(), shares, fund_costs(shares), held, fund_costs(held))
 
 
-def sensitivity_grid(returns: pd.DataFrame, target_weights: pd.DataFrame, rf: pd.Series,
-                     benchmark: pd.Series, costs_bps: list[float], fee_annual: float = 0.0) -> pd.DataFrame:
-    """Performance measures for every combination of rebalancing frequency and cost level."""
+class Blocks(NamedTuple):
+    """Return series for the savings plan, with the equity share and yearly fund cost of each.
+
+    shares / fees            the static mix counts with its target equity share (used by the simulation)
+    held_shares / held_fees  the static mix counts with the share it held on average, a little above
+                             the target because equities drift up inside the band (used by the crash test)
+    """
+    returns: pd.DataFrame
+    shares: dict[str, float]
+    fees: dict[str, float]
+    held_shares: dict[str, float]
+    held_fees: dict[str, float]
+
+
+def fund_costs(shares: dict[str, float]) -> dict[str, float]:
+    """Yearly fund cost of each series: the equity and the defensive fee, weighted with the equity share."""
+    return {key: share * strategy.FEE_EQUITY + (1 - share) * strategy.FEE_DEFENSIVE for key, share in shares.items()}
+
+
+def block_name(base: float) -> str:
+    """Name of the rule run with one base equity share, e.g. 'rule_90'."""
+    return f"rule_{round(base * 100):d}"
+
+
+def stress_table(series: pd.DataFrame, equity_share: pd.Series, periods: dict[str, tuple[str, str]]) -> pd.DataFrame:
+    """Compound return of every column of `series` over each period, and the strategy's average equity share."""
     rows = {}
-    for name, months in REBALANCE_MONTHS.items():
-        result, _ = run_backtest(returns, target_weights, rf, months)
-        for cost in costs_bps:
-            rows[(name, cost)] = performance_metrics(net_returns(result, cost, fee_annual), benchmark, rf)
+    for name, (first, last) in periods.items():
+        values = period_return(series, first, last)
+        if values is None:
+            continue
+        rows[name] = {**values.to_dict(), "equity_share": window(equity_share, first, last).mean(),
+                      "months": len(window(series, first, last)), "first": first, "last": last}
+    return pd.DataFrame(rows).T
+
+
+def parameter_grid(returns: pd.DataFrame, *, base: float, band: float, cost_bps: float, months_list: list[int],
+                   risk_off_list: list[float], first_month: str, last_month: str) -> pd.DataFrame:
+    """Key figures of the rule for every combination of filter length and risk-off factor."""
+    rows = {}
+    for months in months_list:
+        for risk_off in risk_off_list:
+            run = window(run_rule(returns, base=base, months=months, risk_off=risk_off, band=band, cost_bps=cost_bps),
+                         first_month, last_month)
+            rf = returns["risk_free"].reindex(run.index)
+            stats = performance(run["net"], rf)
+            rows[(months, risk_off)] = {"Compound growth": stats["Compound growth"], "Volatility": stats["Volatility"],
+                                        "Sharpe ratio": stats["Sharpe ratio"],
+                                        "Maximum drawdown": stats["Maximum drawdown"],
+                                        "Trades": int((run["traded"] > 0).sum()),
+                                        "Average equity share": run["equity_share"].mean()}
     grid = pd.DataFrame(rows).T
-    grid.index.names = ["rebalancing", "cost_bps"]
+    grid.index.names = ["months", "risk_off"]
     return grid
 
 
-def leave_one_out(monthly: pd.DataFrame, target_weights, **scenario) -> pd.DataFrame:
-    """Performance measures of the strategy with one asset removed at a time.
-
-    Takes the same arguments as `evaluate_scenario`. One row per removed asset:
-    it shows how much the result depends on a single holding.
-    """
+def variation(returns: pd.DataFrame, name: str, values: list, *, first_month: str, last_month: str,
+              **rule) -> pd.DataFrame:
+    """Key figures of the rule when one setting (`name`: cost_bps, lag, band, ...) takes each of `values`."""
     rows = {}
-    for asset in scenario["assets"]:
-        others = [name for name in scenario["assets"] if name != asset]
-        rows[asset] = evaluate_scenario(monthly, target_weights,
-                                        **{**scenario, "assets": others})["metrics"]
+    for value in values:
+        run = window(run_rule(returns, **{**rule, name: value}), first_month, last_month)
+        rf = returns["risk_free"].reindex(run.index)
+        stats = performance(run["net"], rf)
+        rows[value] = {"Compound growth": stats["Compound growth"], "Volatility": stats["Volatility"],
+                       "Sharpe ratio": stats["Sharpe ratio"], "Maximum drawdown": stats["Maximum drawdown"],
+                       "Trades": int((run["traded"] > 0).sum()), "Turnover": run["traded"].sum() / (len(run) / 12)}
     return pd.DataFrame(rows).T
