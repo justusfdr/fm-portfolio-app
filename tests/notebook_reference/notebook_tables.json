@@ -1,0 +1,830 @@
+{
+ "sample": {
+  "first_month": "2006-10-31",
+  "last_month": "2026-10-31",
+  "months": 241,
+  "simulation_start": "2006-01-31"
+ },
+ "rule": {
+  "base": 1.0,
+  "risk_off": 0.5,
+  "sleeve": "Euro: Bund 10J & 2J DE+Gold",
+  "band": 0.05,
+  "cost": 0.001,
+  "trend_months": 10
+ },
+ "glide_path": [
+  [
+   50,
+   "T100"
+  ],
+  [
+   60,
+   "T90"
+  ],
+  [
+   65,
+   "T80"
+  ]
+ ],
+ "measures": {
+  "Gewählte Strategie (Filter, Basis 100 %)": {
+   "Ø Rendite p.a.": 0.09834644490555464,
+   "CAGR": 0.09674709511456236,
+   "Vola p.a.": 0.10637485631863595,
+   "Sharpe": 0.8159692290997608,
+   "MaxDD": -0.25039945988981804,
+   "Worst 12M": -0.17927404609991082,
+   "Ø Stressmonat": -0.04029785807859983,
+   "2022": -0.17127517754658106,
+   "Schlechtestes 5J-Fenster p.a.": 0.0251743937656721,
+   "Anteil 5J-Fenster < 0": 0.0,
+   "Schlechtestes 10J-Fenster p.a.": 0.07102066892044556,
+   "Alpha p.a.": 0.023166884898121045,
+   "Beta (nicht annualisiert)": 0.7305894281105101,
+   "Tracking Error": 0.052658164545240846,
+   "Information Ratio": -0.005655566785253083
+  },
+  "Vol-Target 10 % (24M, ohne Trend)": {
+   "Ø Rendite p.a.": 0.06962374682650692,
+   "CAGR": 0.06581821700696122,
+   "Vola p.a.": 0.10669596614963393,
+   "Sharpe": 0.5443121565197685,
+   "MaxDD": -0.36661160131552084,
+   "Worst 12M": -0.27222977633306,
+   "Ø Stressmonat": -0.04622451178641032,
+   "2022": -0.1336044751505029,
+   "Schlechtestes 5J-Fenster p.a.": -0.031636022503626404,
+   "Anteil 5J-Fenster < 0": 0.07692307692307693,
+   "Schlechtestes 10J-Fenster p.a.": 0.04706025171179462,
+   "Alpha p.a.": -0.007278645334253108,
+   "Beta (nicht annualisiert)": 0.7503701737273746,
+   "Tracking Error": 0.04625218882261577,
+   "Information Ratio": -0.6274407889477466
+  },
+  "Statisch 75/25": {
+   "Ø Rendite p.a.": 0.08155441368455603,
+   "CAGR": 0.07897608594270933,
+   "Vola p.a.": 0.10299412029772392,
+   "Sharpe": 0.6797143184732234,
+   "MaxDD": -0.35866855755914906,
+   "Worst 12M": -0.27196347851080493,
+   "Ø Stressmonat": -0.043044052719462385,
+   "2022": -0.12135722173886898,
+   "Schlechtestes 5J-Fenster p.a.": -0.005459922766242187,
+   "Anteil 5J-Fenster < 0": 0.01098901098901099,
+   "Schlechtestes 10J-Fenster p.a.": 0.05515518353493576,
+   "Alpha p.a.": 0.004324166661786287,
+   "Beta (nicht annualisiert)": 0.7541344485072156,
+   "Tracking Error": 0.03484079910036973,
+   "Information Ratio": -0.4905123713764561
+  },
+  "Benchmark: 100 % MSCI World TR*": {
+   "Ø Rendite p.a.": 0.09864425667192908,
+   "CAGR": 0.09309457081550887,
+   "Vola p.a.": 0.13622890826352785,
+   "Sharpe": 0.6393387599040732,
+   "MaxDD": -0.4889549180887104,
+   "Worst 12M": -0.3816709065346344,
+   "Ø Stressmonat": -0.058125349346680434,
+   "2022": -0.1269308671851339,
+   "Schlechtestes 5J-Fenster p.a.": -0.03696402954384803,
+   "Anteil 5J-Fenster < 0": 0.07692307692307693,
+   "Schlechtestes 10J-Fenster p.a.": 0.0535747438040024,
+   "Alpha p.a.": -1.0727362771426013e-17,
+   "Beta (nicht annualisiert)": 1.0,
+   "Tracking Error": 0.0,
+   "Information Ratio": null
+  }
+ },
+ "alpha": {
+  "gegen 100 % MSCI World": {
+   "Alpha p.a.": 0.023166884898121045,
+   "t (Newey-West)": 2.106783389234548,
+   "p-Wert (zweiseitig)": 0.035136359983322096,
+   "t (einfaches OLS)": 2.7124243450495897,
+   "Beta": 0.7305894281105101,
+   "Standardfehler Beta": 0.0434607674881736,
+   "Aktive Rendite p.a.": -0.00029781176637445563,
+   "t (aktive Rendite)": -0.025345101424555972
+  },
+  "gegen statisch 75/25": {
+   "Alpha p.a.": 0.01850465555069132,
+   "t (Newey-West)": 2.0025550790841895,
+   "p-Wert (zweiseitig)": 0.04522506556998862,
+   "t (einfaches OLS)": 2.349443328951019,
+   "Beta": 0.9755362371415647,
+   "Standardfehler Beta": 0.04982772048303766,
+   "Aktive Rendite p.a.": 0.0167920312209986,
+   "t (aktive Rendite)": 2.1709942640825766
+  }
+ },
+ "grid": {
+  "SMA 6 M, Faktor 0.5, Basis 90%": {
+   "Ø Aktienquote": 0.786457717174795,
+   "Risk-off-Anteil": 0.26141078838174275,
+   "CAGR": 0.08466744029042883,
+   "Vola": 0.09523458076362983,
+   "Sharpe": 0.7827191048758705,
+   "MaxDD": -0.24404902999234046,
+   "Umschichtungen": 48.0,
+   "Umsatz p.a.": 1.9066431231696646
+  },
+  "SMA 6 M, Faktor 0.5, Basis 100%": {
+   "Ø Aktienquote": 0.8677317328191477,
+   "Risk-off-Anteil": 0.26141078838174275,
+   "CAGR": 0.0905333605756724,
+   "Vola": 0.1048918889400212,
+   "Sharpe": 0.7716981753716318,
+   "MaxDD": -0.2825246803849487,
+   "Umschichtungen": 48.0,
+   "Umsatz p.a.": 2.1095850883672953
+  },
+  "SMA 6 M, Faktor 0, Basis 90%": {
+   "Ø Aktienquote": 0.6703597296136757,
+   "Risk-off-Anteil": 0.26141078838174275,
+   "CAGR": 0.07928879444936632,
+   "Vola": 0.0888742402796918,
+   "Sharpe": 0.7758567605091594,
+   "MaxDD": -0.24640710305259095,
+   "Umschichtungen": 44.0,
+   "Umsatz p.a.": 3.810119757234116
+  },
+  "SMA 6 M, Faktor 0, Basis 100%": {
+   "Ø Aktienquote": 0.7385892116182573,
+   "Risk-off-Anteil": 0.26141078838174275,
+   "CAGR": 0.08468157059103487,
+   "Vola": 0.09706950511656535,
+   "Sharpe": 0.769942171850527,
+   "MaxDD": -0.2595245522844549,
+   "Umschichtungen": 44.0,
+   "Umsatz p.a.": 4.224
+  },
+  "SMA 8 M, Faktor 0.5, Basis 90%": {
+   "Ø Aktienquote": 0.7929145359956316,
+   "Risk-off-Anteil": 0.25311203319502074,
+   "CAGR": 0.091584653390268,
+   "Vola": 0.09507705972375795,
+   "Sharpe": 0.8509567323151244,
+   "MaxDD": -0.21053287296656853,
+   "Umschichtungen": 39.0,
+   "Umsatz p.a.": 1.5688929562149458
+  },
+  "SMA 8 M, Faktor 0.5, Basis 100%": {
+   "Ø Aktienquote": 0.8717154258821721,
+   "Risk-off-Anteil": 0.25311203319502074,
+   "CAGR": 0.09794220827111699,
+   "Vola": 0.10438585204418883,
+   "Sharpe": 0.8399798081760819,
+   "MaxDD": -0.24699321158953735,
+   "Umschichtungen": 39.0,
+   "Umsatz p.a.": 1.7317182756376912
+  },
+  "SMA 8 M, Faktor 0, Basis 90%": {
+   "Ø Aktienquote": 0.6807109424062878,
+   "Risk-off-Anteil": 0.25311203319502074,
+   "CAGR": 0.09282035077832229,
+   "Vola": 0.08727599092349356,
+   "Sharpe": 0.9318976392545152,
+   "MaxDD": -0.23476778042900348,
+   "Umschichtungen": 36.0,
+   "Umsatz p.a.": 3.120698595572065
+  },
+  "SMA 8 M, Faktor 0, Basis 100%": {
+   "Ø Aktienquote": 0.7468879668049793,
+   "Risk-off-Anteil": 0.25311203319502074,
+   "CAGR": 0.09948025862437015,
+   "Vola": 0.0950631392745659,
+   "Sharpe": 0.9273785862196885,
+   "MaxDD": -0.24648730517682538,
+   "Umschichtungen": 36.0,
+   "Umsatz p.a.": 3.4560000000000004
+  },
+  "SMA 10 M, Faktor 0.5, Basis 90%": {
+   "Ø Aktienquote": 0.808530207167595,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09050467398899986,
+   "Vola": 0.09683181919969469,
+   "Sharpe": 0.8270126026548852,
+   "MaxDD": -0.2142092009061891,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.3071551810904085
+  },
+  "SMA 10 M, Faktor 0.5, Basis 100%": {
+   "Ø Aktienquote": 0.8885722541029962,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09674709511456236,
+   "Vola": 0.10637485631863595,
+   "Sharpe": 0.8159692290997608,
+   "MaxDD": -0.25039945988981804,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.442367064902556
+  },
+  "SMA 10 M, Faktor 0, Basis 90%": {
+   "Ø Aktienquote": 0.7110060564411842,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09064113782188987,
+   "Vola": 0.08957552267483955,
+   "Sharpe": 0.8878354724431163,
+   "MaxDD": -0.20951877110987205,
+   "Umschichtungen": 30.0,
+   "Umsatz p.a.": 2.6011008254811547
+  },
+  "SMA 10 M, Faktor 0, Basis 100%": {
+   "Ø Aktienquote": 0.7800829875518672,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09705833943314834,
+   "Vola": 0.09772790037070113,
+   "Sharpe": 0.8820266668175397,
+   "MaxDD": -0.2194571819306108,
+   "Umschichtungen": 30.0,
+   "Umsatz p.a.": 2.8800000000000003
+  },
+  "SMA 12 M, Faktor 0.5, Basis 90%": {
+   "Ø Aktienquote": 0.8209764770840616,
+   "Risk-off-Anteil": 0.1950207468879668,
+   "CAGR": 0.09267368589512981,
+   "Vola": 0.09742300528594688,
+   "Sharpe": 0.8431338278345806,
+   "MaxDD": -0.2142551479975583,
+   "Umschichtungen": 27.0,
+   "Umsatz p.a.": 1.0507802124764076
+  },
+  "SMA 12 M, Faktor 0.5, Basis 100%": {
+   "Ø Aktienquote": 0.9012620052941127,
+   "Risk-off-Anteil": 0.1950207468879668,
+   "CAGR": 0.09907459218331205,
+   "Vola": 0.10694222124202113,
+   "Sharpe": 0.8321887489858704,
+   "MaxDD": -0.25039945988981804,
+   "Umschichtungen": 27.0,
+   "Umsatz p.a.": 1.1568300908124531
+  },
+  "SMA 12 M, Faktor 0, Basis 90%": {
+   "Ø Aktienquote": 0.7344165290518652,
+   "Risk-off-Anteil": 0.1950207468879668,
+   "CAGR": 0.09480368837662634,
+   "Vola": 0.09010685304339187,
+   "Sharpe": 0.9257341299402667,
+   "MaxDD": -0.21687956542721976,
+   "Umschichtungen": 24.0,
+   "Umsatz p.a.": 2.0830964625124255
+  },
+  "SMA 12 M, Faktor 0, Basis 100%": {
+   "Ø Aktienquote": 0.8049792531120332,
+   "Risk-off-Anteil": 0.1950207468879668,
+   "CAGR": 0.10162195112292682,
+   "Vola": 0.09824539230355737,
+   "Sharpe": 0.9205005761014384,
+   "MaxDD": -0.22730044691270712,
+   "Umschichtungen": 24.0,
+   "Umsatz p.a.": 2.3040000000000003
+  }
+ },
+ "costs": {
+  "0 bp": {
+   "Ø Aktienquote": 0.8885722541029962,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09827713140431094,
+   "Vola": 0.10631148749173477,
+   "Sharpe": 0.8295991382945999,
+   "MaxDD": -0.2494575094575141,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.442367064902556,
+   "Kosten p.a. (CAGR-Verlust gegen 0 bp)": 0.0
+  },
+  "10 bp": {
+   "Ø Aktienquote": 0.8885722541029962,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09674709511456236,
+   "Vola": 0.10637485631863595,
+   "Sharpe": 0.8159692290997608,
+   "MaxDD": -0.25039945988981804,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.442367064902556,
+   "Kosten p.a. (CAGR-Verlust gegen 0 bp)": 0.0015300362897485709
+  },
+  "25 bp": {
+   "Ø Aktienquote": 0.8885722541029962,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.094453235015318,
+   "Vola": 0.10649114431906424,
+   "Sharpe": 0.7953961494682137,
+   "MaxDD": -0.2518116240329119,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.442367064902556,
+   "Kosten p.a. (CAGR-Verlust gegen 0 bp)": 0.0038238963889929423
+  },
+  "50 bp": {
+   "Ø Aktienquote": 0.8885722541029962,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09063332244398525,
+   "Vola": 0.10674136678024214,
+   "Sharpe": 0.7608050779500295,
+   "MaxDD": -0.2541632008451804,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.442367064902556,
+   "Kosten p.a. (CAGR-Verlust gegen 0 bp)": 0.007643808960325682
+  }
+ },
+ "lag": {
+  "Lag 0 (Look-ahead, nicht umsetzbar)": {
+   "Ø Aktienquote": 0.8877749100819997,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.1332768683027059,
+   "Vola": 0.10218199785724683,
+   "Sharpe": 1.1679967429058833,
+   "MaxDD": -0.22584603984740148,
+   "Umschichtungen": 35.0,
+   "Umsatz p.a.": 1.4749507873458625
+  },
+  "Lag 1 (gewählt: Signal vom Vormonatsende)": {
+   "Ø Aktienquote": 0.8885722541029962,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.09674709511456236,
+   "Vola": 0.10637485631863595,
+   "Sharpe": 0.8159692290997608,
+   "MaxDD": -0.25039945988981804,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.442367064902556
+  },
+  "Lag 2 (Signal zwei Monate alt)": {
+   "Ø Aktienquote": 0.8904813316131313,
+   "Risk-off-Anteil": 0.21991701244813278,
+   "CAGR": 0.0917082779961298,
+   "Vola": 0.11197881698732365,
+   "Sharpe": 0.7395012705041402,
+   "MaxDD": -0.2549643638042839,
+   "Umschichtungen": 33.0,
+   "Umsatz p.a.": 1.437444923552122
+  }
+ },
+ "stress": {
+  "Finanzkrise 2008 (Jan-Dez)": {
+   "Strategie": -0.15591302958576725,
+   "100 % Aktien": -0.3816709065346344,
+   "Statisch 75/25": -0.27196347851080493,
+   "Strategie minus 100 % Aktien (pp)": 22.575787694886717,
+   "Ø Aktienquote Strategie": 0.4917183447738718,
+   "Monate": 12.0
+  },
+  "Euro-Krise 2011 (Jul-Sep)": {
+   "Strategie": -0.020917199211286652,
+   "100 % Aktien": -0.11146248192064423,
+   "Statisch 75/25": -0.06429776808399579,
+   "Strategie minus 100 % Aktien (pp)": 9.054528270935759,
+   "Ø Aktienquote Strategie": 0.4858935519132672,
+   "Monate": 3.0
+  },
+  "Kursrutsch 2015/16 (Aug 2015-Feb 2016)": {
+   "Strategie": -0.09182820050153806,
+   "100 % Aktien": -0.11196703598131652,
+   "Statisch 75/25": -0.07922275944949164,
+   "Strategie minus 100 % Aktien (pp)": 2.013883547977846,
+   "Ø Aktienquote Strategie": 0.7103883386769853,
+   "Monate": 7.0
+  },
+  "Corona 2020 (Feb-Mar)": {
+   "Strategie": -0.14277843659187994,
+   "100 % Aktien": -0.20618660559374424,
+   "Statisch 75/25": -0.15832835565063996,
+   "Strategie minus 100 % Aktien (pp)": 6.3408169001864305,
+   "Ø Aktienquote Strategie": 0.75,
+   "Monate": 2.0
+  },
+  "Zins- und Inflationsschock 2022 (Jan-Dez)": {
+   "Strategie": -0.17127517754658106,
+   "100 % Aktien": -0.1269308671851339,
+   "Statisch 75/25": -0.12135722173886898,
+   "Strategie minus 100 % Aktien (pp)": -4.434431036144715,
+   "Ø Aktienquote Strategie": 0.7487314107763291,
+   "Monate": 12.0
+  },
+  "Zollschock 2025 (Feb-Apr)": {
+   "Strategie": -0.10117870553620989,
+   "100 % Aktien": -0.12562365121451546,
+   "Statisch 75/25": -0.09616450999701065,
+   "Strategie minus 100 % Aktien (pp)": 2.4444945678305574,
+   "Ø Aktienquote Strategie": 0.8333333333333334,
+   "Monate": 3.0
+  },
+  "Erholung 2009 (Mar-Dez)": {
+   "Strategie": 0.2876504485063258,
+   "100 % Aktien": 0.3995264733993549,
+   "Statisch 75/25": 0.2966879981454149,
+   "Strategie minus 100 % Aktien (pp)": -11.187602489302906,
+   "Ø Aktienquote Strategie": 0.8081732539048995,
+   "Monate": 10.0
+  },
+  "Erholung 2020 (Apr-Dez)": {
+   "Strategie": 0.18066904966704378,
+   "100 % Aktien": 0.32119753389349004,
+   "Statisch 75/25": 0.23756746274708118,
+   "Strategie minus 100 % Aktien (pp)": -14.052848422644626,
+   "Ø Aktienquote Strategie": 0.7723425025258086,
+   "Monate": 9.0
+  }
+ },
+ "risk": {
+  "Filter, Basis 100 % (bis Alter 50)": {
+   "Vola p.a.": 0.10637485631863595,
+   "Risikoklasse (SRRI-Näherung)": 5.0,
+   "Max. Verlust vom Höchststand": -0.25039945988981804,
+   "Schlechtestes 12-Monats-Ergebnis": -0.17927404609991082,
+   "Ergebnis 2022": -0.17127517754658106
+  },
+  "Filter, Basis 90 % (Alter 60)": {
+   "Vola p.a.": 0.09683181919969469,
+   "Risikoklasse (SRRI-Näherung)": 4.0,
+   "Max. Verlust vom Höchststand": -0.2142092009061891,
+   "Schlechtestes 12-Monats-Ergebnis": -0.16481426276430877,
+   "Ergebnis 2022": -0.16481426276430877
+  },
+  "Filter, Basis 80 % (ab Alter 65)": {
+   "Vola p.a.": 0.086513197621919,
+   "Risikoklasse (SRRI-Näherung)": 4.0,
+   "Max. Verlust vom Höchststand": -0.17664462321421215,
+   "Schlechtestes 12-Monats-Ergebnis": -0.15722256982504823,
+   "Ergebnis 2022": -0.15722256982504823
+  },
+  "100 % MSCI World": {
+   "Vola p.a.": 0.13622890826352785,
+   "Risikoklasse (SRRI-Näherung)": 5.0,
+   "Max. Verlust vom Höchststand": -0.4889549180887104,
+   "Schlechtestes 12-Monats-Ergebnis": -0.3816709065346344,
+   "Ergebnis 2022": -0.1269308671851339
+  },
+  "Statisch 75/25": {
+   "Vola p.a.": 0.10299412029772392,
+   "Risikoklasse (SRRI-Näherung)": 5.0,
+   "Max. Verlust vom Höchststand": -0.35866855755914906,
+   "Schlechtestes 12-Monats-Ergebnis": -0.27196347851080493,
+   "Ergebnis 2022": -0.12135722173886898
+  }
+ },
+ "trading": {
+  "Umschichtungen": 33,
+  "Umsatz p.a.": 1.442367064902556
+ },
+ "shares": {
+  "T100": 0.8885722541029962,
+  "T90": 0.808530207167595,
+  "T80": 0.7216546700182168,
+  "100 % Aktien": 1.0,
+  "Statisch 75/25": 0.75
+ },
+ "fees": {
+  "T100": 0.0019442861270514982,
+  "T90": 0.0019042651035837976,
+  "T80": 0.0018608273350091086,
+  "100 % Aktien": 0.002,
+  "Statisch 75/25": 0.001875
+ },
+ "bond_return": 0.03668204439027645,
+ "curve_date": "2026-11-24",
+ "plan_defaults": {
+  "paths": 2000,
+  "seed": 7,
+  "block": 12,
+  "inflation": 0.02,
+  "risk_premium": 0.04
+ },
+ "plans": {
+  "A|Strategie (Lebenszyklus)|fwd": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 468420.00900711067,
+   "Vermögen real Median (€)": 212142.93236030237,
+   "Vermögen real P10 (€)": 112693.12668995092,
+   "Vermögen real P90 (€)": 407749.2875277193,
+   "Wkt. real unter Einzahlungen": 0.01,
+   "Sichere Entnahmerate": 0.05423421306291802,
+   "Rente pro Monat real, Median-Kapital (€)": 958.7837494517371,
+   "Rente pro Monat real, P10-Kapital (€)": 509.318586969101,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2117.0325476188013
+  },
+  "A|Strategie (Lebenszyklus)|hist": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 872353.628000231,
+   "Vermögen real Median (€)": 395080.59677337157,
+   "Vermögen real P10 (€)": 200976.6330938931,
+   "Vermögen real P90 (€)": 784042.8984645904,
+   "Wkt. real unter Einzahlungen": 0.0,
+   "Sichere Entnahmerate": 0.06317149793301054,
+   "Rente pro Monat real, Median-Kapital (€)": 2079.8194252034677,
+   "Rente pro Monat real, P10-Kapital (€)": 1057.9995801728571,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 4592.323784005903
+  },
+  "A|Strategie ohne Absenkung|fwd": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 481358.0473346515,
+   "Vermögen real Median (€)": 218002.44591014483,
+   "Vermögen real P10 (€)": 113462.72463721641,
+   "Vermögen real P90 (€)": 438744.2793599131,
+   "Wkt. real unter Einzahlungen": 0.0115,
+   "Sichere Entnahmerate": 0.05313410331922716,
+   "Rente pro Monat real, Median-Kapital (€)": 965.2803737361555,
+   "Rente pro Monat real, P10-Kapital (€)": 502.3950111462398,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2131.377351718401
+  },
+  "A|Strategie ohne Absenkung|hist": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 932590.2854318408,
+   "Vermögen real Median (€)": 422361.20156694413,
+   "Vermögen real P10 (€)": 209076.8427143082,
+   "Vermögen real P90 (€)": 877321.0299420503,
+   "Wkt. real unter Einzahlungen": 0.0,
+   "Sichere Entnahmerate": 0.06514447058736086,
+   "Rente pro Monat real, Median-Kapital (€)": 2292.8747393933486,
+   "Rente pro Monat real, P10-Kapital (€)": 1135.0166858917103,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 5062.7583682810855
+  },
+  "A|100 % Aktien|fwd": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 567278.1161654966,
+   "Vermögen real Median (€)": 256914.82155569037,
+   "Vermögen real P10 (€)": 105205.95076549955,
+   "Vermögen real P90 (€)": 625202.8581435262,
+   "Wkt. real unter Einzahlungen": 0.029,
+   "Sichere Entnahmerate": 0.047848762343084335,
+   "Rente pro Monat real, Median-Kapital (€)": 1024.4213532528458,
+   "Rente pro Monat real, P10-Kapital (€)": 419.49787793805166,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2261.9629802362865
+  },
+  "A|100 % Aktien|hist": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 872104.5021084876,
+   "Vermögen real Median (€)": 394967.77004482655,
+   "Vermögen real P10 (€)": 155809.07792092476,
+   "Vermögen real P90 (€)": 995653.7037855921,
+   "Wkt. real unter Einzahlungen": 0.0075,
+   "Sichere Entnahmerate": 0.05507839764456889,
+   "Rente pro Monat real, Median-Kapital (€)": 1812.8493246098003,
+   "Rente pro Monat real, P10-Kapital (€)": 715.1428625301928,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 4002.8432128958375
+  },
+  "A|Statisch 75/25|fwd": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 434848.6950815688,
+   "Vermögen real Median (€)": 196938.8060582498,
+   "Vermögen real P10 (€)": 102044.75864458011,
+   "Vermögen real P90 (€)": 377420.3750507638,
+   "Wkt. real unter Einzahlungen": 0.0155,
+   "Sichere Entnahmerate": 0.05097104074826959,
+   "Rente pro Monat real, Median-Kapital (€)": 836.514659042551,
+   "Rente pro Monat real, P10-Kapital (€)": 433.44396258501905,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 1847.0575463612083
+  },
+  "A|Statisch 75/25|hist": {
+   "Einzahlungen gesamt (€)": 96000.0,
+   "Letzte Monatsrate (€)": 200.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 603392.2227278068,
+   "Vermögen real Median (€)": 273270.55427073885,
+   "Vermögen real P10 (€)": 138428.54346633848,
+   "Vermögen real P90 (€)": 535807.8382220676,
+   "Wkt. real unter Einzahlungen": 0.0055,
+   "Sichere Entnahmerate": 0.056706295404205874,
+   "Rente pro Monat real, Median-Kapital (€)": 1291.3467313122992,
+   "Rente pro Monat real, P10-Kapital (€)": 654.1474898480119,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2851.34480221695
+  },
+  "B|Strategie (Lebenszyklus)|fwd": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 737000.3690838167,
+   "Vermögen real Median (€)": 333780.4031460419,
+   "Vermögen real P10 (€)": 190017.72922751153,
+   "Vermögen real P90 (€)": 613967.9274554232,
+   "Wkt. real unter Einzahlungen": 0.011,
+   "Sichere Entnahmerate": 0.05423421306291802,
+   "Rente pro Monat real, Median-Kapital (€)": 1508.5264583707592,
+   "Rente pro Monat real, P10-Kapital (€)": 858.7885010547271,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 3330.886253695078
+  },
+  "B|Strategie (Lebenszyklus)|hist": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 1287912.7429993327,
+   "Vermögen real Median (€)": 583283.3368993241,
+   "Vermögen real P10 (€)": 315781.5876947276,
+   "Vermögen real P90 (€)": 1110894.5886291368,
+   "Wkt. real unter Einzahlungen": 0.0,
+   "Sichere Entnahmerate": 0.06317149793301054,
+   "Rente pro Monat real, Median-Kapital (€)": 3070.573509274595,
+   "Rente pro Monat real, P10-Kapital (€)": 1662.3663261950223,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 6779.948098523357
+  },
+  "B|Strategie ohne Absenkung|fwd": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 756765.5175124428,
+   "Vermögen real Median (€)": 342731.8494240802,
+   "Vermögen real P10 (€)": 188536.72007586135,
+   "Vermögen real P90 (€)": 653089.5647282724,
+   "Wkt. real unter Einzahlungen": 0.0105,
+   "Sichere Entnahmerate": 0.05313410331922716,
+   "Rente pro Monat real, Median-Kapital (€)": 1517.5624581740738,
+   "Rente pro Monat real, P10-Kapital (€)": 834.8107969982522,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 3350.8380996612123
+  },
+  "B|Strategie ohne Absenkung|hist": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 1366429.1193849032,
+   "Vermögen real Median (€)": 618842.6511994253,
+   "Vermögen real P10 (€)": 326518.1325138197,
+   "Vermögen real P90 (€)": 1234992.8333813439,
+   "Wkt. real unter Einzahlungen": 0.0,
+   "Sichere Entnahmerate": 0.06514447058736086,
+   "Rente pro Monat real, Median-Kapital (€)": 3359.5147407721156,
+   "Rente pro Monat real, P10-Kapital (€)": 1772.570906648877,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 7417.941798123603
+  },
+  "B|100 % Aktien|fwd": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 892674.125419117,
+   "Vermögen real Median (€)": 404283.5552861814,
+   "Vermögen real P10 (€)": 175159.59988097852,
+   "Vermögen real P90 (€)": 913751.0544644705,
+   "Wkt. real unter Einzahlungen": 0.033,
+   "Sichere Entnahmerate": 0.047848762343084335,
+   "Rente pro Monat real, Median-Kapital (€)": 1612.0389796754741,
+   "Rente pro Monat real, P10-Kapital (€)": 698.4308389012236,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 3559.4460064166656
+  },
+  "B|100 % Aktien|hist": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 1313468.8856919275,
+   "Vermögen real Median (€)": 594857.4689739064,
+   "Vermögen real P10 (€)": 250207.8544017929,
+   "Vermögen real P90 (€)": 1400892.7198906518,
+   "Wkt. real unter Einzahlungen": 0.009,
+   "Sichere Entnahmerate": 0.05507839764456889,
+   "Rente pro Monat real, Median-Kapital (€)": 2730.3163514988846,
+   "Rente pro Monat real, P10-Kapital (€)": 1148.4206415446954,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 6028.646798325733
+  },
+  "B|Statisch 75/25|fwd": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 697486.8890034789,
+   "Vermögen real Median (€)": 315885.1267470442,
+   "Vermögen real P10 (€)": 173727.0361500137,
+   "Vermögen real P90 (€)": 565783.4027539818,
+   "Wkt. real unter Einzahlungen": 0.019,
+   "Sichere Entnahmerate": 0.05097104074826959,
+   "Rente pro Monat real, Median-Kapital (€)": 1341.7494722663243,
+   "Rente pro Monat real, P10-Kapital (€)": 737.9206532232043,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2962.6360533983425
+  },
+  "B|Statisch 75/25|hist": {
+   "Einzahlungen gesamt (€)": 186000.0,
+   "Letzte Monatsrate (€)": 500.0,
+   "Vermögen bei Rentenbeginn nominal Median (€)": 934904.4376769536,
+   "Vermögen real Median (€)": 423409.2589380352,
+   "Vermögen real P10 (€)": 227067.19946647802,
+   "Vermögen real P90 (€)": 780650.1647547007,
+   "Wkt. real unter Einzahlungen": 0.006,
+   "Sichere Entnahmerate": 0.056706295404205874,
+   "Rente pro Monat real, Median-Kapital (€)": 2000.8308761846765,
+   "Rente pro Monat real, P10-Kapital (€)": 1073.0116407959868,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 4417.913934801026
+  }
+ },
+ "historical_plan": {
+  "A: 200 € konstant|Strategie (Lebenszyklus)": {
+   "Einzahlungen (T€)": 48.0,
+   "Endwert nominal (T€)": 154.21926069092487,
+   "Endwert real, heutige € (T€)": 103.78514145811074,
+   "Vielfaches der Einzahlungen": 3.212901264394268,
+   "IRR p. a.": 0.10530273957178604,
+   "Tiefster Stand Wert/Einzahlungen": 0.8367132711501811
+  },
+  "A: 200 € konstant|Strategie ohne Absenkung": {
+   "Einzahlungen (T€)": 48.0,
+   "Endwert nominal (T€)": 154.21926069092487,
+   "Endwert real, heutige € (T€)": 103.78514145811074,
+   "Vielfaches der Einzahlungen": 3.212901264394268,
+   "IRR p. a.": 0.10530273957178604,
+   "Tiefster Stand Wert/Einzahlungen": 0.8367132711501811
+  },
+  "A: 200 € konstant|100 % Aktien": {
+   "Einzahlungen (T€)": 48.0,
+   "Endwert nominal (T€)": 183.87759766580615,
+   "Endwert real, heutige € (T€)": 123.7443520298646,
+   "Vielfaches der Einzahlungen": 3.830783284704295,
+   "IRR p. a.": 0.11995775218480631,
+   "Tiefster Stand Wert/Einzahlungen": 0.6205067109620357
+  },
+  "A: 200 € konstant|Statisch 75/25": {
+   "Einzahlungen (T€)": 48.0,
+   "Endwert nominal (T€)": 137.66567568467264,
+   "Endwert real, heutige € (T€)": 92.64505328873562,
+   "Vielfaches der Einzahlungen": 2.8680349100973466,
+   "IRR p. a.": 0.09573025507261113,
+   "Tiefster Stand Wert/Einzahlungen": 0.7284487539734823
+  },
+  "B: Staffel 200-500 €|Strategie (Lebenszyklus)": {
+   "Einzahlungen (T€)": 72.0,
+   "Endwert nominal (T€)": 204.6527411774718,
+   "Endwert real, heutige € (T€)": 137.72542805442143,
+   "Vielfaches der Einzahlungen": 2.8423991830204414,
+   "IRR p. a.": 0.1055789719564475,
+   "Tiefster Stand Wert/Einzahlungen": 0.8367132711501811
+  },
+  "B: Staffel 200-500 €|Strategie ohne Absenkung": {
+   "Einzahlungen (T€)": 72.0,
+   "Endwert nominal (T€)": 204.6527411774718,
+   "Endwert real, heutige € (T€)": 137.72542805442143,
+   "Vielfaches der Einzahlungen": 2.8423991830204414,
+   "IRR p. a.": 0.1055789719564475,
+   "Tiefster Stand Wert/Einzahlungen": 0.8367132711501811
+  },
+  "B: Staffel 200-500 €|100 % Aktien": {
+   "Einzahlungen (T€)": 72.0,
+   "Endwert nominal (T€)": 244.38571027328098,
+   "Endwert real, heutige € (T€)": 164.4645772351694,
+   "Vielfaches der Einzahlungen": 3.394245976017791,
+   "IRR p. a.": 0.1217589397168739,
+   "Tiefster Stand Wert/Einzahlungen": 0.6205067109620357
+  },
+  "B: Staffel 200-500 €|Statisch 75/25": {
+   "Einzahlungen (T€)": 72.0,
+   "Endwert nominal (T€)": 186.27500140899957,
+   "Endwert real, heutige € (T€)": 125.35773602291972,
+   "Vielfaches der Einzahlungen": 2.5871527973472164,
+   "IRR p. a.": 0.09685442271036004,
+   "Tiefster Stand Wert/Einzahlungen": 0.7284487539734823
+  }
+ },
+ "crash": {
+  "Crash mit 28 Jahren|F GEWÄHLT": {
+   "Vermögen 65 ohne Crash (T€)": 388.75652149157816,
+   "Vermögen 65 mit Crash (T€)": 369.794508418064,
+   "Verlust durch den Crash": -0.04877606425934877
+  },
+  "Crash mit 28 Jahren|B Gleitpfad ohne Filter (100 % Aktien bis 40, dann auf 40 %)": {
+   "Vermögen 65 ohne Crash (T€)": 355.0810194174179,
+   "Vermögen 65 mit Crash (T€)": 321.4609606341894,
+   "Verlust durch den Crash": -0.0946827820827737
+  },
+  "Crash mit 28 Jahren|Referenz: 100 % Aktien": {
+   "Vermögen 65 ohne Crash (T€)": 502.1957448663007,
+   "Vermögen 65 mit Crash (T€)": 453.0802377175036,
+   "Verlust durch den Crash": -0.09780151992700181
+  },
+  "Crash mit 28 Jahren|Referenz: statisch 75/25": {
+   "Vermögen 65 ohne Crash (T€)": 358.4486131931069,
+   "Vermögen 65 mit Crash (T€)": 335.770117369973,
+   "Verlust durch den Crash": -0.06326847137476954
+  },
+  "Crash mit 45 Jahren|F GEWÄHLT": {
+   "Vermögen 65 ohne Crash (T€)": 388.75652149157816,
+   "Vermögen 65 mit Crash (T€)": 304.9585385419845,
+   "Verlust durch den Crash": -0.21555389637729583
+  },
+  "Crash mit 45 Jahren|B Gleitpfad ohne Filter (100 % Aktien bis 40, dann auf 40 %)": {
+   "Vermögen 65 ohne Crash (T€)": 355.0810194174179,
+   "Vermögen 65 mit Crash (T€)": 234.92912146413104,
+   "Verlust durch den Crash": -0.3383788245015752
+  },
+  "Crash mit 45 Jahren|Referenz: 100 % Aktien": {
+   "Vermögen 65 ohne Crash (T€)": 502.1957448663007,
+   "Vermögen 65 mit Crash (T€)": 302.320368641942,
+   "Verlust durch den Crash": -0.39800292668264514
+  },
+  "Crash mit 45 Jahren|Referenz: statisch 75/25": {
+   "Vermögen 65 ohne Crash (T€)": 358.4486131931069,
+   "Vermögen 65 mit Crash (T€)": 256.2892121290876,
+   "Verlust durch den Crash": -0.2850043138791083
+  },
+  "Crash mit 60 Jahren|F GEWÄHLT": {
+   "Vermögen 65 ohne Crash (T€)": 388.75652149157816,
+   "Vermögen 65 mit Crash (T€)": 293.34508078858823,
+   "Verlust durch den Crash": -0.24542724154675533
+  },
+  "Crash mit 60 Jahren|B Gleitpfad ohne Filter (100 % Aktien bis 40, dann auf 40 %)": {
+   "Vermögen 65 ohne Crash (T€)": 355.0810194174179,
+   "Vermögen 65 mit Crash (T€)": 267.39546107907046,
+   "Verlust durch den Crash": -0.24694521403090852
+  },
+  "Crash mit 60 Jahren|Referenz: 100 % Aktien": {
+   "Vermögen 65 ohne Crash (T€)": 502.1957448663007,
+   "Vermögen 65 mit Crash (T€)": 249.4233575169807,
+   "Verlust durch den Crash": -0.503334386906475
+  },
+  "Crash mit 60 Jahren|Referenz: statisch 75/25": {
+   "Vermögen 65 ohne Crash (T€)": 358.4486131931069,
+   "Vermögen 65 mit Crash (T€)": 221.90628441536862,
+   "Verlust durch den Crash": -0.38092581126594804
+  }
+ }
+}
