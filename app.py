@@ -432,7 +432,7 @@ figures = [
     ("Sharpe ratio", num(m["Sharpe ratio"]), pill(sharpe_gap, f"{abs(sharpe_gap):.2f}"),
      f"{bench_short} {num(b['Sharpe ratio'])}"),
     ("Alpha p.a.", pct(rel["Alpha"]), f"t-statistic {num(t_alpha)}",
-     "Above 2, one test of several" if abs(t_alpha) >= 2 else "Below 2: not significant"),
+     "One test of several" if abs(t_alpha) >= 2 else "Not significant"),
     ("Information ratio", num(rel["Information ratio"]), f"Tracking error {pct(rel['Tracking error'])}",
      f"Active return {ex.points(ret_gap / 100)}"),
     ("Beta", num(rel["Beta"]), pill(beta_gap, f"{abs(beta_gap):.2f}", good_when_up=None), f"{bench_short} 1.00"),
@@ -835,9 +835,10 @@ def render_plan():
                   "a year before fund costs" if kind == "cautious" else "historical returns of 2006–2026")
     st.html(heading(f"Wealth in today's euros, age {start_age} to {retirement_age}",
                     f"{strategy.PLAN_PATHS:,} simulated paths · {assumption} · inflation {inflation:.1f}%")
-            + legend_html([(charts.STRATEGY, "Strategy with glide path: typical outcome, band = 8 of 10 paths", ""),
-                           (charts.BENCHMARK, f"{escape(short[MARKET])}: typical outcome and band", ""),
-                           (charts.PAID_IN, "Paid in", "dash")]))
+            + legend_html([(charts.STRATEGY, "Strategy with glide path: typical outcome", ""),
+                           (charts.BENCHMARK, f"{escape(short[MARKET])}: typical outcome", ""),
+                           (charts.PAID_IN, "Paid in", "dash")])
+            + '<div class="sec-sub">Each shaded band holds 8 of 10 simulated paths.</div>')
     ages = mine["ages"]
     keep_rows = np.unique(np.append(np.arange(2, n_saving, 3), n_saving - 1))      # every third month
     fan = pd.DataFrame({"Strategy": mine["bands"][:, 1], "Benchmark": equity_plan["bands"][:, 1],
