@@ -56,6 +56,9 @@ _tables = {
     "plans": _plans,                     # plan_sim with its default paths and seed
     "historical_plan": _rows(hist_plan),
     "crash": _rows(V8C),
+    "blocks": _rows(t6),                 # statistics of the defensive building blocks over the months of W6
+    "blocks_sample": {"first_month": str(W6.index[0].date()), "last_month": str(W6.index[-1].date()),
+                      "months": len(W6)},
 }
 with open("notebook_tables.json", "w", encoding="utf-8") as _file:
     json.dump(_clean(_tables), _file, indent=1, ensure_ascii=False)

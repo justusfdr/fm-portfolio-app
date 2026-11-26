@@ -192,20 +192,20 @@ def test_bond_return_assumption_matches_the_notebook(tables, curve):
     assert data.expected_bond_return(curve) == pytest.approx(tables["bond_return"], **EXACT)
 
 
-def test_building_block_statistics_match_the_notebooks_table(returns):
-    """The notebook's table of the defensive building blocks (V.6) covers May 2009 to October 2026.
+def test_building_block_statistics_match_the_notebooks_table(returns, tables):
+    """The notebook's table of the defensive building blocks covers May 2009 to October 2026.
 
-    Over the same months the app's formulas give the printed figures: correlation with equities,
-    volatility, compound growth and the return in 2022.
+    Over the same months the app's formulas give the same correlation with equities, volatility,
+    compound growth and return in 2022.
     """
-    printed = {"bund_10y": (0.06, 0.045, 0.012, -0.171), "euro_2y": (0.08, 0.010, 0.004, -0.050),
-               "gold": (-0.01, 0.155, 0.099, 0.061)}
-    sample = bt.window(returns, "2009-05", "2026-10")
+    first, last = tables["blocks_sample"]["first_month"][:7], tables["blocks_sample"]["last_month"][:7]
+    assert (first, last, tables["blocks_sample"]["months"]) == ("2009-05", "2026-10", 210)
+    sample = bt.window(returns, first, last)
     stats = bt.block_statistics(sample)
-    for block, (correlation, volatility, growth, in_2022) in printed.items():
-        assert round(stats.loc[block, "Correlation with equities"], 2) + 0.0 == correlation
-        assert round(stats.loc[block, "Volatility"], 3) == volatility
-        assert round(stats.loc[block, "Compound growth"], 3) == growth
-        assert round(bt.period_return(sample[block], "2022-01", "2022-12"), 3) == in_2022
+    for block, name in (("bund_10y", "Bund 10Y"), ("euro_2y", "DE 2Y"), ("gold", "Gold")):
+        reference = tables["blocks"][name]
+        assert stats.loc[block, "Correlation with equities"] == pytest.approx(reference["Korrelation gesamt"], **EXACT)
+        assert stats.loc[block, "Volatility"] == pytest.approx(reference["Vola p. a."], **EXACT)
+        assert stats.loc[block, "Compound growth"] == pytest.approx(reference["CAGR"], **EXACT)
+        assert bt.period_return(sample[block], "2022-01", "2022-12") == pytest.approx(reference["2022 kumuliert"], **EXACT)
     assert stats.loc["equity", "Correlation with equities"] == pytest.approx(1.0)
-

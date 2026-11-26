@@ -64,7 +64,7 @@ sources, adjustments and formulas of the group's notebook, and the tests prove i
   written by `export_cell.py`, a cell that is pasted at the end of the notebook.
 - `tests/test_notebook.py` checks that the app reproduces them: the monthly euro returns of every
   building block, the rule month by month, the static mix, the required measures, the regressions,
-  the parameter grid, the stress periods and the life stages.
+  the parameter grid, the stress periods, the life stages and the statistics of the building blocks.
 - `tests/test_plan.py` does the same for the savings plan.
 - `tests/test_page_figures.py` runs the page and reads every figure of the prospectus view from its
   own cell. Each one is compared with the notebook's table, or with a value worked out in the test

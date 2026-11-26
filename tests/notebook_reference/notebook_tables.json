@@ -956,5 +956,89 @@
    "Vermögen 65 mit Crash (T€)": 221.90628441536862,
    "Verlust durch den Crash": -0.38092581126594804
   }
+ },
+ "blocks": {
+  "Bund 10Y": {
+   "Korrelation gesamt": 0.06196037307467954,
+   "Korrelation letzte 24 Monate": 0.039081456468021046,
+   "Korrelation davor": 0.06606062911381565,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": 0.020009280353287483,
+   "Ø Monatsrendite in diesen Stressmonaten": -0.0005938298074144185,
+   "Vola p. a.": 0.04509585333763796,
+   "CAGR": 0.012063424208452744,
+   "2022 kumuliert": -0.17069243945554613,
+   "Letzte 24 Monate kumuliert": -0.03932461481224492
+  },
+  "DE 2Y": {
+   "Korrelation gesamt": 0.08016964602609362,
+   "Korrelation letzte 24 Monate": -0.08150817715329157,
+   "Korrelation davor": 0.09696107686668659,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": 0.03325684097779035,
+   "Ø Monatsrendite in diesen Stressmonaten": -0.00019922149848927557,
+   "Vola p. a.": 0.010209208125564232,
+   "CAGR": 0.0037550454610069117,
+   "2022 kumuliert": -0.05004054390300239,
+   "Letzte 24 Monate kumuliert": 0.026443853171913556
+  },
+  "Gilt 10Y": {
+   "Korrelation gesamt": 0.29352672145448216,
+   "Korrelation letzte 24 Monate": 0.04815400210453189,
+   "Korrelation davor": 0.313685062518331,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": 0.3397410226067525,
+   "Ø Monatsrendite in diesen Stressmonaten": -0.007252293704774505,
+   "Vola p. a.": 0.08265262583659616,
+   "CAGR": 0.02021123783911749,
+   "2022 kumuliert": -0.2146608398463058,
+   "Letzte 24 Monate kumuliert": 0.004468898428675816
+  },
+  "US 10Y": {
+   "Korrelation gesamt": 0.0074313892048001665,
+   "Korrelation letzte 24 Monate": 0.21501527633278633,
+   "Korrelation davor": -0.008615097798809158,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": -0.017537138745422166,
+   "Ø Monatsrendite in diesen Stressmonaten": 0.00803213482750792,
+   "Vola p. a.": 0.09784563672314091,
+   "CAGR": 0.02743854733603479,
+   "2022 kumuliert": -0.07946627687857488,
+   "Letzte 24 Monate kumuliert": -0.024418817908721246
+  },
+  "US 2Y": {
+   "Korrelation gesamt": 0.07905751000241219,
+   "Korrelation letzte 24 Monate": 0.36811101045710476,
+   "Korrelation davor": 0.051097359528293834,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": 0.22221174310447223,
+   "Ø Monatsrendite in diesen Stressmonaten": 0.00582449667878793,
+   "Vola p. a.": 0.08243051882515258,
+   "CAGR": 0.022731497384511856,
+   "2022 kumuliert": 0.019052981549186443,
+   "Letzte 24 Monate kumuliert": 0.0348066099130131
+  },
+  "UK 0-5Y": {
+   "Korrelation gesamt": 0.3870402214265654,
+   "Korrelation letzte 24 Monate": 0.29105947162973583,
+   "Korrelation davor": 0.39791999790622856,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": 0.5018769752841681,
+   "Ø Monatsrendite in diesen Stressmonaten": -0.007387139059681384,
+   "Vola p. a.": 0.06915823423942545,
+   "CAGR": 0.01449083530316253,
+   "2022 kumuliert": -0.09366448292122265,
+   "Letzte 24 Monate kumuliert": 0.07735047658159222
+  },
+  "Gold": {
+   "Korrelation gesamt": -0.0060140767606247985,
+   "Korrelation letzte 24 Monate": 0.013738510527468108,
+   "Korrelation davor": -0.0101954745127078,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": -0.12471930967636265,
+   "Ø Monatsrendite in diesen Stressmonaten": 0.0089360596240169,
+   "Vola p. a.": 0.15534509962870086,
+   "CAGR": 0.09855634609262243,
+   "2022 kumuliert": 0.06091602150154096,
+   "Letzte 24 Monate kumuliert": 0.37710211834180996
+  }
+ },
+ "blocks_sample": {
+  "first_month": "2009-05-31",
+  "last_month": "2026-10-31",
+  "months": 210
  }
 }
