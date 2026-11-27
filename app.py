@@ -1349,9 +1349,10 @@ def render_tour():
     if (D.querySelector(".st-key-tour-nav") || tries > 100) {
       clearInterval(wait);
       if (!D.querySelector(".st-key-tour-nav")) return;
-      var header = function () { var h = D.querySelector('[data-testid="stHeader"]'); return h ? h.offsetHeight : 0; };
+      // offsetTop 0: Streamlit's header is transparent and click-through here, and the factsheet and tour
+      // buttons sit underneath it, so the spotlight must not be cut off there
       P.LTPTour.start(cfg.steps, {root: D, force: cfg.force, css: cfg.css, vars: cfg.vars,
-                                  storageKey: cfg.storageKey, offsetTop: header});
+                                  storageKey: cfg.storageKey, offsetTop: 0});
     }
   }, 100);
 })();
