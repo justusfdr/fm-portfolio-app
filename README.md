@@ -41,7 +41,8 @@ The page is laid out like a fund factsheet.
   - *Portfolio & rule*: the rule step by step, the glide path, what the portfolio held, the three
     life stages side by side and the four building blocks.
   - *Savings plan*: a monthly savings plan with the glide path, simulated to retirement and through
-    the withdrawal years; the last 20 years as a savings plan; a crash at an age of your choice.
+    the withdrawal years, with the lowest point against the money paid in; the last 20 years as a
+    savings plan; a crash at an age of your choice.
   - *Robustness & costs*: trading costs and breakeven, other filter lengths, the look-ahead check
     and the two halves of the period.
   - *Method & data*: how the backtest works, its limits and the data sources.
@@ -81,7 +82,10 @@ Five conventions matter when a figure is compared with the notebook:
 - **The savings plan** is simulated on the 5,000 paths of the notebook's tables III.3 and III.4,
   the figures the prospectus quotes. The notebook's function `plan_sim` gives the same figures
   when it is called with `n_paths=N_PATHS, seed=SEED`; its own default of 2,000 paths draws
-  another sample, so its example output differs by a few percent.
+  another sample, so its example output differs by a few percent. The lowest point against the
+  money paid in comes from the same 5,000 paths. The notebook measures it on 2,000 paths (V.9);
+  on those the app gives the notebook's values, and on its own paths, for Plan B, the same two
+  decimals.
 - **Trades and turnover.** The notebook counts from January 2006, when the simulation starts
   (33 trades, 144% a year). The page counts inside the period shown (31 trades, 140%) and names the
   notebook's count next to it.
