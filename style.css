@@ -44,12 +44,12 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .brand img { width: 36px; height: 36px; flex: none; border-radius: 11px; box-shadow: 0 6px 16px -4px rgba(79, 70, 229, .7); }
 .brand-t { font-weight: 700; font-size: 15px; line-height: 19px; color: #fff; white-space: nowrap; }
 .brand-s { font-size: 12px; line-height: 16px; color: rgba(255, 255, 255, .55); white-space: nowrap; }
-.st-key-tour_button button {
+.st-key-tour_button button, .st-key-factsheet_button button {
   background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .20); color: #fff;
   min-height: 38px; padding: 0 16px; font-weight: 600; backdrop-filter: blur(6px); }
-.st-key-tour_button button:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .36); color: #fff; }
-.st-key-tour_button button:focus-visible { outline: 2px solid #A5A0FF; outline-offset: 2px; }
-.st-key-tour_button button p { font-size: 13.5px; font-weight: 600; }
+.st-key-tour_button button:hover, .st-key-factsheet_button button:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .36); color: #fff; }
+.st-key-tour_button button:focus-visible, .st-key-factsheet_button button:focus-visible { outline: 2px solid #A5A0FF; outline-offset: 2px; }
+.st-key-tour_button button p, .st-key-factsheet_button button p { font-size: 13.5px; font-weight: 600; }
 
 .hero { position: relative; padding-top: 26px; }
 .hero-bg { position: absolute; right: -12px; top: 0; width: 62%; height: 76%; opacity: .55; pointer-events: none;
@@ -332,7 +332,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   [data-testid="stMainBlockContainer"] { padding: 0 14px 32px; }
   .st-key-tour-hero { padding: 8px 0 64px; }
   .brand-s { display: none; }
-  .st-key-tour_button button { min-height: 34px; padding: 0 12px; }
+  .st-key-tour_button button, .st-key-factsheet_button button { min-height: 34px; padding: 0 12px; }
   .hero { padding-top: 16px; }
   .hero .eyebrow { font-size: 12px; }
   .hero h1 { font-size: 34px; margin: 12px 0 10px; }

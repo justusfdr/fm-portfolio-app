@@ -23,6 +23,7 @@ import backtest as bt
 import charts
 import data
 import explain as ex
+import factsheet
 import plan
 import strategy
 
@@ -454,6 +455,7 @@ chips_slot.html('<div class="facts">' + "".join(
     f'<div class="v">{escape(value)}</div><div class="was">{escape(was) if changed else ""}</div></div>'
     for label, value, changed, was in facts) + "</div>")
 
+pdf_parts: dict = {}     # filled by the Savings plan tab, read when the factsheet is downloaded
 wealth = bt.growth_of_one(series)
 growth = {key: run["metrics"][key]["Compound growth"] for key in series}
 market_metrics = run["metrics"][MARKET]
@@ -469,7 +471,16 @@ with hero:
         st.html(f'<div class="brand"><img src="{charts.logo()}" alt=""><div>'
                 f'<div class="brand-t">{escape(strategy.GROUP_NAME or strategy.NAME)}</div>'
                 f'<div class="brand-s">{escape(strategy.COURSE)}</div></div></div>', width="stretch")
-        # FACTSHEET BUTTON: the "Download factsheet (PDF)" button goes here, left of the tour button
+        st.download_button(
+            "Factsheet (PDF)", icon=":material/picture_as_pdf:", key="factsheet_button", on_click="ignore",
+            file_name="lifecycle-trend-factsheet.pdf", mime="application/pdf",
+            help="A two-page PDF of the scenario shown: settings, key figures, growth chart and, once the "
+                 "Savings plan tab has been opened, the savings plan.",
+            data=lambda: factsheet.build_factsheet(
+                run, settings=settings, prospectus=PROSPECTUS, amount=amount, prospectus_scenario=base,
+                savings_plan=pdf_parts.get("plan"),
+                data_note=f"Market data: the copy saved in the repository on {saved_on}"
+                          + (", confirmed by the live sources." if market["status"] == "live" else ".")))
         st.button("Take the tour", icon=":material/explore:", key="tour_button", on_click=request_tour)
     st.html(f'<div class="hero"><img class="hero-bg" src="{charts.hero_line(wealth["strategy"])}" alt="">'
             f'<div class="eyebrow"><span class="tag">Backtest</span><span>{period_text}</span>'
@@ -949,6 +960,9 @@ def render_plan():
     st.html(f'<div class="plan-text"><span>{sentence1}</span> <span>{sentence2}</span></div>')
     assumption = (f"cautious returns: bonds {expected_bond:.2%}, equities {expected_bond + premium / 100:.2%} "
                   "a year before fund costs" if kind == "cautious" else "historical returns of 2006–2026")
+    pdf_parts["plan"] = factsheet.SavingsPlan(results, plan_name, start_age, retirement_age, end_age, safety,
+                                              start_capital=float(start_capital), schedule=amounts,
+                                              assumption=assumption)
     ages = mine["ages"]
     keep_rows = np.unique(np.append(np.arange(2, n_saving, 3), n_saving - 1))      # every third month
     fan_col, outcome_col = st.columns([7, 5], gap="large")
