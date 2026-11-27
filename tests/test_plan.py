@@ -133,6 +133,36 @@ def test_simulation_gives_the_notebooks_savings_plan_tables(blocks, bond_return,
             assert result["pension_low"] == pytest.approx(withdrawal["Rente/Monat bei P10-Kapital (€)"], rel=1e-9)
 
 
+def test_lowest_point_matches_the_notebook(blocks, bond_return, tables):
+    """V.9 of the notebook: the lowest value against the money paid in, one per path, and of these the 10th
+    percentile. The notebook simulates that table on 2,000 paths. Its static mix there is another series
+    than the static benchmark (it is built with a tolerance band), so the strategy and 100% equities are compared.
+    """
+    settings = tables["lowest_point_defaults"]
+    for schedule, name in ((PLAN_A, "Plan A"), (PLAN_B, "Plan B")):
+        paid = plan.contributions(480, 25, schedule)
+        for theirs, variant in (("F GEWÄHLT", plan.LIFECYCLE), ("Referenz: 100 % Aktien", plan.EQUITY)):
+            result = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
+                                        bond_return=bond_return, n_paths=settings["paths"], seed=settings["seed"])
+            reference = tables["lowest_point"][f"{theirs}|{name}"]
+            assert result["lowest_ratio_low"] == pytest.approx(
+                reference["Tiefster Stand/Einzahlungen, schlechte 10 %"], rel=1e-9), (name, variant)
+            assert result["probability_below_paid_in"] == pytest.approx(
+                reference["Wkt. Endwert real unter Einzahlungen"], abs=1e-12), (name, variant)
+
+
+def test_lowest_point_of_plan_b_reads_as_in_the_notebook(blocks, bond_return, tables):
+    """On the page's 5,000 paths the lowest point of Plan B rounds to the notebook's two decimals
+    (0.82 for the strategy, 0.63 for 100% equities, 0.76 for the static mix)."""
+    paid = plan.contributions(480, 25, PLAN_B)
+    for theirs, variant in (("F GEWÄHLT", plan.LIFECYCLE), ("Referenz: 100 % Aktien", plan.EQUITY),
+                            ("Referenz: statisch 75/25", plan.STATIC)):
+        result = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
+                                    bond_return=bond_return)
+        reference = tables["lowest_point"][f"{theirs}|Plan B"]["Tiefster Stand/Einzahlungen, schlechte 10 %"]
+        assert round(result["lowest_ratio_low"], 2) == round(reference, 2), variant
+
+
 def test_plan_defaults_are_the_notebooks(tables):
     defaults = tables["plan_defaults"]
     assert (strategy.PLAN_PATHS, strategy.PLAN_SEED, strategy.PLAN_BLOCK) == \
@@ -194,6 +224,22 @@ def test_simulation_is_repeatable_and_reacts_to_its_inputs(blocks, bond_return):
     assert base["bands"][-1, 1] == pytest.approx(base["wealth_median"])
 
 
+def test_lowest_point_by_hand():
+    """With the same return in every month all paths are alike, so the lowest point can be worked out by hand."""
+    def lowest(monthly_return: float, paid: np.ndarray, capital: float = 0.0) -> float:
+        history = pd.DataFrame({"equity": np.full(24, monthly_return)})
+        return plan.simulate_plan(history, {"equity": 1.0}, {"equity": 0.0}, paid=paid, variant=plan.EQUITY,
+                                  kind="historical", bond_return=0.03, start_age=64, retirement_age=65, end_age=66,
+                                  n_paths=20, start_capital=capital)["lowest_ratio_low"]
+
+    monthly = np.full(12, 100.0)
+    # prices fall 1% a month: after the twelfth payment the portfolio is furthest below the 1,200 € paid in
+    assert lowest(-0.01, monthly) == pytest.approx(sum(100 * 0.99 ** k for k in range(1, 13)) / 1200)
+    assert lowest(0.01, monthly) == pytest.approx(1.01)            # prices rise: the first month-end is the lowest
+    assert lowest(-0.01, np.zeros(12), capital=1000.0) == pytest.approx(0.99 ** 12)   # starting capital is paid in
+    assert np.isnan(lowest(-0.01, np.zeros(12)))                   # nothing paid in: there is no lowest point
+
+
 def test_a_crash_late_in_life_costs_more_than_an_early_one(blocks, bond_return):
     paid = plan.contributions(480, 25, PLAN_B)
     crash = lambda age, variant: plan.crash_scenario(blocks.returns, blocks.held_shares, blocks.held_fees, paid=paid,
@@ -212,6 +258,7 @@ def test_months_without_any_payment_are_left_out_of_the_lowest_point(blocks, bon
         simulated = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, bond_return=bond_return,
                                        retirement_age=45, n_paths=200)
     assert 0 < history["lowest_ratio"] < 2 and simulated["wealth_median"] > 0
+    assert 0 < simulated["lowest_ratio_low"] < 2
     nothing_yet = plan.historical_plan(blocks.returns, blocks.fees, paid=np.zeros(12), start_capital=1000.0)
     assert np.isnan(plan.historical_plan(blocks.returns, blocks.fees, paid=np.full(6, 100.0))["lowest_ratio"])
     assert nothing_yet["end_value"] > 0

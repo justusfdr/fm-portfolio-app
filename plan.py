@@ -171,6 +171,10 @@ def simulate_plan(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str
 
     Wealth and pensions are in today's purchasing power ("real"). Returns the key figures and, per month
     of saving, the 10th, 50th and 90th percentile of real wealth across paths.
+
+    "lowest_ratio_low" is the lowest month-end value of the portfolio divided by the money paid in up to
+    that month, both in euros of the date; of these lowest points, one per path, it is the 10th percentile.
+    A value of 0.82 says: in 1 of 10 paths the portfolio stood at some point 18% or more below the money paid in.
     """
     path = strategy.GLIDE_PATH if glide_path is None else glide_path
     columns = list(blocks.columns)
@@ -185,9 +189,13 @@ def simulate_plan(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str
 
     wealth = np.full(n_paths, float(start_capital))
     bands = np.empty((n_saving, 3))
+    paid_so_far = start_capital + np.cumsum(paid)      # euros of each date, as the saver sees them on a statement
+    lowest = np.full(n_paths, np.inf)                  # lowest value of the portfolio against the money paid in so far
     for t in range(n_saving):
         wealth = (wealth + paid[t]) * (1 + saving[:, t])
         bands[t] = np.percentile(wealth, [10, 50, 90]) * (1 + inflation) ** (-(t + 1) / 12)
+        if paid_so_far[t] > 0:
+            lowest = np.minimum(lowest, wealth / paid_so_far[t])
     real_wealth = wealth * (1 + inflation) ** (-n_saving / 12)
     paid_real = np.cumsum(paid * (1 + inflation) ** (-np.arange(n_saving) / 12))
     paid_real_total = start_capital + np.sum(paid * (1 + inflation) ** (-np.arange(n_saving) / 12))
@@ -207,6 +215,7 @@ def simulate_plan(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str
         "wealth_median": median, "wealth_low": low, "wealth_high": high,
         "wealth_median_nominal": np.median(wealth),
         "probability_below_paid_in": float((real_wealth < paid_real_total).mean()),
+        "lowest_ratio_low": float(np.percentile(lowest, 10)) if paid_so_far[-1] > 0 else np.nan,
         "safe_rate": safe_rate,
         "pension_median": median * safe_rate / 12, "pension_low": low * safe_rate / 12,
         "ages": start_age + np.arange(1, n_saving + 1) / 12,
