@@ -51,7 +51,7 @@ The page is laid out like a fund factsheet.
 
 | Where | Assumption |
 |---|---|
-| Sidebar | Life stage (base equity share), trend filter length, equity kept while the trend is down (100% switches the filter off), tolerance band, trading cost, period, benchmark, glide path, amount invested |
+| Scenario card at the top | Life stage (base equity share) and benchmark; under "Adjust assumptions": trend filter length, equity kept while the trend is down (100% switches the filter off), tolerance band, trading cost, glide path, period, amount invested |
 | Savings plan tab | Monthly savings (Plan A, Plan B or your own), starting capital, start, retirement and end age, cautious or historical returns, equity risk premium, inflation, long bond yield, how often the pension has to last, age at which a crash starts |
 
 Every setting is kept in the page address, so a link reproduces the exact view.
@@ -136,7 +136,7 @@ pytest
 | `app.py` | The Streamlit page. It only compares and formats what the modules above calculate. |
 | `charts.py` | The Altair charts. |
 | `explain.py` | The sentences that explain the numbers. |
-| `style.css` | The factsheet look (loaded by `app.py`). Avoid angle brackets in it: Streamlit's HTML filter drops the whole stylesheet otherwise. |
+| `style.css` | The look of the page (loaded by `app.py`). Avoid angle brackets in it: Streamlit's HTML filter drops the whole stylesheet otherwise. |
 | `tests/` | Tests against hand-worked numbers, against the notebook, of the downloads and of the page itself. |
 | `update_snapshot.py`, `data/` | The saved copy of the market data. |
 | `.streamlit/config.toml` | Theme: colours and the IBM Plex fonts. |
