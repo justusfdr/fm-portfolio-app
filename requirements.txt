@@ -5,3 +5,4 @@ scipy==1.18.1
 altair==6.3.0
 requests>=2.32
 yfinance>=1.8,<2
+fpdf2==2.9.0
