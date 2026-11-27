@@ -8,7 +8,7 @@ prospectus is changed in one place.
 from __future__ import annotations
 
 # ---------------------------------------------------------------- how the app presents the strategy
-NAME = "Lifecycle Trend Strategy"
+NAME = "Lifecycle Trend Portfolio"
 TAGLINE = "Global equities with a 10-month trend filter and an equity share that falls with age"
 GROUP_NAME = "Group BH"           # the Moodle group name, shown in the header and footer
 COURSE = "2270 Financial Modeling"

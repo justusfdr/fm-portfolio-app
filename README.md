@@ -1,4 +1,4 @@
-# Lifecycle Trend Strategy: interactive backtest
+# Lifecycle Trend Portfolio: interactive backtest
 
 Streamlit app for the 2270 Financial Modeling group assignment (Group BH). It opens on the settings
 of the investor prospectus. Changing an assumption updates every number, and the page always shows
