@@ -99,7 +99,8 @@ def test_drawn_paths_are_blocks_of_consecutive_months():
 
 @pytest.mark.parametrize("schedule, name", [(PLAN_A, "A"), (PLAN_B, "B")])
 def test_simulation_matches_the_notebook(blocks, bond_return, tables, schedule, name):
-    """All four variants, both return assumptions, with the notebook's paths and seed."""
+    """All four variants and both return assumptions against the notebook's plan function (plan_sim),
+    called with the paths and the seed of the notebook's savings-plan tables."""
     paid = plan.contributions(480, 25, schedule)
     for theirs, variant in VARIANTS.items():
         for kind, key in (("cautious", "fwd"), ("historical", "hist")):
@@ -108,6 +109,28 @@ def test_simulation_matches_the_notebook(blocks, bond_return, tables, schedule, 
             reference = tables["plans"][f"{name}|{theirs}|{key}"]
             for mine, column in RESULTS.items():
                 assert result[mine] == pytest.approx(reference[column], rel=1e-9), (theirs, kind, mine)
+
+
+@pytest.mark.parametrize("schedule, name", [(PLAN_A, "A: 200 € konstant"), (PLAN_B, "B: Staffel 200-500 €")])
+def test_simulation_gives_the_notebooks_savings_plan_tables(blocks, bond_return, tables, schedule, name):
+    """The tables the prospectus quotes (III.3: wealth at retirement, III.4: withdrawal), as the notebook
+    prints them: wealth in thousands of euros, the withdrawal rate and the pensions."""
+    paid = plan.contributions(480, 25, schedule)
+    for theirs, variant in VARIANTS.items():
+        for kind, assumption in (("cautious", "Vorsichtig (Zinskurve)"), ("historical", "Historische Renditen")):
+            result = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
+                                        kind=kind, bond_return=bond_return)
+            saving = tables["plan_tables"]["saving"][f"{assumption}|{name}|{theirs}"]
+            withdrawal = tables["plan_tables"]["withdrawal"][f"{assumption}|{name}|{theirs}"]
+            for mine, column in (("paid_in", "Einzahlungen (T€)"), ("wealth_low", "Real P10 (T€)"),
+                                 ("wealth_median", "Real Median (T€)"), ("wealth_high", "Real P90 (T€)"),
+                                 ("wealth_median_nominal", "Median nominal (T€)")):
+                assert result[mine] / 1e3 == pytest.approx(saving[column], rel=1e-9), (theirs, kind, mine)
+            assert result["probability_below_paid_in"] == pytest.approx(saving["Wkt. real unter Einzahlungen"], abs=1e-12)
+            assert result["wealth_median"] / 1e3 == pytest.approx(withdrawal["Kapital 65 Median (T€)"], rel=1e-9)
+            assert result["safe_rate"] == pytest.approx(withdrawal["Sichere Rate (90 %)"], rel=1e-9)
+            assert result["pension_median"] == pytest.approx(withdrawal["Rente/Monat bei Median-Kapital (€)"], rel=1e-9)
+            assert result["pension_low"] == pytest.approx(withdrawal["Rente/Monat bei P10-Kapital (€)"], rel=1e-9)
 
 
 def test_plan_defaults_are_the_notebooks(tables):

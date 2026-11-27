@@ -65,7 +65,8 @@ EQUITY_RISK_PREMIUM = 0.04        # expected equity return above the long bond y
 GOLD_RETURN = 0.02                # gold is assumed to keep pace with 2% inflation
 CURVE_DATE = "2026-11-24"         # day of the ECB yield curve behind the cautious return assumption
 FEE_EQUITY, FEE_DEFENSIVE = 0.0020, 0.0015   # yearly fund costs of the equity and the defensive part
-PLAN_PATHS, PLAN_SEED, PLAN_BLOCK = 2000, 7, 12   # simulated paths, random seed, block length in months
+PLAN_PATHS, PLAN_SEED, PLAN_BLOCK = 5000, 42, 12  # simulated paths, random seed, block length in months:
+#                                                   the settings of the notebook's savings-plan tables (III.3, III.4)
 SAFETY_LEVEL = 90                 # the withdrawal has to last to the end age in this share of paths (%)
 
 # ---------------------------------------------------------------- stress and recovery periods (first month, last month)

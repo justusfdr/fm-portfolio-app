@@ -613,8 +613,8 @@
  "bond_return": 0.03668204439027645,
  "curve_date": "2026-11-24",
  "plan_defaults": {
-  "paths": 2000,
-  "seed": 7,
+  "paths": 5000,
+  "seed": 42,
   "block": 12,
   "inflation": 0.02,
   "risk_premium": 0.04
@@ -623,211 +623,547 @@
   "A|Strategie (Lebenszyklus)|fwd": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 468420.00900711067,
-   "Vermögen real Median (€)": 212142.93236030237,
-   "Vermögen real P10 (€)": 112693.12668995092,
-   "Vermögen real P90 (€)": 407749.2875277193,
-   "Wkt. real unter Einzahlungen": 0.01,
-   "Sichere Entnahmerate": 0.05423421306291802,
-   "Rente pro Monat real, Median-Kapital (€)": 958.7837494517371,
-   "Rente pro Monat real, P10-Kapital (€)": 509.318586969101,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 2117.0325476188013
+   "Vermögen bei Rentenbeginn nominal Median (€)": 454406.4975200632,
+   "Vermögen real Median (€)": 205796.34732473036,
+   "Vermögen real P10 (€)": 109625.1592485585,
+   "Vermögen real P90 (€)": 408286.20057631045,
+   "Wkt. real unter Einzahlungen": 0.0112,
+   "Sichere Entnahmerate": 0.05428119217813568,
+   "Rente pro Monat real, Median-Kapital (€)": 930.9059232243372,
+   "Rente pro Monat real, P10-Kapital (€)": 495.882028060811,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2055.47720157334
   },
   "A|Strategie (Lebenszyklus)|hist": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 872353.628000231,
-   "Vermögen real Median (€)": 395080.59677337157,
-   "Vermögen real P10 (€)": 200976.6330938931,
-   "Vermögen real P90 (€)": 784042.8984645904,
-   "Wkt. real unter Einzahlungen": 0.0,
-   "Sichere Entnahmerate": 0.06317149793301054,
-   "Rente pro Monat real, Median-Kapital (€)": 2079.8194252034677,
-   "Rente pro Monat real, P10-Kapital (€)": 1057.9995801728571,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 4592.323784005903
+   "Vermögen bei Rentenbeginn nominal Median (€)": 842802.4317878378,
+   "Vermögen real Median (€)": 381697.14325152047,
+   "Vermögen real P10 (€)": 196134.87697185524,
+   "Vermögen real P90 (€)": 785803.1251742059,
+   "Wkt. real unter Einzahlungen": 0.001,
+   "Sichere Entnahmerate": 0.06326527915737543,
+   "Rente pro Monat real, Median-Kapital (€)": 2012.3480267816801,
+   "Rente pro Monat real, P10-Kapital (€)": 1034.0439786768254,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 4443.344260131035
   },
   "A|Strategie ohne Absenkung|fwd": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 481358.0473346515,
-   "Vermögen real Median (€)": 218002.44591014483,
-   "Vermögen real P10 (€)": 113462.72463721641,
-   "Vermögen real P90 (€)": 438744.2793599131,
-   "Wkt. real unter Einzahlungen": 0.0115,
-   "Sichere Entnahmerate": 0.05313410331922716,
-   "Rente pro Monat real, Median-Kapital (€)": 965.2803737361555,
-   "Rente pro Monat real, P10-Kapital (€)": 502.3950111462398,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 2131.377351718401
+   "Vermögen bei Rentenbeginn nominal Median (€)": 471807.5255029565,
+   "Vermögen real Median (€)": 213677.10611255278,
+   "Vermögen real P10 (€)": 109573.73672743818,
+   "Vermögen real P90 (€)": 433234.5910131331,
+   "Wkt. real unter Einzahlungen": 0.0124,
+   "Sichere Entnahmerate": 0.05322722094954121,
+   "Rente pro Monat real, Median-Kapital (€)": 947.7865449092841,
+   "Rente pro Monat real, P10-Kapital (€)": 486.02545792151756,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2092.75028380018
   },
   "A|Strategie ohne Absenkung|hist": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 932590.2854318408,
-   "Vermögen real Median (€)": 422361.20156694413,
-   "Vermögen real P10 (€)": 209076.8427143082,
-   "Vermögen real P90 (€)": 877321.0299420503,
-   "Wkt. real unter Einzahlungen": 0.0,
-   "Sichere Entnahmerate": 0.06514447058736086,
-   "Rente pro Monat real, Median-Kapital (€)": 2292.8747393933486,
-   "Rente pro Monat real, P10-Kapital (€)": 1135.0166858917103,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 5062.7583682810855
+   "Vermögen bei Rentenbeginn nominal Median (€)": 903584.2140062673,
+   "Vermögen real Median (€)": 409224.62983612355,
+   "Vermögen real P10 (€)": 202001.17847574377,
+   "Vermögen real P90 (€)": 861827.2047318779,
+   "Wkt. real unter Einzahlungen": 0.001,
+   "Sichere Entnahmerate": 0.0653989420119704,
+   "Rente pro Monat real, Median-Kapital (€)": 2230.238153043558,
+   "Rente pro Monat real, P10-Kapital (€)": 1100.8886131237375,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 4924.454301227311
   },
   "A|100 % Aktien|fwd": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 567278.1161654966,
-   "Vermögen real Median (€)": 256914.82155569037,
-   "Vermögen real P10 (€)": 105205.95076549955,
-   "Vermögen real P90 (€)": 625202.8581435262,
-   "Wkt. real unter Einzahlungen": 0.029,
-   "Sichere Entnahmerate": 0.047848762343084335,
-   "Rente pro Monat real, Median-Kapital (€)": 1024.4213532528458,
-   "Rente pro Monat real, P10-Kapital (€)": 419.49787793805166,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 2261.9629802362865
+   "Vermögen bei Rentenbeginn nominal Median (€)": 549492.7127850982,
+   "Vermögen real Median (€)": 248859.98283450483,
+   "Vermögen real P10 (€)": 97455.61914908631,
+   "Vermögen real P90 (€)": 624447.3634822852,
+   "Wkt. real unter Einzahlungen": 0.0348,
+   "Sichere Entnahmerate": 0.04733235798696881,
+   "Rente pro Monat real, Median-Kapital (€)": 981.5941496794748,
+   "Rente pro Monat real, P10-Kapital (€)": 384.4003544505205,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2167.3988160645754
   },
   "A|100 % Aktien|hist": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 872104.5021084876,
-   "Vermögen real Median (€)": 394967.77004482655,
-   "Vermögen real P10 (€)": 155809.07792092476,
-   "Vermögen real P90 (€)": 995653.7037855921,
-   "Wkt. real unter Einzahlungen": 0.0075,
-   "Sichere Entnahmerate": 0.05507839764456889,
-   "Rente pro Monat real, Median-Kapital (€)": 1812.8493246098003,
-   "Rente pro Monat real, P10-Kapital (€)": 715.1428625301928,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 4002.8432128958375
+   "Vermögen bei Rentenbeginn nominal Median (€)": 846675.5867931229,
+   "Vermögen real Median (€)": 383451.2580299408,
+   "Vermögen real P10 (€)": 143851.51271245972,
+   "Vermögen real P90 (€)": 996513.1080737861,
+   "Wkt. real unter Einzahlungen": 0.012,
+   "Sichere Entnahmerate": 0.05461773817188563,
+   "Rente pro Monat real, Median-Kapital (€)": 1745.270034396622,
+   "Rente pro Monat real, P10-Kapital (€)": 654.7370214132335,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 3853.6254596662016
   },
   "A|Statisch 75/25|fwd": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 434848.6950815688,
-   "Vermögen real Median (€)": 196938.8060582498,
-   "Vermögen real P10 (€)": 102044.75864458011,
-   "Vermögen real P90 (€)": 377420.3750507638,
-   "Wkt. real unter Einzahlungen": 0.0155,
-   "Sichere Entnahmerate": 0.05097104074826959,
-   "Rente pro Monat real, Median-Kapital (€)": 836.514659042551,
-   "Rente pro Monat real, P10-Kapital (€)": 433.44396258501905,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 1847.0575463612083
+   "Vermögen bei Rentenbeginn nominal Median (€)": 422895.5696837178,
+   "Vermögen real Median (€)": 191525.3501340559,
+   "Vermögen real P10 (€)": 96721.82328481438,
+   "Vermögen real P90 (€)": 373337.0141984668,
+   "Wkt. real unter Einzahlungen": 0.0242,
+   "Sichere Entnahmerate": 0.05075813410110557,
+   "Rente pro Monat real, Median-Kapital (€)": 810.1224504888005,
+   "Rente pro Monat real, P10-Kapital (€)": 409.11827306617033,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 1788.7825030641318
   },
   "A|Statisch 75/25|hist": {
    "Einzahlungen gesamt (€)": 96000.0,
    "Letzte Monatsrate (€)": 200.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 603392.2227278068,
-   "Vermögen real Median (€)": 273270.55427073885,
-   "Vermögen real P10 (€)": 138428.54346633848,
-   "Vermögen real P90 (€)": 535807.8382220676,
-   "Wkt. real unter Einzahlungen": 0.0055,
-   "Sichere Entnahmerate": 0.056706295404205874,
-   "Rente pro Monat real, Median-Kapital (€)": 1291.3467313122992,
-   "Rente pro Monat real, P10-Kapital (€)": 654.1474898480119,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 2851.34480221695
+   "Vermögen bei Rentenbeginn nominal Median (€)": 588408.3039412431,
+   "Vermögen real Median (€)": 266484.4810703901,
+   "Vermögen real P10 (€)": 131833.4318099875,
+   "Vermögen real P90 (€)": 529076.3998582464,
+   "Wkt. real unter Einzahlungen": 0.0076,
+   "Sichere Entnahmerate": 0.05672118984029006,
+   "Rente pro Monat real, Median-Kapital (€)": 1259.6097366903982,
+   "Rente pro Monat real, P10-Kapital (€)": 623.1457594159363,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2781.2682592878623
   },
   "B|Strategie (Lebenszyklus)|fwd": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 737000.3690838167,
-   "Vermögen real Median (€)": 333780.4031460419,
-   "Vermögen real P10 (€)": 190017.72922751153,
-   "Vermögen real P90 (€)": 613967.9274554232,
-   "Wkt. real unter Einzahlungen": 0.011,
-   "Sichere Entnahmerate": 0.05423421306291802,
-   "Rente pro Monat real, Median-Kapital (€)": 1508.5264583707592,
-   "Rente pro Monat real, P10-Kapital (€)": 858.7885010547271,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 3330.886253695078
+   "Vermögen bei Rentenbeginn nominal Median (€)": 720414.919926954,
+   "Vermögen real Median (€)": 326269.01219135674,
+   "Vermögen real P10 (€)": 183735.9207793637,
+   "Vermögen real P90 (€)": 607901.2428009012,
+   "Wkt. real unter Einzahlungen": 0.0138,
+   "Sichere Entnahmerate": 0.05428119217813568,
+   "Rente pro Monat real, Median-Kapital (€)": 1475.855912710794,
+   "Rente pro Monat real, P10-Kapital (€)": 831.117068820946,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 3258.748393045935
   },
   "B|Strategie (Lebenszyklus)|hist": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 1287912.7429993327,
-   "Vermögen real Median (€)": 583283.3368993241,
-   "Vermögen real P10 (€)": 315781.5876947276,
-   "Vermögen real P90 (€)": 1110894.5886291368,
-   "Wkt. real unter Einzahlungen": 0.0,
-   "Sichere Entnahmerate": 0.06317149793301054,
-   "Rente pro Monat real, Median-Kapital (€)": 3070.573509274595,
-   "Rente pro Monat real, P10-Kapital (€)": 1662.3663261950223,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 6779.948098523357
+   "Vermögen bei Rentenbeginn nominal Median (€)": 1258210.657763166,
+   "Vermögen real Median (€)": 569831.5471848492,
+   "Vermögen real P10 (€)": 304670.5429432934,
+   "Vermögen real P90 (€)": 1110916.5356412116,
+   "Wkt. real unter Einzahlungen": 0.0016,
+   "Sichere Entnahmerate": 0.06326527915737543,
+   "Rente pro Monat real, Median-Kapital (€)": 3004.2126587773855,
+   "Rente pro Monat real, P10-Kapital (€)": 1606.2555791947161,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 6633.420708514303
   },
   "B|Strategie ohne Absenkung|fwd": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 756765.5175124428,
-   "Vermögen real Median (€)": 342731.8494240802,
-   "Vermögen real P10 (€)": 188536.72007586135,
-   "Vermögen real P90 (€)": 653089.5647282724,
-   "Wkt. real unter Einzahlungen": 0.0105,
-   "Sichere Entnahmerate": 0.05313410331922716,
-   "Rente pro Monat real, Median-Kapital (€)": 1517.5624581740738,
-   "Rente pro Monat real, P10-Kapital (€)": 834.8107969982522,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 3350.8380996612123
+   "Vermögen bei Rentenbeginn nominal Median (€)": 751555.7926615325,
+   "Vermögen real Median (€)": 340372.4149733506,
+   "Vermögen real P10 (€)": 183548.64500212827,
+   "Vermögen real P90 (€)": 651598.3173597695,
+   "Wkt. real unter Einzahlungen": 0.0146,
+   "Sichere Entnahmerate": 0.05322722094954121,
+   "Rente pro Monat real, Median-Kapital (€)": 1509.7564780762884,
+   "Rente pro Monat real, P10-Kapital (€)": 814.1486902097654,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 3333.6021859919147
   },
   "B|Strategie ohne Absenkung|hist": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 1366429.1193849032,
-   "Vermögen real Median (€)": 618842.6511994253,
-   "Vermögen real P10 (€)": 326518.1325138197,
-   "Vermögen real P90 (€)": 1234992.8333813439,
-   "Wkt. real unter Einzahlungen": 0.0,
-   "Sichere Entnahmerate": 0.06514447058736086,
-   "Rente pro Monat real, Median-Kapital (€)": 3359.5147407721156,
-   "Rente pro Monat real, P10-Kapital (€)": 1772.570906648877,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 7417.941798123603
+   "Vermögen bei Rentenbeginn nominal Median (€)": 1349887.9012864828,
+   "Vermögen real Median (€)": 611351.2920671622,
+   "Vermögen real P10 (€)": 315387.32319742575,
+   "Vermögen real P90 (€)": 1221780.5703141214,
+   "Wkt. real unter Einzahlungen": 0.0018,
+   "Sichere Entnahmerate": 0.0653989420119704,
+   "Rente pro Monat real, Median-Kapital (€)": 3331.8106415702932,
+   "Rente pro Monat real, P10-Kapital (€)": 1718.8331050915842,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 7356.770048241259
   },
   "B|100 % Aktien|fwd": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 892674.125419117,
-   "Vermögen real Median (€)": 404283.5552861814,
-   "Vermögen real P10 (€)": 175159.59988097852,
-   "Vermögen real P90 (€)": 913751.0544644705,
-   "Wkt. real unter Einzahlungen": 0.033,
-   "Sichere Entnahmerate": 0.047848762343084335,
-   "Rente pro Monat real, Median-Kapital (€)": 1612.0389796754741,
-   "Rente pro Monat real, P10-Kapital (€)": 698.4308389012236,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 3559.4460064166656
+   "Vermögen bei Rentenbeginn nominal Median (€)": 854714.4079403804,
+   "Vermögen real Median (€)": 387091.9630769221,
+   "Vermögen real P10 (€)": 165226.99450782448,
+   "Vermögen real P90 (€)": 908544.1883661752,
+   "Wkt. real unter Einzahlungen": 0.0386,
+   "Sichere Entnahmerate": 0.04733235798696881,
+   "Rente pro Monat real, Median-Kapital (€)": 1526.8312808529492,
+   "Rente pro Monat real, P10-Kapital (€)": 651.7152710962731,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 3371.304027771182
   },
   "B|100 % Aktien|hist": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 1313468.8856919275,
-   "Vermögen real Median (€)": 594857.4689739064,
-   "Vermögen real P10 (€)": 250207.8544017929,
-   "Vermögen real P90 (€)": 1400892.7198906518,
-   "Wkt. real unter Einzahlungen": 0.009,
-   "Sichere Entnahmerate": 0.05507839764456889,
-   "Rente pro Monat real, Median-Kapital (€)": 2730.3163514988846,
-   "Rente pro Monat real, P10-Kapital (€)": 1148.4206415446954,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 6028.646798325733
+   "Vermögen bei Rentenbeginn nominal Median (€)": 1263977.212408722,
+   "Vermögen real Median (€)": 572443.1645124634,
+   "Vermögen real P10 (€)": 233617.57636140898,
+   "Vermögen real P90 (€)": 1387714.9664551711,
+   "Wkt. real unter Einzahlungen": 0.0138,
+   "Sichere Entnahmerate": 0.05461773817188563,
+   "Rente pro Monat real, Median-Kapital (€)": 2605.462573135615,
+   "Rente pro Monat real, P10-Kapital (€)": 1063.3053015048279,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 5752.964703547453
   },
   "B|Statisch 75/25|fwd": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 697486.8890034789,
-   "Vermögen real Median (€)": 315885.1267470442,
-   "Vermögen real P10 (€)": 173727.0361500137,
-   "Vermögen real P90 (€)": 565783.4027539818,
-   "Wkt. real unter Einzahlungen": 0.019,
-   "Sichere Entnahmerate": 0.05097104074826959,
-   "Rente pro Monat real, Median-Kapital (€)": 1341.7494722663243,
-   "Rente pro Monat real, P10-Kapital (€)": 737.9206532232043,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 2962.6360533983425
+   "Vermögen bei Rentenbeginn nominal Median (€)": 677255.3347560407,
+   "Vermögen real Median (€)": 306722.44974407926,
+   "Vermögen real P10 (€)": 165558.8421133849,
+   "Vermögen real P90 (€)": 564260.4374559842,
+   "Wkt. real unter Einzahlungen": 0.0264,
+   "Sichere Entnahmerate": 0.05075813410110557,
+   "Rente pro Monat real, Median-Kapital (€)": 1297.388269660799,
+   "Rente pro Monat real, P10-Kapital (€)": 700.2881591345796,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 2864.6847585196883
   },
   "B|Statisch 75/25|hist": {
    "Einzahlungen gesamt (€)": 186000.0,
    "Letzte Monatsrate (€)": 500.0,
-   "Vermögen bei Rentenbeginn nominal Median (€)": 934904.4376769536,
-   "Vermögen real Median (€)": 423409.2589380352,
-   "Vermögen real P10 (€)": 227067.19946647802,
-   "Vermögen real P90 (€)": 780650.1647547007,
-   "Wkt. real unter Einzahlungen": 0.006,
-   "Sichere Entnahmerate": 0.056706295404205874,
-   "Rente pro Monat real, Median-Kapital (€)": 2000.8308761846765,
-   "Rente pro Monat real, P10-Kapital (€)": 1073.0116407959868,
-   "Rente pro Monat nominal bei Rentenbeginn (€)": 4417.913934801026
+   "Vermögen bei Rentenbeginn nominal Median (€)": 908204.0731131673,
+   "Vermögen real Median (€)": 411316.9197451448,
+   "Vermögen real P10 (€)": 216107.44558854177,
+   "Vermögen real P90 (€)": 774322.7586675516,
+   "Wkt. real unter Einzahlungen": 0.0088,
+   "Sichere Entnahmerate": 0.05672118984029006,
+   "Rente pro Monat real, Median-Kapital (€)": 1944.1987574489756,
+   "Rente pro Monat real, P10-Kapital (€)": 1021.4892872606528,
+   "Rente pro Monat nominal bei Rentenbeginn (€)": 4292.867970398053
   }
+ },
+ "plan_tables": {
+  "saving": {
+   "Historische Renditen|A: 200 € konstant|Strategie (Lebenszyklus)": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 196.13487697185525,
+    "Real Median (T€)": 381.69714325152046,
+    "Real P90 (T€)": 785.8031251742059,
+    "Median nominal (T€)": 842.8024317878378,
+    "Wkt. real unter Einzahlungen": 0.001,
+    "Max. Drawdown Median": -0.23861073573516012,
+    "Max. Drawdown P10": -0.3288048578125556
+   },
+   "Historische Renditen|B: Staffel 200-500 €|Strategie (Lebenszyklus)": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 304.6705429432934,
+    "Real Median (T€)": 569.8315471848491,
+    "Real P90 (T€)": 1110.9165356412116,
+    "Median nominal (T€)": 1258.210657763166,
+    "Wkt. real unter Einzahlungen": 0.0016,
+    "Max. Drawdown Median": -0.23861073573516012,
+    "Max. Drawdown P10": -0.3288048578125556
+   },
+   "Historische Renditen|A: 200 € konstant|Strategie ohne Absenkung": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 202.00117847574376,
+    "Real Median (T€)": 409.22462983612354,
+    "Real P90 (T€)": 861.8272047318779,
+    "Median nominal (T€)": 903.5842140062673,
+    "Wkt. real unter Einzahlungen": 0.001,
+    "Max. Drawdown Median": -0.24489746304275867,
+    "Max. Drawdown P10": -0.3368070056385535
+   },
+   "Historische Renditen|B: Staffel 200-500 €|Strategie ohne Absenkung": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 315.38732319742576,
+    "Real Median (T€)": 611.3512920671623,
+    "Real P90 (T€)": 1221.7805703141214,
+    "Median nominal (T€)": 1349.8879012864827,
+    "Wkt. real unter Einzahlungen": 0.0018,
+    "Max. Drawdown Median": -0.24489746304275867,
+    "Max. Drawdown P10": -0.3368070056385535
+   },
+   "Historische Renditen|A: 200 € konstant|100 % Aktien": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 143.8515127124597,
+    "Real Median (T€)": 383.4512580299408,
+    "Real P90 (T€)": 996.5131080737862,
+    "Median nominal (T€)": 846.6755867931229,
+    "Wkt. real unter Einzahlungen": 0.012,
+    "Max. Drawdown Median": -0.42936066403613865,
+    "Max. Drawdown P10": -0.5909026865430757
+   },
+   "Historische Renditen|B: Staffel 200-500 €|100 % Aktien": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 233.617576361409,
+    "Real Median (T€)": 572.4431645124633,
+    "Real P90 (T€)": 1387.7149664551712,
+    "Median nominal (T€)": 1263.977212408722,
+    "Wkt. real unter Einzahlungen": 0.0138,
+    "Max. Drawdown Median": -0.42936066403613865,
+    "Max. Drawdown P10": -0.5909026865430757
+   },
+   "Historische Renditen|A: 200 € konstant|Statisch 75/25": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 131.8334318099875,
+    "Real Median (T€)": 266.4844810703901,
+    "Real P90 (T€)": 529.0763998582464,
+    "Median nominal (T€)": 588.408303941243,
+    "Wkt. real unter Einzahlungen": 0.0076,
+    "Max. Drawdown Median": -0.31227301112644873,
+    "Max. Drawdown P10": -0.4405219454294993
+   },
+   "Historische Renditen|B: Staffel 200-500 €|Statisch 75/25": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 216.10744558854176,
+    "Real Median (T€)": 411.3169197451448,
+    "Real P90 (T€)": 774.3227586675515,
+    "Median nominal (T€)": 908.2040731131673,
+    "Wkt. real unter Einzahlungen": 0.0088,
+    "Max. Drawdown Median": -0.31227301112644873,
+    "Max. Drawdown P10": -0.4405219454294993
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|Strategie (Lebenszyklus)": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 109.6251592485585,
+    "Real Median (T€)": 205.79634732473036,
+    "Real P90 (T€)": 408.2862005763105,
+    "Median nominal (T€)": 454.40649752006317,
+    "Wkt. real unter Einzahlungen": 0.0112,
+    "Max. Drawdown Median": -0.27992501707789497,
+    "Max. Drawdown P10": -0.39448823552188855
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|Strategie (Lebenszyklus)": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 183.73592077936368,
+    "Real Median (T€)": 326.26901219135675,
+    "Real P90 (T€)": 607.9012428009012,
+    "Median nominal (T€)": 720.414919926954,
+    "Wkt. real unter Einzahlungen": 0.0138,
+    "Max. Drawdown Median": -0.27992501707789497,
+    "Max. Drawdown P10": -0.39448823552188855
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|Strategie ohne Absenkung": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 109.57373672743819,
+    "Real Median (T€)": 213.67710611255276,
+    "Real P90 (T€)": 433.2345910131331,
+    "Median nominal (T€)": 471.8075255029565,
+    "Wkt. real unter Einzahlungen": 0.0124,
+    "Max. Drawdown Median": -0.2871630374324949,
+    "Max. Drawdown P10": -0.4026833170463602
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|Strategie ohne Absenkung": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 183.54864500212827,
+    "Real Median (T€)": 340.3724149733506,
+    "Real P90 (T€)": 651.5983173597695,
+    "Median nominal (T€)": 751.5557926615326,
+    "Wkt. real unter Einzahlungen": 0.0146,
+    "Max. Drawdown Median": -0.2871630374324949,
+    "Max. Drawdown P10": -0.4026833170463602
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|100 % Aktien": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 97.45561914908632,
+    "Real Median (T€)": 248.85998283450482,
+    "Real P90 (T€)": 624.4473634822851,
+    "Median nominal (T€)": 549.4927127850982,
+    "Wkt. real unter Einzahlungen": 0.0348,
+    "Max. Drawdown Median": -0.451293465261604,
+    "Max. Drawdown P10": -0.6242178576107
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|100 % Aktien": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 165.2269945078245,
+    "Real Median (T€)": 387.0919630769221,
+    "Real P90 (T€)": 908.5441883661751,
+    "Median nominal (T€)": 854.7144079403804,
+    "Wkt. real unter Einzahlungen": 0.0386,
+    "Max. Drawdown Median": -0.451293465261604,
+    "Max. Drawdown P10": -0.6242178576107
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|Statisch 75/25": {
+    "Einzahlungen (T€)": 96.0,
+    "Real P10 (T€)": 96.72182328481438,
+    "Real Median (T€)": 191.52535013405588,
+    "Real P90 (T€)": 373.33701419846676,
+    "Median nominal (T€)": 422.8955696837178,
+    "Wkt. real unter Einzahlungen": 0.0242,
+    "Max. Drawdown Median": -0.33131181356428263,
+    "Max. Drawdown P10": -0.469226619420589
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|Statisch 75/25": {
+    "Einzahlungen (T€)": 186.0,
+    "Real P10 (T€)": 165.55884211338488,
+    "Real Median (T€)": 306.72244974407926,
+    "Real P90 (T€)": 564.2604374559842,
+    "Median nominal (T€)": 677.2553347560407,
+    "Wkt. real unter Einzahlungen": 0.0264,
+    "Max. Drawdown Median": -0.33131181356428263,
+    "Max. Drawdown P10": -0.469226619420589
+   }
+  },
+  "withdrawal": {
+   "Historische Renditen|A: 200 € konstant|Strategie (Lebenszyklus)": {
+    "Kapital 65 Median (T€)": 381.69714325152046,
+    "Sichere Rate (90 %)": 0.06326527915737543,
+    "Rate Median-Pfad": 0.08327762622990711,
+    "Rente/Monat bei Median-Kapital (€)": 2012.3480267816801,
+    "Rente/Monat bei P10-Kapital (€)": 1034.0439786768254,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 2621.1724409205185
+   },
+   "Historische Renditen|B: Staffel 200-500 €|Strategie (Lebenszyklus)": {
+    "Kapital 65 Median (T€)": 569.8315471848491,
+    "Sichere Rate (90 %)": 0.06326527915737543,
+    "Rate Median-Pfad": 0.08327762622990711,
+    "Rente/Monat bei Median-Kapital (€)": 3004.2126587773855,
+    "Rente/Monat bei P10-Kapital (€)": 1606.2555791947161,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 3913.120058286098
+   },
+   "Historische Renditen|A: 200 € konstant|Strategie ohne Absenkung": {
+    "Kapital 65 Median (T€)": 409.22462983612354,
+    "Sichere Rate (90 %)": 0.0653989420119704,
+    "Rate Median-Pfad": 0.0906030369127948,
+    "Rente/Monat bei Median-Kapital (€)": 2230.238153043558,
+    "Rente/Monat bei P10-Kapital (€)": 1100.8886131237375,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 3077.2563966837056
+   },
+   "Historische Renditen|B: Staffel 200-500 €|Strategie ohne Absenkung": {
+    "Kapital 65 Median (T€)": 611.3512920671623,
+    "Sichere Rate (90 %)": 0.0653989420119704,
+    "Rate Median-Pfad": 0.0906030369127948,
+    "Rente/Monat bei Median-Kapital (€)": 3331.8106415702932,
+    "Rente/Monat bei P10-Kapital (€)": 1718.8331050915842,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 4597.193172092049
+   },
+   "Historische Renditen|A: 200 € konstant|100 % Aktien": {
+    "Kapital 65 Median (T€)": 383.4512580299408,
+    "Sichere Rate (90 %)": 0.05461773817188563,
+    "Rate Median-Pfad": 0.08910631989111012,
+    "Rente/Monat bei Median-Kapital (€)": 1745.270034396622,
+    "Rente/Monat bei P10-Kapital (€)": 654.7370214132335,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 2813.1619972638887
+   },
+   "Historische Renditen|B: Staffel 200-500 €|100 % Aktien": {
+    "Kapital 65 Median (T€)": 572.4431645124633,
+    "Sichere Rate (90 %)": 0.05461773817188563,
+    "Rate Median-Pfad": 0.08910631989111012,
+    "Rente/Monat bei Median-Kapital (€)": 2605.462573135615,
+    "Rente/Monat bei P10-Kapital (€)": 1063.3053015048279,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 4199.687241276961
+   },
+   "Historische Renditen|A: 200 € konstant|Statisch 75/25": {
+    "Kapital 65 Median (T€)": 266.4844810703901,
+    "Sichere Rate (90 %)": 0.05672118984029006,
+    "Rate Median-Pfad": 0.08139360277288465,
+    "Rente/Monat bei Median-Kapital (€)": 1259.6097366903982,
+    "Rente/Monat bei P10-Kapital (€)": 623.1457594159363,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 1774.1135626889188
+   },
+   "Historische Renditen|B: Staffel 200-500 €|Statisch 75/25": {
+    "Kapital 65 Median (T€)": 411.3169197451448,
+    "Sichere Rate (90 %)": 0.05672118984029006,
+    "Rate Median-Pfad": 0.08139360277288465,
+    "Rente/Monat bei Median-Kapital (€)": 1944.1987574489756,
+    "Rente/Monat bei P10-Kapital (€)": 1021.4892872606528,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 2738.331789349262
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|Strategie (Lebenszyklus)": {
+    "Kapital 65 Median (T€)": 205.79634732473036,
+    "Sichere Rate (90 %)": 0.05428119217813568,
+    "Rate Median-Pfad": 0.07229438059998516,
+    "Rente/Monat bei Median-Kapital (€)": 930.9059232243372,
+    "Rente/Monat bei P10-Kapital (€)": 495.882028060811,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 1236.2065240690608
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|Strategie (Lebenszyklus)": {
+    "Kapital 65 Median (T€)": 326.26901219135675,
+    "Sichere Rate (90 %)": 0.05428119217813568,
+    "Rate Median-Pfad": 0.07229438059998516,
+    "Rente/Monat bei Median-Kapital (€)": 1475.855912710794,
+    "Rente/Monat bei P10-Kapital (€)": 831.117068820946,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 1959.8787185279386
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|Strategie ohne Absenkung": {
+    "Kapital 65 Median (T€)": 213.67710611255276,
+    "Sichere Rate (90 %)": 0.05322722094954121,
+    "Rate Median-Pfad": 0.07546052047711062,
+    "Rente/Monat bei Median-Kapital (€)": 947.7865449092841,
+    "Rente/Monat bei P10-Kapital (€)": 486.02545792151756,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 1351.7152821040506
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|Strategie ohne Absenkung": {
+    "Kapital 65 Median (T€)": 340.3724149733506,
+    "Sichere Rate (90 %)": 0.05322722094954121,
+    "Rate Median-Pfad": 0.07546052047711062,
+    "Rente/Monat bei Median-Kapital (€)": 1509.7564780762884,
+    "Rente/Monat bei P10-Kapital (€)": 814.1486902097654,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 2153.1861943309573
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|100 % Aktien": {
+    "Kapital 65 Median (T€)": 248.85998283450482,
+    "Sichere Rate (90 %)": 0.04733235798696881,
+    "Rate Median-Pfad": 0.07896715609454759,
+    "Rente/Monat bei Median-Kapital (€)": 981.5941496794748,
+    "Rente/Monat bei P10-Kapital (€)": 384.4003544505205,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 1628.1260750743752
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|100 % Aktien": {
+    "Kapital 65 Median (T€)": 387.0919630769221,
+    "Sichere Rate (90 %)": 0.04733235798696881,
+    "Rate Median-Pfad": 0.07896715609454759,
+    "Rente/Monat bei Median-Kapital (€)": 1526.8312808529492,
+    "Rente/Monat bei P10-Kapital (€)": 651.7152710962731,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 2532.4863859545408
+   },
+   "Vorsichtig (Zinskurve)|A: 200 € konstant|Statisch 75/25": {
+    "Kapital 65 Median (T€)": 191.52535013405588,
+    "Sichere Rate (90 %)": 0.05075813410110557,
+    "Rate Median-Pfad": 0.0737497882947022,
+    "Rente/Monat bei Median-Kapital (€)": 810.1224504888005,
+    "Rente/Monat bei P10-Kapital (€)": 409.11827306617033,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 1160.7722612949894
+   },
+   "Vorsichtig (Zinskurve)|B: Staffel 200-500 €|Statisch 75/25": {
+    "Kapital 65 Median (T€)": 306.72244974407926,
+    "Sichere Rate (90 %)": 0.05075813410110557,
+    "Rate Median-Pfad": 0.0737497882947022,
+    "Rente/Monat bei Median-Kapital (€)": 1297.388269660799,
+    "Rente/Monat bei P10-Kapital (€)": 700.2881591345796,
+    "Rente/Monat Erwartungswert-Rechnung (€)": 1858.9440579545806
+   }
+  }
+ },
+ "lowest_point": {
+  "F GEWÄHLT|Plan A": {
+   "Wkt. Endwert real unter Einzahlungen": 0.0115,
+   "Tiefster Stand/Einzahlungen, Median": 0.9160692884290651,
+   "Tiefster Stand/Einzahlungen, schlechte 10 %": 0.8247375904897566,
+   "Max. Verlust letzte 10 J. (Median)": -0.17164102841359924
+  },
+  "F GEWÄHLT|Plan B": {
+   "Wkt. Endwert real unter Einzahlungen": 0.0165,
+   "Tiefster Stand/Einzahlungen, Median": 0.9150060567062661,
+   "Tiefster Stand/Einzahlungen, schlechte 10 %": 0.8213011224066428,
+   "Max. Verlust letzte 10 J. (Median)": -0.17164102841359924
+  },
+  "Referenz: 100 % Aktien|Plan A": {
+   "Wkt. Endwert real unter Einzahlungen": 0.0365,
+   "Tiefster Stand/Einzahlungen, Median": 0.842573472772875,
+   "Tiefster Stand/Einzahlungen, schlechte 10 %": 0.6303036810974716,
+   "Max. Verlust letzte 10 J. (Median)": -0.29305297847030654
+  },
+  "Referenz: 100 % Aktien|Plan B": {
+   "Wkt. Endwert real unter Einzahlungen": 0.042,
+   "Tiefster Stand/Einzahlungen, Median": 0.8335293928189849,
+   "Tiefster Stand/Einzahlungen, schlechte 10 %": 0.6312979323716268,
+   "Max. Verlust letzte 10 J. (Median)": -0.29305297847030654
+  },
+  "Referenz: statisch 75/25|Plan A": {
+   "Wkt. Endwert real unter Einzahlungen": 0.024,
+   "Tiefster Stand/Einzahlungen, Median": 0.9044720496432472,
+   "Tiefster Stand/Einzahlungen, schlechte 10 %": 0.7581830188065972,
+   "Max. Verlust letzte 10 J. (Median)": -0.21515590805562967
+  },
+  "Referenz: statisch 75/25|Plan B": {
+   "Wkt. Endwert real unter Einzahlungen": 0.0265,
+   "Tiefster Stand/Einzahlungen, Median": 0.8984317127501057,
+   "Tiefster Stand/Einzahlungen, schlechte 10 %": 0.7558685746355878,
+   "Max. Verlust letzte 10 J. (Median)": -0.21515590805562967
+  }
+ },
+ "lowest_point_defaults": {
+  "paths": 2000,
+  "seed": 42
  },
  "historical_plan": {
   "A: 200 € konstant|Strategie (Lebenszyklus)": {
@@ -1014,15 +1350,15 @@
    "Letzte 24 Monate kumuliert": 0.0348066099130131
   },
   "UK 0-5Y": {
-   "Korrelation gesamt": 0.3870402214265654,
-   "Korrelation letzte 24 Monate": 0.29105947162973583,
-   "Korrelation davor": 0.39791999790622856,
-   "Korrelation in den schlechtesten 20 % der Aktienmonate": 0.5018769752841681,
-   "Ø Monatsrendite in diesen Stressmonaten": -0.007387139059681384,
-   "Vola p. a.": 0.06915823423942545,
-   "CAGR": 0.01449083530316253,
-   "2022 kumuliert": -0.09366448292122265,
-   "Letzte 24 Monate kumuliert": 0.07735047658159222
+   "Korrelation gesamt": 0.3870400681599626,
+   "Korrelation letzte 24 Monate": 0.2910592619322625,
+   "Korrelation davor": 0.3979198427924823,
+   "Korrelation in den schlechtesten 20 % der Aktienmonate": 0.5018763421420264,
+   "Ø Monatsrendite in diesen Stressmonaten": -0.007387121175605878,
+   "Vola p. a.": 0.06915825726642376,
+   "CAGR": 0.014490843769240591,
+   "2022 kumuliert": -0.09366417786394021,
+   "Letzte 24 Monate kumuliert": 0.07735054694514232
   },
   "Gold": {
    "Korrelation gesamt": -0.0060140767606247985,

@@ -4,6 +4,7 @@
 # It writes notebook_monthly.csv and notebook_tables.json; copy both files into
 # tests/notebook_reference/ of the app repository and run `pytest`. The tests then check
 # that the app reproduces the notebook's monthly returns and tables.
+import inspect
 import json
 
 import numpy as np
@@ -40,7 +41,9 @@ _plans = {}
 for _plan, _paid in {"A": dict(c0=200.0, step=0.0), "B": dict(schedule=SCHED_B)}.items():
     for _variant in VARIANTS:
         for _kind in ("fwd", "hist"):
-            _plans[f"{_plan}|{_variant}|{_kind}"] = plan_sim(variant=_variant, kind=_kind, **_paid)
+            _plans[f"{_plan}|{_variant}|{_kind}"] = plan_sim(variant=_variant, kind=_kind, n_paths=N_PATHS, seed=SEED,
+                                                             **_paid)
+_lowest = inspect.signature(lc_sim).parameters
 
 _tables = {
     "sample": {"first_month": str(rS.index[0].date()), "last_month": str(rS.index[-1].date()),
@@ -52,8 +55,12 @@ _tables = {
     "halves": _rows(OOS),                # in-sample / out-of-sample and first / second half
     "trading": infoS,
     "shares": SHARE_C, "fees": TER, "bond_return": E_bond, "curve_date": curve["date"],
-    "plan_defaults": {"paths": 2000, "seed": 7, "block": BLOCK, "inflation": INFL, "risk_premium": ERP},
-    "plans": _plans,                     # plan_sim with its default paths and seed
+    # The savings-plan tables of Part III (III.3 and III.4) use N_PATHS paths and the seed SEED.
+    "plan_defaults": {"paths": N_PATHS, "seed": SEED, "block": BLOCK, "inflation": INFL, "risk_premium": ERP},
+    "plans": _plans,                     # plan_sim, called with the paths and the seed of those tables
+    "plan_tables": {"saving": _rows(acc), "withdrawal": _rows(dec)},     # III.3 and III.4 as the notebook prints them
+    "lowest_point": _rows(V9B),          # V.9: lowest value against the money paid in, from lc_sim
+    "lowest_point_defaults": {"paths": _lowest["n_paths"].default, "seed": _lowest["seed"].default},
     "historical_plan": _rows(hist_plan),
     "crash": _rows(V8C),
     "blocks": _rows(t6),                 # statistics of the defensive building blocks over the months of W6
