@@ -1,0 +1,122 @@
+/*
+ * LTPTour - onboarding tour styles (pairs with tour.js)
+ *
+ * Theme it from the host page with custom properties, e.g. on :root:
+ *   --tour-accent     buttons, active dot, counter, spotlight ring
+ *   --tour-card-bg    card background
+ *   --tour-text       title and button text
+ *   --tour-muted      body text
+ *   --tour-radius     card corner radius
+ *   --tour-font       font family (defaults to the page font)
+ * Optional: --tour-dim (backdrop), --tour-ring, --tour-halo, --tour-glow,
+ *           --tour-line, --tour-on-accent, --tour-card-width, --tour-z
+ *
+ * Positions are set by tour.js through transforms only; nothing here animates
+ * top/left/width/height.
+ */
+.ltp-tour{
+  --_accent:var(--tour-accent,#2D63F6);
+  --_card-bg:var(--tour-card-bg,#fff);
+  --_text:var(--tour-text,#0E1726);
+  --_muted:var(--tour-muted,#4A5568);
+  --_line:var(--tour-line,rgba(14,23,38,.12));
+  --_radius:var(--tour-radius,16px);
+  --_dim:var(--tour-dim,rgba(6,12,28,.62));
+  --_ring:var(--tour-ring,var(--_accent));
+  --_halo:var(--tour-halo,rgba(45,99,246,.18));
+  --_glow:var(--tour-glow,rgba(45,99,246,.32));
+  --_on-accent:var(--tour-on-accent,#fff);
+  position:fixed;inset:0;z-index:var(--tour-z,2147483000);
+  pointer-events:none;opacity:0;transition:opacity 220ms ease;
+  font-family:var(--tour-font,inherit);color:var(--_text);
+  -webkit-font-smoothing:antialiased;
+}
+.ltp-tour.is-on{opacity:1}
+.ltp-tour,.ltp-tour *,.ltp-tour *::before,.ltp-tour *::after{box-sizing:border-box}
+.ltp-tour [hidden]{display:none !important}
+
+/* click shield: the page underneath is inert while the tour runs */
+.ltp-tour-block{position:absolute;inset:0;pointer-events:auto;background:transparent}
+
+/* spotlight: one element, moved with translate3d + size by tour.js */
+.ltp-tour-spot{
+  position:absolute;left:0;top:0;width:0;height:0;border-radius:12px;pointer-events:none;
+  box-shadow:0 0 0 200vmax var(--_dim);
+  will-change:transform,width,height;
+}
+.ltp-tour-spot::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  box-shadow:0 0 0 2px var(--_ring),0 0 0 7px var(--_halo),0 0 36px 6px var(--_glow);
+  opacity:1;transition:opacity 260ms ease;
+}
+.ltp-tour-spot.is-blank::after,.ltp-tour-spot.is-flat::after{opacity:0}
+
+/* card: the outer box is positioned (no transition), the inner card fades/slides */
+.ltp-tour-pos{
+  position:absolute;left:0;top:0;width:var(--tour-card-width,360px);max-width:calc(100vw - 24px);
+  transform:translate3d(-10000px,0,0);pointer-events:none;
+}
+.ltp-tour-card{
+  position:relative;pointer-events:none;outline:none;
+  background:var(--_card-bg);color:var(--_text);border-radius:var(--_radius);
+  padding:18px 20px 16px;text-align:left;
+  box-shadow:0 2px 6px rgba(5,14,31,.08),0 28px 70px -18px rgba(5,14,31,.5);
+  opacity:0;visibility:hidden;transform:translate3d(var(--ltp-fx,0px),var(--ltp-fy,7px),0);
+  transition:none;
+}
+.ltp-tour-card.is-in{
+  opacity:1;visibility:visible;transform:none;pointer-events:auto;
+  transition:opacity 180ms ease-out,transform 180ms cubic-bezier(.2,.8,.2,1);
+}
+.ltp-tour-card.is-out{
+  opacity:0;visibility:visible;transform:none;pointer-events:none;
+  transition:opacity 120ms ease-in;
+}
+
+.ltp-tour-arrow{position:absolute;width:14px;height:14px;background:var(--_card-bg);transform:rotate(45deg);display:none;border-radius:2px}
+.ltp-tour-card[data-side="bottom"] .ltp-tour-arrow{display:block;top:-6px;left:var(--ltp-ax,40px);margin-left:-7px}
+.ltp-tour-card[data-side="top"] .ltp-tour-arrow{display:block;bottom:-6px;left:var(--ltp-ax,40px);margin-left:-7px}
+.ltp-tour-card[data-side="right"] .ltp-tour-arrow{display:block;left:-6px;top:var(--ltp-ay,40px);margin-top:-7px}
+.ltp-tour-card[data-side="left"] .ltp-tour-arrow{display:block;right:-6px;top:var(--ltp-ay,40px);margin-top:-7px}
+
+.ltp-tour-icon{margin:0 0 12px}
+.ltp-tour-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;min-height:26px}
+.ltp-tour .ltp-tour-count{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--_accent);font-variant-numeric:tabular-nums}
+.ltp-tour .ltp-tour-skip{
+  appearance:none;-webkit-appearance:none;margin:0 -6px 0 auto;padding:4px 6px;border:0;border-radius:6px;background:transparent;
+  font:inherit;font-size:12.5px;font-weight:500;line-height:1.2;color:var(--_muted);cursor:pointer;box-shadow:none;min-height:0;text-transform:none;
+}
+.ltp-tour .ltp-tour-skip:hover{color:var(--_text);background:var(--_line)}
+.ltp-tour .ltp-tour-title{margin:0 0 6px;padding:0;font-family:inherit;font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.015em;color:var(--_text)}
+.ltp-tour .ltp-tour-body{margin:0;padding:0;font-size:14px;line-height:1.55;color:var(--_muted)}
+.ltp-tour .ltp-tour-body p{margin:0 0 8px}
+.ltp-tour .ltp-tour-body p:last-child{margin:0}
+.ltp-tour .ltp-tour-body b,.ltp-tour .ltp-tour-body strong{color:var(--_text);font-weight:600}
+
+.ltp-tour-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+.ltp-tour-dots{display:flex;gap:5px;flex:none}
+.ltp-tour-dots i{display:block;width:6px;height:6px;border-radius:999px;background:var(--_line);transition:width 260ms cubic-bezier(.2,.8,.2,1),background-color 260ms}
+.ltp-tour-dots i.is-on{width:18px;background:var(--_accent)}
+.ltp-tour-btns{display:flex;gap:8px;margin-left:auto}
+.ltp-tour .ltp-tour-btn{
+  appearance:none;-webkit-appearance:none;margin:0;padding:8px 14px;min-height:0;
+  border:1px solid var(--_line);border-radius:calc(var(--_radius) * .6);background:transparent;color:var(--_text);
+  font:inherit;font-size:13.5px;font-weight:600;line-height:1.2;letter-spacing:normal;text-transform:none;
+  cursor:pointer;box-shadow:none;transition:background-color 150ms,border-color 150ms,filter 150ms;
+}
+.ltp-tour .ltp-tour-btn:hover{background:var(--_line)}
+.ltp-tour .ltp-tour-btn.is-primary{background:var(--_accent);border-color:var(--_accent);color:var(--_on-accent)}
+.ltp-tour .ltp-tour-btn.is-primary:hover{filter:brightness(.92)}
+.ltp-tour .ltp-tour-btn:focus-visible,.ltp-tour .ltp-tour-skip:focus-visible{outline:2px solid var(--_accent);outline-offset:2px}
+
+/* small screens: bottom sheet that stays put */
+.ltp-tour.is-sheet .ltp-tour-pos{
+  left:12px;right:12px;top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  width:auto;max-width:none;transform:none;
+}
+.ltp-tour.is-sheet .ltp-tour-card{max-height:calc(100vh - 140px);overflow:auto}
+.ltp-tour.is-sheet .ltp-tour-arrow{display:none !important}
+
+@media (prefers-reduced-motion:reduce){
+  .ltp-tour-dots i{transition:none}
+}
