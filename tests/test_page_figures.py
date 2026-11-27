@@ -218,15 +218,21 @@ def test_savings_plan_cells_and_tables(tables):
     assert cells["Pension a month"][0] == eur(own["Rente pro Monat real, Median-Kapital (€)"])
     assert cells["Ends below paid in"][0] == pct(own["Wkt. real unter Einzahlungen"], 1)
 
-    rows = table_under(page, "The same plan in four portfolios")[1:]
+    header, *rows = table_under(page, "The same plan in four portfolios")
+    assert header == ["Portfolio", "Weak outcome", "Typical outcome", "Strong outcome", "Ends below paid in",
+                      "Lowest point", "Withdrawal rate", "Pension, weak", "Pension, typical"]
     names = ("Strategie (Lebenszyklus)", "Strategie ohne Absenkung", "Statisch 75/25", "100 % Aktien")
     for row, name in zip(rows, names):
         reference = tables["plans"][f"B|{name}|fwd"]
-        assert row[1:] == [eur(reference["Vermögen real P10 (€)"]), eur(reference["Vermögen real Median (€)"]),
-                           eur(reference["Vermögen real P90 (€)"]), pct(reference["Wkt. real unter Einzahlungen"], 1),
-                           pct(reference["Sichere Entnahmerate"], 1),
-                           eur(reference["Rente pro Monat real, P10-Kapital (€)"]),
-                           eur(reference["Rente pro Monat real, Median-Kapital (€)"])], name
+        assert row[1:5] + row[6:] == [
+            eur(reference["Vermögen real P10 (€)"]), eur(reference["Vermögen real Median (€)"]),
+            eur(reference["Vermögen real P90 (€)"]), pct(reference["Wkt. real unter Einzahlungen"], 1),
+            pct(reference["Sichere Entnahmerate"], 1), eur(reference["Rente pro Monat real, P10-Kapital (€)"]),
+            eur(reference["Rente pro Monat real, Median-Kapital (€)"])], name
+    # the lowest point reads as in the notebook's table V.9 (0.82, 0.63 and 0.76 of the money paid in)
+    for row, name in ((rows[0], "F GEWÄHLT"), (rows[2], "Referenz: statisch 75/25"), (rows[3], "Referenz: 100 % Aktien")):
+        lowest = tables["lowest_point"][f"{name}|Plan B"]["Tiefster Stand/Einzahlungen, schlechte 10 %"]
+        assert row[5] == f"{pct(1 - round(lowest, 2), 0)} below", name
 
     history = table_under(page, "How it went")[1:]
     for row, name in zip(history, ("Strategie (Lebenszyklus)", "100 % Aktien", "Statisch 75/25")):

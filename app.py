@@ -911,20 +911,31 @@ def render_plan():
                                      labels={"Strategy": "Strategy, typical", "Benchmark": f"{short[MARKET]}, typical",
                                              "Paid in": "Paid in (today's euros)"}), width="stretch")
 
+    def below(ratio: float) -> str:
+        """The lowest value against the money paid in, as the distance below it."""
+        if np.isnan(ratio):
+            return "–"
+        if ratio >= 1:
+            return "never below"
+        shown = pct(1 - ratio, 0)
+        return "less than 1% below" if shown == "0%" else f"{shown} below"
+
     variant_names = {plan.LIFECYCLE: plan.VARIANTS[plan.LIFECYCLE], plan.CONSTANT: plan.VARIANTS[plan.CONSTANT],
                      plan.STATIC: strategy.BENCHMARKS[STATIC][0], plan.EQUITY: strategy.BENCHMARKS[MARKET][0]}
     narrow_names = {plan.LIFECYCLE: "Strategy", plan.STATIC: short[STATIC], plan.EQUITY: short[MARKET]}
     vrows = [[f'<span class="tn">{escape(variant_names[v])}</span>', eur(r["wealth_low"]), eur(r["wealth_median"]),
-              eur(r["wealth_high"]), pct(r["probability_below_paid_in"], 1), pct(r["safe_rate"], 1),
-              eur(r["pension_low"]), eur(r["pension_median"])] for v, r in results.items()]
+              eur(r["wealth_high"]), pct(r["probability_below_paid_in"], 1), below(r["lowest_ratio_low"]),
+              pct(r["safe_rate"], 1), eur(r["pension_low"]), eur(r["pension_median"])] for v, r in results.items()]
     st.html(heading("The same plan in four portfolios", "today's euros · the same simulated paths for all",
-                    "Below paid in: share of paths that end with less purchasing power than was paid in. "
+                    "Ends below paid in: share of paths that end with less purchasing power than was paid in. "
+                    "Lowest point: how far the portfolio stood below the money paid in so far at its worst "
+                    "month-end during the saving years; 1 in 10 paths fell further. "
                     f"Withdrawal rate: the first-year share of the capital that lasted to age {end_age} in "
                     f"{safety}% of the simulated retirements; a pension is this rate applied to the outcome "
                     "named in its column.")
-            + table(["Portfolio", "Weak outcome", "Typical outcome", "Strong outcome", "Below paid in",
-                     "Withdrawal rate", "Pension, weak outcome", "Pension, typical"], vrows,
-                    row_classes=["sel", "", "rest", "rest"]))
+            + table(["Portfolio", "Weak<br>outcome", "Typical<br>outcome", "Strong<br>outcome", "Ends below<br>paid in",
+                     "Lowest<br>point", "Withdrawal<br>rate", "Pension,<br>weak", "Pension,<br>typical"], vrows,
+                    row_classes=["sel", "", "rest", "rest"]))       # nine columns: every header takes two lines
 
     n_history = min(240, n_saving)
     history = {v: plan.historical_plan(blocks.returns, blocks.fees, paid=paid[:n_history], variant=v, **common)
@@ -943,11 +954,6 @@ def render_plan():
                                           labels={"Strategy": "Strategy", "Benchmark": short[MARKET],
                                                   "Paid in": "Paid in"}, year_step=2), width="stretch")
     with right:
-        def below(ratio: float) -> str:
-            if np.isnan(ratio):
-                return "–"
-            return "never below" if ratio >= 1 else f"{pct(1 - ratio, 0)} below"
-
         hrows = [[f'<span class="tn">{escape(narrow_names[v])}</span>', eur(h["end_value"]),
                   pct(h["money_weighted_return"], 1), below(h["lowest_ratio"])] for v, h in history.items()]
         st.html(heading("How it went", f"paid in {eur(own['paid_in'][-1])}")
