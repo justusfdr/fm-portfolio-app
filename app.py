@@ -12,12 +12,14 @@ The settings sit in the scenario card near the top of the page.
 
 from __future__ import annotations
 
+import json
 from html import escape
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 import backtest as bt
 import charts
@@ -187,6 +189,7 @@ def scenario_inputs(s: dict) -> dict:
 def request_tour():
     """The "Take the tour" button: the onboarding tour reads this flag."""
     st.session_state["tour_requested"] = True
+    st.session_state["tour_count"] = st.session_state.get("tour_count", 0) + 1     # each click starts it anew
 
 
 # The dark band at the top is placed first and filled once the figures are known.
@@ -1300,3 +1303,59 @@ with st.container(key="tour-nav"):
 st.html(f'<div class="foot">Backtest on historical data, before fund costs and taxes. Past performance does not '
         f'predict future returns. This page is a university project, not investment advice.'
         + (f' · {escape(strategy.GROUP_NAME)}' if strategy.GROUP_NAME else '') + f' · {escape(strategy.COURSE)}</div>')
+
+
+# ---------------------------------------------------------------- onboarding tour
+TOUR_DIR = Path(__file__).parent / "tour"
+TOUR_STEPS = [
+    {"title": "Welcome to the Lifecycle Trend Portfolio",
+     "body": "A short look around: where the settings are, what the chart shows and where to find the savings "
+             "plan. It takes about a minute."},
+    {"target": ".st-key-tour-badge", "title": "Prospectus settings",
+     "body": "The page opens on the settings of the investor prospectus. Change anything and this badge counts "
+             "the changes; <b>Reset</b> brings back the prospectus in one click."},
+    {"target": ".st-key-tour-scenario", "title": "Your scenario",
+     "body": "Choose the investor's life stage and the benchmark here. <b>Adjust assumptions</b> holds the rest: "
+             "trend filter, tolerance band, trading cost, period and the glide path. Every figure follows."},
+    {"target": ".st-key-tour-chart", "title": "Growth of the investment",
+     "body": "The strategy against both benchmarks, in euros or starting at 1. Shaded months are those in which "
+             "the trend was down; the strip underneath shows the equity share the rule held."},
+    {"target": ".st-key-tour-kpis", "title": "Key figures",
+     "body": "The required measures: average return, volatility, Sharpe ratio, alpha, information ratio and "
+             "beta, each compared with the benchmark. Green means better for the investor."},
+    {"target": ".st-key-tour-nav", "title": "More detail",
+     "body": "Performance, risk, the rule step by step, the savings plan from 25 to 65, robustness and costs, "
+             "and the method and data sources."},
+    {"target": ".st-key-factsheet_button", "title": "Take it with you",
+     "body": "Download the scenario shown as a two-page PDF factsheet. <b>Take the tour</b> next to it starts "
+             "this tour again."},
+]
+
+
+def render_tour():
+    """Inject the tour engine into the page once and start it on the first visit or on request."""
+    force = bool(st.session_state.pop("tour_requested", False))
+    engine = (TOUR_DIR / "tour.js").read_text(encoding="utf-8")
+    css = (TOUR_DIR / "tour.css").read_text(encoding="utf-8")
+    config = {"steps": TOUR_STEPS, "force": force, "count": st.session_state.get("tour_count", 0), "css": css,
+              "storageKey": "ltp-tour-seen-v1",
+              "vars": {"--tour-accent": "#4F46E5", "--tour-font": "'Plus Jakarta Sans', sans-serif"}}
+    components.html("""<script>
+(function () {
+  var P = window.parent, D = P.document, cfg = %s, engine = %s;
+  if (!P.LTPTour) { var s = D.createElement("script"); s.id = "ltp-tour-js"; s.textContent = engine; D.head.appendChild(s); }
+  var tries = 0, wait = setInterval(function () {
+    tries += 1;
+    if (D.querySelector(".st-key-tour-nav") || tries > 100) {
+      clearInterval(wait);
+      if (!D.querySelector(".st-key-tour-nav")) return;
+      var header = function () { var h = D.querySelector('[data-testid="stHeader"]'); return h ? h.offsetHeight : 0; };
+      P.LTPTour.start(cfg.steps, {root: D, force: cfg.force, css: cfg.css, vars: cfg.vars,
+                                  storageKey: cfg.storageKey, offsetTop: header});
+    }
+  }, 100);
+})();
+</script>""" % (json.dumps(config), json.dumps(engine)), height=0)
+
+
+render_tour()
