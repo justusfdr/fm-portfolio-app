@@ -1,4 +1,4 @@
-# Look of the app: a light fund-factsheet style. Fine details are in style.css.
+# Look of the app: a light fintech style with a navy band at the top. Fine details are in style.css.
 
 [client]
 toolbarMode = "viewer"
@@ -8,32 +8,32 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-primaryColor = "#17406D"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F5F7F9"
-textColor = "#0F1A2A"
-borderColor = "#CED5DE"
-linkColor = "#17406D"
+primaryColor = "#4F46E5"
+backgroundColor = "#F3F4F8"
+secondaryBackgroundColor = "#EEF0F5"
+textColor = "#0E1525"
+borderColor = "#E2E5EC"
+linkColor = "#4338CA"
 linkUnderline = false
-font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
 codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
 baseFontSize = 14
-baseRadius = "6px"
-buttonRadius = "6px"
+baseRadius = "12px"
+buttonRadius = "full"
 showWidgetBorder = true
-showSidebarBorder = true
-headingFontWeights = 600
-greenColor = "#13733B"
-redColor = "#B42318"
-blueColor = "#17406D"
-codeTextColor = "#17406D"
-codeBackgroundColor = "#EEF2F7"
-dataframeHeaderBackgroundColor = "#F5F7F9"
-dataframeBorderColor = "#E4E8ED"
+showSidebarBorder = false
+headingFontWeights = 700
+greenColor = "#067A4A"
+redColor = "#C8331F"
+blueColor = "#4F46E5"
+codeTextColor = "#4338CA"
+codeBackgroundColor = "#EEF0FF"
+dataframeHeaderBackgroundColor = "#F3F4F8"
+dataframeBorderColor = "#E7E9F0"
 
 [theme.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F4F8"
 
 [global]
 # Reset writes the prospectus values into widgets that also have them as defaults; that is intended.
