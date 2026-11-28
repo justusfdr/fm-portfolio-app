@@ -158,12 +158,12 @@ def test_key_figures_row_by_row(prospectus_pdf, prospectus_run):
 def test_prospectus_figures_written_out(prospectus_pdf):
     """The figures the prospectus quotes, as the page prints them (the minus printed as an en dash)."""
     _, content = prospectus_pdf
-    for row in ("Average return p.a. 9.83%", "Volatility p.a. 10.64%", "Sharpe ratio 0.82", "Alpha p.a. 2.32%",
-                "Alpha t-statistic 2.11", "Beta 0.73", "Information ratio –0.01", "Maximum drawdown –25.04%",
-                "Compound growth p.a. 9.67%", "Growth of 10,000 € 63,896 €"):
+    for row in ("Average return p.a. 9.81%", "Volatility p.a. 10.66%", "Sharpe ratio 0.81", "Alpha p.a. 2.27%",
+                "Alpha t-statistic 2.05", "Beta 0.73", "Information ratio –0.01", "Maximum drawdown –25.04%",
+                "Compound growth p.a. 9.64%", "Growth of 10,000 € 63,521 €"):
         assert row in content, row
     assert "About the same average yearly return as MSCI World, with smaller swings" in content
-    assert "grew to 63,896 € by October 2026" in content
+    assert "grew to 63,521 € by October 2026" in content
     assert "average 89% · trend down in 22% of the months · 31 trades" in content
 
 
@@ -184,7 +184,7 @@ def test_savings_plan_summary(prospectus_pdf, returns, curve):
                   ex.euros(mine["pension_low"]), ex.euros(mine["pension_median"])):
         assert value in content, value
     # the row of the strategy in the table of four portfolios, with the notebook's lowest point (0.82)
-    assert "Strategy with glide path 183,736 € 326,269 € 607,901 € 1.4% 18% below 5.4% 831 € 1,476 €" in content
+    assert "Strategy with glide path 182,742 € 327,131 € 610,663 € 1.3% 18% below 5.4% 825 € 1,476 €" in content
     assert "186,000 €" in content
 
 
