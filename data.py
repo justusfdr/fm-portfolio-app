@@ -4,12 +4,14 @@ The steps and formulas are the ones of the group's notebook, so the app and
 the notebook start from the same numbers. This module has no Streamlit code.
 
 Sources (all free, no API key)
-- Yahoo Finance (yfinance): MSCI World price index in US dollars, the gold
-  future and the EUR/USD exchange rate; daily closes, last value of each month.
-- FRED: 10-year German government bond yield and the 3-month euro interbank
-  rate; monthly averages.
-- ECB Data Portal: 2-year spot rate of the euro-area AAA government yield curve
-  (daily, averaged per month) and the 30-year spot rate on one fixed day.
+- Yahoo Finance (yfinance): MSCI World price index in US dollars and the EUR/USD
+  exchange rate as monthly bars (close of the last trading day of the month; Yahoo's
+  daily EUR/USD rows are sometimes dated one day early), and the gold future as
+  daily closes, last value of each month (its monthly bars have gaps).
+- FRED: 10-year German government bond yield; monthly averages.
+- ECB Data Portal: 3-month Euribor (monthly average), the 2-year spot rate of the
+  euro-area AAA government yield curve (daily, averaged per month) and the 30-year
+  spot rate on one fixed day.
 
 Adjustments
 - Everything is converted to euros with the month-end exchange rate.
@@ -35,9 +37,12 @@ INPUTS_FILE = DATA_DIR / "market_data.csv"
 CURVE_FILE = DATA_DIR / "ecb_curve.json"
 
 YAHOO_TICKERS = {"msci_world_usd": "^990100-USD-STRD", "gold_usd": "GC=F", "eurusd": "EURUSD=X"}
-FRED_SERIES = {"bund_10y_yield": "IRLTLT01DEM156N", "euribor_3m": "IR3TIB01EZM156N"}
+YAHOO_INTERVALS = {"msci_world_usd": "1mo", "gold_usd": "1d", "eurusd": "1mo"}      # monthly bars or daily closes
+FRED_SERIES = {"bund_10y_yield": "IRLTLT01DEM156N"}
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}"
-ECB_URL = "https://data-api.ecb.europa.eu/service/data/YC/B.U2.EUR.4F.G_N_A.SV_C_YM.{key}"
+ECB_DATA_URL = "https://data-api.ecb.europa.eu/service/data/{key}"
+ECB_CURVE = "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_{maturity}"        # euro-area AAA government curve, spot rate
+ECB_EURIBOR_3M = "FM/M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA"           # 3-month Euribor, monthly average
 INPUT_COLUMNS = ["msci_world_usd", "eurusd", "gold_usd", "bund_10y_yield", "euro_2y_yield", "euribor_3m"]
 RETURN_COLUMNS = ["equity", "bund_10y", "euro_2y", "gold", "risk_free"]
 COMPLETE_FROM = "2005-12-31"          # from here on every series must have a value in every month
@@ -56,12 +61,16 @@ def _get(url: str, **params) -> str:
     return response.text
 
 
-def download_close(ticker: str, start: str, end: str) -> pd.Series:
-    """Daily closing values of one Yahoo Finance ticker from `start` up to (not including) `end`."""
+def download_close(ticker: str, start: str, end: str, interval: str = "1d") -> pd.Series:
+    """Closing values of one Yahoo Finance ticker from `start` up to (not including) `end`.
+
+    interval "1d" gives daily closes, "1mo" monthly bars dated the first of the month
+    (their close is the close of the month's last trading day).
+    """
     import yfinance as yf
 
-    close = yf.Ticker(ticker).history(start=start, end=end, auto_adjust=True)["Close"]
-    if len(close) <= 200:
+    close = yf.Ticker(ticker).history(start=start, end=end, interval=interval, auto_adjust=True)["Close"]
+    if len(close) <= (100 if interval == "1mo" else 200):
         raise ValueError(f"Yahoo Finance returned too little data for {ticker}.")
     close.index = pd.to_datetime(close.index).tz_localize(None)
     return close
@@ -74,17 +83,24 @@ def download_fred(series: str) -> pd.Series:
     return pd.to_numeric(data, errors="coerce").dropna()
 
 
-def download_ecb_spot(maturity: str, start: str, end: str) -> pd.Series:
-    """Daily spot rate of the euro-area AAA government curve, in percent (continuously compounded).
+def download_ecb(key: str, start: str, end: str) -> pd.Series:
+    """One series of the ECB Data Portal as published (values in percent).
 
-    maturity is written like "2Y" or "30Y"; start and end like "2003-01" or "2026-11-24".
+    start and end like "2003-01" or "2026-11-24". Monthly values are dated the first of the month.
     """
-    text = _get(ECB_URL.format(key=f"SR_{maturity}"), format="csvdata", startPeriod=start, endPeriod=end,
-                detail="dataonly")
+    text = _get(ECB_DATA_URL.format(key=key), format="csvdata", startPeriod=start, endPeriod=end, detail="dataonly")
     if not text.strip():                               # the ECB answers with an empty file if it has no value
         return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
     data = pd.read_csv(io.StringIO(text), parse_dates=["TIME_PERIOD"])
     return data.set_index("TIME_PERIOD")["OBS_VALUE"]
+
+
+def download_ecb_spot(maturity: str, start: str, end: str) -> pd.Series:
+    """Daily spot rate of the euro-area AAA government curve, in percent (continuously compounded).
+
+    maturity is written like "2Y" or "30Y".
+    """
+    return download_ecb(ECB_CURVE.format(maturity=maturity), start, end)
 
 
 def month_end(series: pd.Series, how: str = "last") -> pd.Series:
@@ -95,10 +111,13 @@ def month_end(series: pd.Series, how: str = "last") -> pd.Series:
 
 def download_inputs(start: str = strategy.DATA_START, end: str = strategy.DATA_END) -> pd.DataFrame:
     """The six monthly input series from the APIs, one row per month-end from `start` to `end`."""
-    columns = {name: month_end(download_close(ticker, start, end)) for name, ticker in YAHOO_TICKERS.items()}
+    after_end = f"{pd.Timestamp(end) + pd.Timedelta(days=1):%Y-%m-%d}"     # Yahoo leaves out the end day itself
+    columns = {name: month_end(download_close(ticker, start, after_end, YAHOO_INTERVALS[name]))
+               for name, ticker in YAHOO_TICKERS.items()}
     for name, series in FRED_SERIES.items():
         columns[name] = month_end(download_fred(series), how="mean")
     columns["euro_2y_yield"] = month_end(download_ecb_spot("2Y", start[:7], end), how="mean")
+    columns["euribor_3m"] = month_end(download_ecb(ECB_EURIBOR_3M, start[:7], end), how="mean")
     inputs = pd.DataFrame(columns).loc[start:end, INPUT_COLUMNS]
     check_inputs(inputs)
     return inputs.rename_axis("month")
@@ -176,7 +195,7 @@ def building_block_returns(inputs: pd.DataFrame) -> pd.DataFrame:
     bund_10y   10-year German government bond (from its yield)
     euro_2y    2-year euro-area government bond (from its yield)
     gold       gold in euros
-    risk_free  3-month euro interbank rate / 12
+    risk_free  3-month Euribor / 12
     """
     eurusd_change = fix_scale(inputs["eurusd"]).pct_change()
     returns = pd.DataFrame(index=inputs.index)

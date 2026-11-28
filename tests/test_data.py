@@ -76,11 +76,16 @@ def test_two_identical_data_sets_differ_by_zero():
 
 
 # ------------------------------------------------------------------ the downloads
-# The sources are not called in the tests. These are answers as they arrived on 26 November 2026,
-# shortened to a few rows; the tests check that the download functions read them correctly.
+# The sources are not called in the tests. These are answers as they arrived on 26 and 27 November 2026,
+# shortened to a few rows; the tests check that the download functions read them correctly. The row
+# "1956-07-01,." of the FRED file is added: FRED writes "." for a missing value.
 
-FRED_FILE = ("observation_date,IR3TIB01EZM156N\n1994-01-01,6.9100000000000001\n1994-02-01,6.8600000000000003\n"
-             "1994-03-01,.\n2025-12-01,2.0457826087000002\n2026-01-01,2.0277272727000000\n")
+FRED_FILE = ("observation_date,IRLTLT01DEM156N\n1956-05-01,6.400000000000000\n1956-06-01,6.800000000000000\n"
+             "1956-07-01,.\n2026-09-01,3.474090909100000\n2026-10-01,3.415909090900000\n")
+EURIBOR_FILE = ("KEY,FREQ,REF_AREA,CURRENCY,PROVIDER_FM,INSTRUMENT_FM,PROVIDER_FM_ID,DATA_TYPE_FM,TIME_PERIOD,OBS_VALUE\r\n"
+                "FM.M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA,M,U2,EUR,RT,MM,EURIBOR3MD_,HSTA,2026-08,2.5131429\r\n"
+                "FM.M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA,M,U2,EUR,RT,MM,EURIBOR3MD_,HSTA,2026-09,2.6350455\r\n"
+                "FM.M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA,M,U2,EUR,RT,MM,EURIBOR3MD_,HSTA,2026-10,2.6346818\r\n")
 ECB_2Y_DAYS = {"2026-10-28": "3.0598017227", "2026-10-29": "3.0080012626", "2026-10-30": "3.0051075689"}
 ECB_30Y_DAY = {"2026-11-24": "3.602527123"}
 
@@ -97,10 +102,21 @@ def answer(text: str, seen: list | None = None):
 def test_fred_file_is_read_and_missing_months_are_dropped(monkeypatch):
     seen = []
     monkeypatch.setattr(data, "_get", answer(FRED_FILE, seen))
-    series = data.download_fred("IR3TIB01EZM156N")
-    assert series.tolist() == pytest.approx([6.91, 6.86, 2.0457826087, 2.0277272727])        # "." is no value
-    assert series.index[0] == pd.Timestamp("1994-01-01") and series.index[-1] == pd.Timestamp("2026-01-01")
-    assert seen[0][0].endswith("id=IR3TIB01EZM156N")
+    series = data.download_fred("IRLTLT01DEM156N")
+    assert series.tolist() == pytest.approx([6.4, 6.8, 3.4740909091, 3.4159090909])          # "." is no value
+    assert series.index[0] == pd.Timestamp("1956-05-01") and series.index[-1] == pd.Timestamp("2026-10-01")
+    assert seen[0][0].endswith("id=IRLTLT01DEM156N")
+
+
+def test_euribor_file_of_the_ecb_is_read_as_month_ends(monkeypatch):
+    seen = []
+    monkeypatch.setattr(data, "_get", answer(EURIBOR_FILE, seen))
+    rate = data.month_end(data.download_ecb(data.ECB_EURIBOR_3M, "2026-08", "2026-10-31"), how="mean")
+    assert rate.tolist() == [2.5131429, 2.6350455, 2.6346818]
+    assert rate.index.tolist() == list(pd.to_datetime(["2026-08-31", "2026-09-30", "2026-10-31"]))
+    url, params = seen[0]
+    assert url.endswith("FM/M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA")
+    assert params == {"format": "csvdata", "startPeriod": "2026-08", "endPeriod": "2026-10-31", "detail": "dataonly"}
 
 
 def test_ecb_file_is_read(monkeypatch, ecb_file):
@@ -136,14 +152,19 @@ def test_curve_download_refuses_a_day_without_a_value(monkeypatch, ecb_file):
 
 
 class FakeTicker:
-    """Yahoo Finance answers with daily rows in the exchange's time zone."""
+    """Yahoo Finance answers with daily rows, or monthly bars dated the 1st, in the exchange's time zone."""
     rows = 300
+    asked = []
 
     def __init__(self, ticker: str):
         self.ticker = ticker
 
-    def history(self, start: str, end: str, auto_adjust: bool) -> pd.DataFrame:
-        days = pd.bdate_range(start, periods=self.rows, tz="America/New_York")
+    def history(self, start: str, end: str, interval: str, auto_adjust: bool) -> pd.DataFrame:
+        FakeTicker.asked.append((self.ticker, interval, end))
+        if interval == "1mo":
+            days = pd.date_range(start, periods=self.rows, freq="MS", tz="America/New_York")
+        else:
+            days = pd.bdate_range(start, periods=self.rows, tz="America/New_York")
         close = np.linspace(100.0, 130.0, self.rows)
         return pd.DataFrame({"Open": close, "High": close, "Low": close, "Close": close, "Volume": 0,
                              "Dividends": 0.0, "Stock Splits": 0.0}, index=days)
@@ -157,6 +178,15 @@ def test_yahoo_closes_lose_their_time_zone(monkeypatch):
     assert close.index.tz is None and close.index[0] == pd.Timestamp("2020-01-01")
     assert len(close) == 300 and close.iloc[-1] == 130.0
     assert data.month_end(close).index[0] == pd.Timestamp("2020-01-31")
+
+
+def test_monthly_bars_are_labelled_with_the_month_end(monkeypatch):
+    import yfinance
+
+    monkeypatch.setattr(yfinance, "Ticker", FakeTicker)
+    close = data.download_close("EURUSD=X", "2003-01-01", "2026-11-01", interval="1mo")
+    assert close.index[0] == pd.Timestamp("2003-01-01") and FakeTicker.asked[-1] == ("EURUSD=X", "1mo", "2026-11-01")
+    assert data.month_end(close).index[:2].tolist() == [pd.Timestamp("2003-01-31"), pd.Timestamp("2003-02-28")]
 
 
 def test_too_little_yahoo_data_is_refused(monkeypatch):
@@ -175,23 +205,33 @@ def test_downloaded_series_are_assembled_into_the_table_of_the_saved_copy(monkey
     by_series = {series: name for name, series in data.FRED_SERIES.items()}
     month_start = lambda series: series.dropna().set_axis(series.dropna().index.to_period("M").to_timestamp())
 
-    monkeypatch.setattr(data, "download_close", lambda ticker, start, end: saved[by_ticker[ticker]].dropna())
+    asked = []
+
+    def close(ticker, start, end, interval):
+        asked.append((ticker, interval, end))
+        return saved[by_ticker[ticker]].dropna()
+
+    monkeypatch.setattr(data, "download_close", close)
     monkeypatch.setattr(data, "download_fred", lambda series: month_start(saved[by_series[series]]))   # dated the 1st
     monkeypatch.setattr(data, "download_ecb_spot", lambda maturity, start, end: saved["euro_2y_yield"].dropna())
+    monkeypatch.setattr(data, "download_ecb", lambda key, start, end: month_start(saved["euribor_3m"]))
     inputs = data.download_inputs()
     pd.testing.assert_frame_equal(inputs, saved, check_freq=False, check_names=False)
     assert inputs.index.name == "month" and list(inputs.columns) == data.INPUT_COLUMNS
     assert data.largest_difference(inputs, saved) == 0
-    assert inputs["euribor_3m"].last_valid_index() == pd.Timestamp("2026-01-31")     # published to January 2026
+    assert inputs["euribor_3m"].last_valid_index() == pd.Timestamp("2026-10-31")     # published to October 2026
+    assert sorted(asked) == [("EURUSD=X", "1mo", "2026-11-01"), ("GC=F", "1d", "2026-11-01"),        # monthly bars, but
+                             ("^990100-USD-STRD", "1mo", "2026-11-01")]                              # daily for gold
 
 
 def test_an_incomplete_download_is_refused(monkeypatch):
     saved, _ = data.load_snapshot()
     by_ticker = {ticker: name for name, ticker in data.YAHOO_TICKERS.items()}
-    short = lambda ticker, start, end: saved[by_ticker[ticker]].dropna().loc[:"2026-06-30"]      # Yahoo ends early
+    short = lambda ticker, start, end, interval: saved[by_ticker[ticker]].dropna().loc[:"2026-06-30"]   # Yahoo ends early
     monkeypatch.setattr(data, "download_close", short)
     monkeypatch.setattr(data, "download_fred", lambda series: saved["bund_10y_yield"].dropna())
     monkeypatch.setattr(data, "download_ecb_spot", lambda maturity, start, end: saved["euro_2y_yield"].dropna())
+    monkeypatch.setattr(data, "download_ecb", lambda key, start, end: saved["euribor_3m"].dropna())
     with pytest.raises(ValueError, match="Incomplete data"):
         data.download_inputs()
 
