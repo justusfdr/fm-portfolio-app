@@ -33,7 +33,7 @@ def test_saved_copy_is_used_and_announced_when_the_sources_fail():
 
 @pytest.fixture
 def live(monkeypatch, curve, ecb_file):
-    """Switches the sources on: `live(inputs)` makes Yahoo and FRED deliver `inputs`.
+    """Switches the sources on: `live(inputs)` makes Yahoo, FRED and the ECB deliver `inputs`.
 
     The ECB answers with the saved 30-year rate in the form the real answer has, and the app's
     own download function reads it, so the live path runs as it does online.
@@ -116,9 +116,9 @@ def test_static_benchmark_shows_the_notebooks_regression(tables):
     assert f'<div class="kf-v">{ex.number(reference["Beta"])}</div>' in figures
     assert (f"t {ex.number(reference['t (Newey-West)'])} · p {ex.number(reference['p-Wert (zweiseitig)'], 3)}"
             in figures)
-    # differences are rounded once from the unrounded values: 1.68 pp, although 9.83% - 8.16% = 1.67
+    # differences are rounded once from the unrounded values: 1.65 pp, although 9.81% - 8.15% = 1.66
     active = ex.points(reference["Aktive Rendite p.a."])
-    assert active == "+1.68 pp"
+    assert active == "+1.65 pp"
     assert f"Active return {active}" in figures and f"▲ {active.lstrip('+')}" in figures
     assert "Your scenario · 1 change" in text(page)
 
@@ -258,14 +258,14 @@ def test_a_plan_with_only_a_starting_capital():
 
 def test_an_alpha_with_t_below_two_can_still_pass_at_five_percent():
     """t = 1.98 gives p = 0.047: the page decides by the p-value it shows."""
-    figures = key_figures(open_page(stage="retired", at60=50, at65=50))
+    figures = key_figures(open_page(stage="retired", at60=55, at65=55))
     assert "t 1.98 · p 0.047" in figures and "One test of several" in figures
 
 
 def test_negative_sharpe_ratios_are_shown_but_not_ranked():
     page = open_page(period=("Oct 2006", "Sep 2009"))
     assert "Neither earned more than the risk-free rate in this period: Sharpe ratio −0.25 vs −0.67." in text(page)
-    assert '<span class="pill neutral">▲ 0.41</span>' in key_figures(page)
+    assert '<span class="pill neutral">▲ 0.42</span>' in key_figures(page)
 
 
 def test_savings_plan_states_its_amounts_and_its_scope():

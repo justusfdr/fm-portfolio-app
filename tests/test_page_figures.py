@@ -76,7 +76,7 @@ def test_measures_table_row_by_row(tables, monthly):
     slope, intercept = np.polyfit(x, y, 1)
     residual = y - intercept - slope * x
     regression_form = intercept * 12 / (np.sqrt((residual ** 2).sum() / (len(y) - 2)) * np.sqrt(12))
-    assert row("Information ratio (regression)")[0] == num(regression_form) == "0.62"
+    assert row("Information ratio (regression)")[0] == num(regression_form) == "0.60"
 
 
 def test_relative_measures_against_both_benchmarks(tables):
@@ -229,7 +229,7 @@ def test_savings_plan_cells_and_tables(tables):
             eur(reference["Vermögen real P90 (€)"]), pct(reference["Wkt. real unter Einzahlungen"], 1),
             pct(reference["Sichere Entnahmerate"], 1), eur(reference["Rente pro Monat real, P10-Kapital (€)"]),
             eur(reference["Rente pro Monat real, Median-Kapital (€)"])], name
-    # the lowest point reads as in the notebook's table V.9 (0.82, 0.63 and 0.76 of the money paid in)
+    # the lowest point reads as in the notebook's lifecycle comparison (0.82, 0.63 and 0.76 of the money paid in)
     for row, name in ((rows[0], "F GEWÄHLT"), (rows[2], "Referenz: statisch 75/25"), (rows[3], "Referenz: 100 % Aktien")):
         lowest = tables["lowest_point"][f"{name}|Plan B"]["Tiefster Stand/Einzahlungen, schlechte 10 %"]
         assert row[5] == f"{pct(1 - round(lowest, 2), 0)} below", name
@@ -249,7 +249,7 @@ def test_robustness_cells(tables, monthly):
     assert cells["Trades"] == ("31", "33 from January 2006")
     assert cells["Turnover p.a."] == ("140%", f"{pct(tables['trading']['Umsatz p.a.'], 0)} from January 2006")
     assert cells["Trading cost p.a."][0] == pct(tables["costs"]["10 bp"]["Kosten p.a. (CAGR-Verlust gegen 0 bp)"])
-    assert cells["Breakeven vs MSCI World"][0] == "34 bps"
+    assert cells["Breakeven vs MSCI World"][0] == "32 bps"
     assert cells["Fund costs p.a."][0] == pct(tables["fees"]["T100"])
     assert cells["Trend down"][0] == pct(tables["costs"]["10 bp"]["Risk-off-Anteil"], 0)
     assert float(monthly["equity_share_100"].lt(0.75).mean()) == pytest.approx(0.22, abs=0.02)   # cut in about 22%

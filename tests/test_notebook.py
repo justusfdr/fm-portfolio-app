@@ -76,7 +76,7 @@ def test_engine_reproduces_the_static_mix(returns, notebook):
 def test_engine_alone_reproduces_the_rule_from_the_notebooks_returns(notebook):
     """Independent of the app's data: the notebook's returns in, the notebook's results out."""
     run = bt.window(bt.run_rule(notebook), strategy.FIRST_MONTH, strategy.LAST_MONTH)
-    assert np.array_equal(run["net"].to_numpy(), notebook["rule_100"].dropna().to_numpy())
+    assert run["net"].to_numpy() == pytest.approx(notebook["rule_100"].dropna().to_numpy(), **EXACT)
 
 
 def test_required_measures_match_the_notebook(tables, scenario):

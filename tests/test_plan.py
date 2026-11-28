@@ -113,7 +113,7 @@ def test_simulation_matches_the_notebook(blocks, bond_return, tables, schedule, 
 
 @pytest.mark.parametrize("schedule, name", [(PLAN_A, "A: 200 € konstant"), (PLAN_B, "B: Staffel 200-500 €")])
 def test_simulation_gives_the_notebooks_savings_plan_tables(blocks, bond_return, tables, schedule, name):
-    """The tables the prospectus quotes (III.3: wealth at retirement, III.4: withdrawal), as the notebook
+    """The table the prospectus quotes (Section 9: wealth at retirement and withdrawal), as the notebook
     prints them: wealth in thousands of euros, the withdrawal rate and the pensions."""
     paid = plan.contributions(480, 25, schedule)
     for theirs, variant in VARIANTS.items():
@@ -134,8 +134,8 @@ def test_simulation_gives_the_notebooks_savings_plan_tables(blocks, bond_return,
 
 
 def test_lowest_point_matches_the_notebook(blocks, bond_return, tables):
-    """V.9 of the notebook: the lowest value against the money paid in, one per path, and of these the 10th
-    percentile. The notebook simulates that table on 2,000 paths. Its static mix there is another series
+    """The notebook's lifecycle comparison (Section 9, lc_sim): the lowest value against the money paid in,
+    one per path, and of these the 10th percentile, on 2,000 paths. Its static mix there is another series
     than the static benchmark (it is built with a tolerance band), so the strategy and 100% equities are compared.
     """
     settings = tables["lowest_point_defaults"]
@@ -147,8 +147,6 @@ def test_lowest_point_matches_the_notebook(blocks, bond_return, tables):
             reference = tables["lowest_point"][f"{theirs}|{name}"]
             assert result["lowest_ratio_low"] == pytest.approx(
                 reference["Tiefster Stand/Einzahlungen, schlechte 10 %"], rel=1e-9), (name, variant)
-            assert result["probability_below_paid_in"] == pytest.approx(
-                reference["Wkt. Endwert real unter Einzahlungen"], abs=1e-12), (name, variant)
 
 
 def test_lowest_point_of_plan_b_reads_as_in_the_notebook(blocks, bond_return, tables):
