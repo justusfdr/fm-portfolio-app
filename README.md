@@ -62,13 +62,16 @@ The app does not re-invent the calculations. `data.py`, `backtest.py` and `plan.
 sources, adjustments and formulas of the group's notebook, and the tests prove it:
 
 - `tests/notebook_reference/` holds the notebook's monthly returns and result tables. They are
-  written by `export_cell.py`, a cell that is pasted at the end of the notebook.
+  written by `export_cell.py`, a cell that is pasted at the end of the submission notebook. Three of
+  these tables are not printed in the notebook and are worked out by that cell from the notebook's
+  own objects: the end values of the crash test, the last 20 years as a savings plan and the
+  statistics of the building blocks.
 - `tests/test_notebook.py` checks that the app reproduces them: the monthly euro returns of every
   building block, the rule month by month, the static mix, the required measures, the regressions,
   the parameter grid, the stress periods, the life stages and the statistics of the building blocks.
 - `tests/test_plan.py` does the same for the savings plan: the notebook's tables of wealth at
-  retirement and of the withdrawal years (III.3 and III.4), the last 20 years as a plan and the
-  crash test.
+  retirement and of the withdrawal years (Section 9), the last 20 years as a plan and the crash
+  test.
 - `tests/test_page_figures.py` runs the page and reads every figure of the prospectus view from its
   own cell. Each one is compared with the notebook's table, or with a value worked out in the test
   from the notebook's monthly returns.
@@ -79,11 +82,9 @@ sources, adjustments and formulas of the group's notebook, and the tests prove i
 
 Five conventions matter when a figure is compared with the notebook:
 
-- **The savings plan** is simulated on the 5,000 paths of the notebook's tables III.3 and III.4,
-  the figures the prospectus quotes. The notebook's function `plan_sim` gives the same figures
-  when it is called with `n_paths=N_PATHS, seed=SEED`; its own default of 2,000 paths draws
-  another sample, so its example output differs by a few percent. The lowest point against the
-  money paid in comes from the same 5,000 paths. The notebook measures it on 2,000 paths (V.9);
+- **The savings plan** is simulated on the 5,000 paths of the notebook's savings-plan table
+  (Section 9), the figures the prospectus quotes. The lowest point against the money paid in comes
+  from the same 5,000 paths. The notebook measures it in its lifecycle comparison on 2,000 paths;
   on those the app gives the notebook's values, and on its own paths, for Plan B, the same two
   decimals.
 - **Trades and turnover.** The notebook counts from January 2006, when the simulation starts
@@ -143,13 +144,12 @@ pytest
 
 ## Method
 
-- **Data.** MSCI World price index, gold future and EUR/USD from Yahoo Finance (last close of each
-  month); 10-year Bund yield and 3-month euro rate from FRED; 2-year and 30-year euro-area
-  government spot rates from the ECB. Download window 2003-01-01 to 2026-10-31.
+- **Data.** MSCI World price index and EUR/USD from Yahoo Finance as monthly bars, the gold future
+  as the last daily close of each month; 10-year Bund yield from FRED; 3-month Euribor and the
+  2-year and 30-year euro-area government spot rates from the ECB. Download window 2003-01-01 to 2026-10-31.
 - **Adjustments.** Dollar series are converted to euros. The MSCI World series is a price index, so
   a flat 2% dividend yield is added. Bond returns are approximated from yields with a constant
-  duration and convexity. The 3-month euro rate is published with a delay; missing months keep the
-  last value.
+  duration and convexity.
 - **Timing.** The trend signal of a month-end sets the equity share held during the following
   month, so no decision uses information from the month in which the return is earned. A test cuts
   the data off at several dates and checks that earlier months do not change.

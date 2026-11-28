@@ -1238,7 +1238,7 @@ def render_method():
 - **Portfolio.** Two parts: global equities and the defensive part (50% Bund 10Y, 40% euro government bonds 2Y, 10% gold, reset to these shares every month).
 - **Trading.** The equity weight drifts with prices and is reset to its target only when it is more than {band} percentage points away. A reset costs {cost} bps of every euro sold and of every euro bought; the first purchase is free, as for the benchmarks.
 - **Benchmarks.** 100% MSCI World, and a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility.
-- **Risk-free rate.** 3-month euro interbank rate (FRED, IR3TIB01EZM156N) ÷ 12 for each month.
+- **Risk-free rate.** 3-month Euribor (ECB, monthly average) ÷ 12 for each month.
 - **Risk class.** The volatility bands of the EU's former fund risk indicator (SRRI, classes 1 to 7), applied to the volatility of the backtest. An approximation, not an official classification.
 - **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags) and its two-sided p-value; below 0.05 the alpha would pass a single test. Information ratio = annualised mean return above the benchmark ÷ tracking error; the regression form (alpha ÷ the annualised standard error of that regression) is shown as well. Differences between two figures are calculated before rounding, so they can deviate by one unit in the last digit from the difference of the rounded figures.
 - **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period, the starting value included, so a loss in the first month counts.
@@ -1257,13 +1257,13 @@ def render_method():
 All series are downloaded through free APIs, from {strategy.DATA_START} to {strategy.DATA_END}, and turned into monthly euro returns. Sample shown: **{period_text}**, {n_months} monthly returns.
 """)
         source_rows = [
-            ["MSCI World price index, USD", "Yahoo Finance <code>^990100-USD-STRD</code>", "last close of the month"],
-            ["Gold future, USD", "Yahoo Finance <code>GC=F</code>", "last close of the month"],
-            ["EUR/USD", "Yahoo Finance <code>EURUSD=X</code>", "last close of the month"],
+            ["MSCI World price index, USD", "Yahoo Finance <code>^990100-USD-STRD</code>", "monthly bar, close"],
+            ["Gold future, USD", "Yahoo Finance <code>GC=F</code>", "last daily close of the month"],
+            ["EUR/USD", "Yahoo Finance <code>EURUSD=X</code>", "monthly bar, close"],
             ["Bund 10Y yield", "FRED <code>IRLTLT01DEM156N</code>", "monthly average"],
             ["Euro 2Y yield", "ECB yield curve, AAA governments", "average of daily values"],
-            ["3-month euro rate", "FRED <code>IR3TIB01EZM156N</code>",
-             f"monthly; published to {last_rate:%b %Y}, then kept"],
+            ["3-month Euribor", "ECB <code>FM/M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA</code>",
+             f"monthly average; published to {last_rate:%b %Y}"],
             ["Euro 30Y spot rate", "ECB yield curve", f"on {market['curve']['date']}"],
         ]
         st.html(table(["Series", "Source", "Value used"], source_rows, right_from=9))
