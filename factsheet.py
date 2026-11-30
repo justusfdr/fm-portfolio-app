@@ -28,12 +28,13 @@ import strategy
 STATIC, MARKET = "static", "market"
 STAGES = {"build": "Up to 50", "sixty": "At 60", "retired": "From 65"}    # as on the page (app.STAGES)
 
-# Colours of style.css and charts.py
-BRAND, BRAND_TINT, BRAND_LINE = "#17406D", "#EAF0F7", "#BFD0E3"
+# Colours of the prospectus, as in style.css and charts.py
+BRAND, BRAND_TINT, BRAND_LINE = "#223A6B", "#E3E7FB", "#B9C2FF"
 INK, INK_2, INK_3 = "#0F1A2A", "#3D4A5C", "#647083"
-LINE, LINE_2, PANEL = "#E4E8ED", "#CED5DE", "#F5F7F9"
+LINE, LINE_2, PANEL = "#D8DEE4", "#C3CAD3", "#EEF1F5"
 POS = "#13733B"
-BENCHMARK_COLOR, SECOND_COLOR = "#7C8898", "#BCC4CF"
+STRATEGY_COLOR = "#2A4BDE"
+SERIES_COLOR = {MARKET: "#F47230", STATIC: "#00B894"}      # orange is MSCI World, green the 75/25 mix
 
 PAGE_W, PAGE_H, MARGIN = 210.0, 297.0, 14.0
 WIDTH = PAGE_W - 2 * MARGIN
@@ -480,11 +481,11 @@ def build_factsheet(scenario: dict, *, settings: dict, prospectus: dict, amount:
     y += 4.0
     title = f"Growth of a one-off {ex.euros(amount)}"
     y = pdf.heading(y, title, f"After trading costs, before fund costs and taxes · {period_text}")
-    lines = {strategy.NAME: (wealth["strategy"] * amount, BRAND, 0.55, False),
-             short[bench]: (wealth[bench] * amount, BENCHMARK_COLOR, 0.4, False),
-             short[other]: (wealth[other] * amount, SECOND_COLOR, 0.4, False)}
+    lines = {strategy.NAME: (wealth["strategy"] * amount, STRATEGY_COLOR, 0.55, False),
+             short[bench]: (wealth[bench] * amount, SERIES_COLOR[bench], 0.4, False),
+             short[other]: (wealth[other] * amount, SERIES_COLOR[other], 0.3, False)}
     if base is not None and base["run"].index.equals(sim.index) and not base["run"]["net"].equals(sim["net"]):
-        lines["Prospectus settings"] = (bt.growth_of_one(base["series"]["strategy"]) * amount, BRAND, 0.4, True)
+        lines["Prospectus settings"] = (bt.growth_of_one(base["series"]["strategy"]) * amount, STRATEGY_COLOR, 0.4, True)
     y = _legend(pdf, y, lines)
     share_h = 12.0
     chart_bottom = FOOTER_TOP - 4.0 - share_h - 10.5
@@ -559,7 +560,7 @@ def _growth_chart(pdf: _Document, x0: float, y0: float, width: float, height: fl
 
     strategy_values = frame.iloc[:, 0].to_numpy()
     area = [(left, bottom)] + [(xs[i], to_y(v)) for i, v in enumerate(strategy_values)] + [(right, bottom)]
-    pdf.color(fill=BRAND)
+    pdf.color(fill=STRATEGY_COLOR)
     with pdf.local_context(fill_opacity=0.07):
         pdf.polygon(area, style="F")
 
@@ -579,7 +580,7 @@ def _growth_chart(pdf: _Document, x0: float, y0: float, width: float, height: fl
     for yy, text, color in ends:
         pdf.color(fill=color)
         pdf.circle(right, min(yy, bottom), 0.55, style="F")
-        pdf.write_at(right + 1.6, yy - 1.3, text, 6.6, "B", INK if color != SECOND_COLOR else INK_3)
+        pdf.write_at(right + 1.6, yy - 1.3, text, 6.6, "B", INK)
 
 
 def _share_strip(pdf: _Document, x0: float, y0: float, width: float, height: float, share: pd.Series, stat: str):
@@ -600,10 +601,10 @@ def _share_strip(pdf: _Document, x0: float, y0: float, width: float, height: flo
     for i, value in enumerate(values):
         yy = bottom - (bottom - top) * float(value)
         outline += [(xs[i], yy), (xs[i + 1], yy)]
-    pdf.color(fill=BRAND)
+    pdf.color(fill=STRATEGY_COLOR)
     with pdf.local_context(fill_opacity=0.16):
         pdf.polygon([(left, bottom)] + outline + [(right, bottom)], style="F")
-    pdf.color(draw=BRAND)
+    pdf.color(draw=STRATEGY_COLOR)
     pdf.set_line_width(0.3)
     pdf.polyline(outline)
 
