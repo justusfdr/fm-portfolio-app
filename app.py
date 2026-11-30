@@ -201,6 +201,21 @@ def plan_in_words() -> str:
     return text + f", until retirement at {PLAN['p_retire']}"
 
 
+@st.cache_data(show_spinner=False, max_entries=48)
+def replay_default_plan(block_inputs: pd.DataFrame, rule: dict, path: list) -> dict:
+    """The plan of the prospectus over the last 20 years, in the strategy and both benchmarks (after fund costs).
+
+    The same calculation as "How it went" in the Savings plan tab with its default inputs.
+    """
+    blocks = bt.life_stage_blocks(block_inputs, glide_path=path, **rule)
+    n_saving = int((PLAN["p_retire"] - PLAN["p_start"]) * 12)
+    paid = plan.contributions(n_saving, PLAN["p_start"], strategy.PLANS[strategy.PLAN])[:240]
+    return {key: plan.historical_plan(blocks.returns, blocks.fees, paid=paid, variant=variant,
+                                      start_age=PLAN["p_start"], start_capital=float(PLAN["p_capital"]),
+                                      inflation=PLAN["p_inflation"] / 100, glide_path=path)
+            for key, variant in (("strategy", plan.LIFECYCLE), (MARKET, plan.EQUITY), (STATIC, plan.STATIC))}
+
+
 def request_tour():
     """The "Take the tour" button: the onboarding tour reads this flag."""
     st.session_state["tour_requested"] = True
@@ -511,10 +526,23 @@ with hero:
                 f'<div class="hfig-v{" accent" if accent else ""}">{value}</div>'
                 f'<div class="hfig-c">{escape(bench_short)} <b>{versus}</b></div></div>'
                 for label, value, versus, accent in hero_figures) + "</div></div>")
+    replay = replay_default_plan(returns, rule_inputs(settings), path)
+    own_replay, bench_replay = replay["strategy"], replay[bench]
+    replay_years = len(own_replay["value"]) // 12
+    plan_figures = [  # (label, strategy, chosen benchmark)
+        (f"Last {replay_years} years as this plan: {eur(own_replay['paid_in'][-1])} paid in became",
+         eur(own_replay["end_value"]), eur(bench_replay["end_value"])),
+        ("Lowest point against the money paid in", ex.below_paid_in(own_replay["lowest_ratio"]),
+         ex.below_paid_in(bench_replay["lowest_ratio"])),
+    ]
     with st.container(horizontal=True, key="hero_plan", vertical_alignment="center", gap="medium"):
-        st.html(f'<div class="hero-plan"><span class="tag">Savings plan</span><span>Built for saving every month: '
-                f'{escape(plan_in_words())}, with the equity share falling with age. The figures above are a '
-                f'one-off investment.</span></div>', width="stretch")
+        st.html(f'<div class="hero-plan"><div class="hp-text"><span class="tag">Savings plan</span><span>Built for a '
+                f'saver who puts money aside every month: {escape(plan_in_words())}. The figures above are a '
+                f'one-off investment; the two below are this monthly plan over the same years, after fund '
+                f'costs.</span></div><div class="hp-figs">' + "".join(
+                    f'<div class="hp-fig"><div class="hfig-l">{escape(label)}</div><div class="hp-v">{value}</div>'
+                    f'<div class="hfig-c">{escape(bench_short)} <b>{versus}</b></div></div>'
+                    for label, value, versus in plan_figures) + '</div></div>', width="stretch")
         st.button("Open the savings plan", icon=":material/savings:", key="plan_button", on_click=open_plan)
 
 
@@ -1021,14 +1049,7 @@ def render_plan():
                     ("Ends below paid in", pct(mine["probability_below_paid_in"], 1), "Share of simulated paths"),
                 ], highlight=0))
 
-    def below(ratio: float) -> str:
-        """The lowest value against the money paid in, as the distance below it."""
-        if np.isnan(ratio):
-            return "–"
-        if ratio >= 1:
-            return "never below"
-        shown = pct(1 - ratio, 0)
-        return "less than 1% below" if shown == "0%" else f"{shown} below"
+    below = ex.below_paid_in
 
     variant_names = {plan.LIFECYCLE: plan.VARIANTS[plan.LIFECYCLE], plan.CONSTANT: plan.VARIANTS[plan.CONSTANT],
                      plan.STATIC: strategy.BENCHMARKS[STATIC][0], plan.EQUITY: strategy.BENCHMARKS[MARKET][0]}
@@ -1343,7 +1364,8 @@ TOUR_STEPS = [
              "plan. It takes about a minute."},
     {"target": ".st-key-hero_plan", "title": "Saving every month",
      "body": "The product is a savings plan from 25 to 65. The figures at the top show a one-off investment; "
-             "<b>Open the savings plan</b> shows what the monthly plan may grow to and pay out in retirement."},
+             "this box shows the monthly plan over the same 20 years. <b>Open the savings plan</b> shows what "
+             "it may grow to and pay out in retirement."},
     {"target": ".st-key-tour-badge", "title": "Prospectus settings",
      "body": "The page opens on the settings of the investor prospectus. Change anything and this badge counts "
              "the changes; <b>Reset</b> brings back the prospectus in one click."},

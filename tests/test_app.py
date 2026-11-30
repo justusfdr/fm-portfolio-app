@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 
 import data
 import explain as ex
-from pagetools import APP, TABS, key_figures, open_page, small_cells, text
+from pagetools import APP, TABS, key_figures, open_page, plain, small_cells, table_under, text
 
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
@@ -285,3 +285,36 @@ def test_period_and_benchmark_do_not_move_the_savings_plan(tables):
                                   stage="retired", amount=50_000))
     assert cells["Typical outcome at 65"][0] == ex.euros(reference["Vermögen real Median (€)"])
 
+
+
+# ------------------------------------------------------------------ the band at the top
+
+def hero_plan(page: AppTest) -> str:
+    return plain(next(element.value for element in page.get("html") if 'class="hero-plan"' in element.value))
+
+
+def test_the_band_shows_the_savings_plan_with_the_figures_of_its_tab():
+    """The two plan figures in the band are those of "How it went" in the Savings plan tab."""
+    page = open_page("Savings plan")
+    rows = {row[0]: row[1:] for row in table_under(page, "How it went")[1:]}
+    band = hero_plan(page)
+    assert rows["Strategy"][0] == "203,244 €" and rows["MSCI World"][0] == "243,890 €"
+    assert "72,000 € paid in became 203,244 € MSCI World 243,890 €" in band
+    assert f"Lowest point against the money paid in {rows['Strategy'][2]} MSCI World {rows['MSCI World'][2]}" in band
+
+
+def test_the_band_compares_with_the_chosen_benchmark():
+    page = open_page("Savings plan", benchmark="static")
+    rows = {row[0]: row[1:] for row in table_under(page, "How it went")[1:]}
+    assert f"became 203,244 € 75/25 mix {rows['75/25 mix'][0]}" in hero_plan(page)
+    hero = plain(next(element.value for element in page.get("html") if 'class="hero-figs"' in element.value))
+    assert "Maximum drawdown" in hero and "75/25 mix" in hero and "MSCI World" not in hero
+
+
+def test_trend_filter_reads_the_same_in_chip_text_and_tagline():
+    """At 60 the base is 90%: the chip names the cut as a share of the base, the text adds the result."""
+    page = text(open_page(stage="sixty", months=12))
+    assert "12 months · cut to 50% of base" in page
+    assert "it is cut to 50% of that, 45%." in page
+    assert "with a 12-month trend filter" in page and "10-month trend filter" not in page
+    assert "trend filter is switched off" in text(open_page(keep=100))
