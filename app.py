@@ -1351,7 +1351,8 @@ setTimeout(function () {
 }, 150);
 </script>""", height=0)
 
-st.html(f'<div class="foot">Backtest on historical data, before fund costs and taxes. Past performance does not '
+st.html(f'<div class="foot">Backtest on historical data, after trading costs and before fund costs and taxes; the savings plan is '
+        f'after fund costs. Past performance does not '
         f'predict future returns. This page is a university project, not investment advice.'
         + (f' · {escape(strategy.GROUP_NAME)}' if strategy.GROUP_NAME else '') + f' · {escape(strategy.COURSE)}</div>')
 
