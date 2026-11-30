@@ -160,8 +160,8 @@ pytest
   deviation; Sharpe ratio = annualised mean return above the risk-free rate (3-month euro rate) ÷
   annualised volatility; beta and alpha from regressing the return above the risk-free rate on the
   benchmark's (beta not annualised), with Newey-West t-statistics; information ratio = annualised
-  mean return above the benchmark ÷ tracking error, and in its regression form (alpha ÷ the
-  standard error of that regression); an alpha passes a single test if its two-sided p-value is
+  mean return above the benchmark ÷ tracking error; the appraisal ratio (alpha ÷ the residual
+  risk of that regression) is shown next to it; an alpha passes a single test if its two-sided p-value is
   below 0.05; maximum drawdown at month-ends, measured from the value at the start of the period.
 - **Savings plan.** 5,000 paths built from 12-month blocks of the historical monthly returns
   (block bootstrap, fixed seed). The cautious assumption shifts the returns to today's long bond

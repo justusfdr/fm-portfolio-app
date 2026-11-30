@@ -312,7 +312,7 @@ def measure_notes(m: dict, rel: dict, benchmark_name: str, trough: str) -> dict:
         "Alpha p.a.": f"Return not explained by the moves of {benchmark_name}.",
         "Information ratio": f"Return above {benchmark_name} per unit of tracking error.",
         "Beta": f"Moved {number(rel['Beta'])}% on average for each 1% move of {benchmark_name}.",
-        "Information ratio (regression)": "Alpha per unit of the risk the benchmark does not explain.",
+        "Appraisal ratio": "Alpha per unit of the risk the benchmark does not explain.",
         "Tracking error p.a.": f"How far monthly returns stray from those of {benchmark_name}, annualised.",
         "Maximum drawdown": f"Largest fall from a previous high, reached in {trough}.",
         "Worst 12 months": "The weakest result over any twelve months in a row.",

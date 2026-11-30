@@ -76,7 +76,7 @@ def test_measures_table_row_by_row(tables, monthly):
     slope, intercept = np.polyfit(x, y, 1)
     residual = y - intercept - slope * x
     regression_form = intercept * 12 / (np.sqrt((residual ** 2).sum() / (len(y) - 2)) * np.sqrt(12))
-    assert row("Information ratio (regression)")[0] == num(regression_form) == "0.60"
+    assert row("Appraisal ratio")[0] == num(regression_form) == "0.60"
 
 
 def test_relative_measures_against_both_benchmarks(tables):
