@@ -1212,7 +1212,7 @@ def render_robustness():
     with right:
         lags = bt.variation(returns, "lag", [0, 1, 2], **{**rule, **window_args})
         lag_names = {0: "Same month-end (looks ahead)", 1: "Previous month-end (the rule)", 2: "One month older"}
-        lrow = [[f'<span class="tn">{lag_names[lag]}</span>', pct(row["Compound growth"]),
+        lrow = [[f'<div class="tn">{lag_names[lag]}</div>', pct(row["Compound growth"]),
                  pct(row["Maximum drawdown"], 1), num(row["Sharpe ratio"])] for lag, row in lags.iterrows()]
         st.html(heading("Does the backtest look ahead?", "which month-end the signal comes from")
                 + table(["Signal from", "Growth p.a.", "Max. drawdown", "Sharpe ratio"], lrow,

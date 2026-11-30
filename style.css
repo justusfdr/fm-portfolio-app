@@ -277,10 +277,13 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 /* ================================================================ tables written as HTML */
 .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 10px; }
-.tbl th { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3);
-  text-align: left; padding: 0 0 9px; border-bottom: 1px solid var(--line); vertical-align: bottom; background: none; }
+.tbl th { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff;
+  text-align: left; padding: 9px 0 8px; border: 0; vertical-align: bottom; background: var(--slate); }
 .tbl td { padding: 10px 0 9px; border-bottom: 1px solid var(--line-2); vertical-align: top; border-top: 0; color: var(--ink); }
 .tbl th + th, .tbl td + td { padding-left: 14px; }
+.tbl th:first-child, .tbl td:first-child { padding-left: 10px; }
+.tbl th:last-child, .tbl td:last-child { padding-right: 10px; }
+.tbl th:first-child { border-radius: 8px 0 0 8px; } .tbl th:last-child { border-radius: 0 8px 8px 0; }
 .tbl .r { text-align: right; white-space: nowrap; }
 .tbl .tn { font-weight: 600; white-space: nowrap; }
 .tbl div.tn, .tbl div.tn .tw { white-space: normal; }
@@ -289,7 +292,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .tbl .v1 { font-weight: 700; color: var(--acc-6); }
 .tbl .wim { color: var(--ink-2); padding-left: 28px; }
 .tbl .grid-cell { text-align: center; font-weight: 600; border-left: 2px solid #fff; }
-.tbl tr.sel td { background: var(--acc-50); }
+.tbl tr.sel td { background: var(--acc-100); }
 .tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--acc); padding-left: 12px; border-radius: 0; }
 .tbl tr.sel td:last-child { padding-right: 10px; }
 .tbl tr.group td { padding-top: 18px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
