@@ -44,10 +44,10 @@ BASELINE = 0.316                      # baseline below the top of a line, in mm 
 PAGES = 2                             # the factsheet always has two pages
 EURO_GAP = 0.15                       # extra room after a euro sign, in font sizes (see _Document.width)
 
-DATA_SOURCES = ("Data: MSCI World price index, gold future and EUR/USD from Yahoo Finance; Bund 10Y yield and "
-                "3-month euro rate from FRED; euro government yields from the ECB Data Portal. Monthly, in euros.")
-FOOTER_SOURCES = ("Data: Yahoo Finance (MSCI World, gold, EUR/USD), FRED (Bund 10Y, 3-month euro rate), "
-                  "ECB Data Portal (euro government yields); monthly, in euros.")
+DATA_SOURCES = ("Data: MSCI World price index, gold future and EUR/USD from Yahoo Finance; Bund 10Y yield from "
+                "FRED; euro government yields and 3-month Euribor from the ECB Data Portal. Monthly, in euros.")
+FOOTER_SOURCES = ("Data: Yahoo Finance (MSCI World, gold, EUR/USD), FRED (Bund 10Y), "
+                  "ECB Data Portal (euro government yields, 3-month Euribor); monthly, in euros.")
 DISCLAIMER = ("Backtest, not a forecast; past performance is not a reliable indicator of future results. "
               "Before fund costs and taxes. A university project, not investment advice.")
 
