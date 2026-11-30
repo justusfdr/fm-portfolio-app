@@ -1,4 +1,4 @@
-"""The PDF factsheet: it builds for any scenario, stays within two pages and prints the page's figures.
+"""The PDF factsheet: it builds for any scenario, stays on its two pages and prints the page's figures.
 
 Expected strings are formatted with explain.py, the formatter the page uses, from the results of the
 same engine functions. A few prospectus figures are also written out, and one test reads the page itself
@@ -54,8 +54,12 @@ def savings_plan(returns, curve, settings: dict) -> fs.SavingsPlan:
     results = {variant: plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
                                            kind="cautious", bond_return=data.expected_bond_return(curve), glide_path=path)
                for variant in plan.VARIANTS}
+    history = {variant: plan.historical_plan(blocks.returns, blocks.fees, paid=paid[:240], variant=variant,
+                                             glide_path=path)
+               for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
     return fs.SavingsPlan(results, strategy.PLAN, strategy.PLAN_START_AGE, strategy.RETIREMENT_AGE,
-                          strategy.END_AGE, strategy.SAFETY_LEVEL, schedule=ex.schedule_text(paid, 25))
+                          strategy.END_AGE, strategy.SAFETY_LEVEL, schedule=ex.schedule_text(paid, 25),
+                          history=history)
 
 
 def build(returns, settings: dict, savings=None, prospectus_scenario=None) -> bytes:
@@ -91,11 +95,12 @@ def prospectus_pdf(returns, curve, prospectus_run) -> tuple[int, str]:
 
 def test_prospectus_factsheet_is_a_valid_pdf_of_two_pages(prospectus_pdf):
     pages, content = prospectus_pdf
-    assert pages <= 2
+    assert pages == 2
     assert content.startswith(strategy.NAME)
     for part in (strategy.TAGLINE, strategy.GROUP_NAME, strategy.COURSE, "Generated 27 November 2026",
-                 "Prospectus settings", strategy.REPO_URL, "Page 1 of 2", "Page 2 of 2",
-                 "past performance is not a reliable indicator", "Yahoo Finance", "FRED", "ECB"):
+                 "Prospectus settings", strategy.REPO_URL.removeprefix("https://"), "Who it is for.",
+                 "past performance is not a reliable indicator", "Yahoo Finance", "Bund 10Y yield from FRED",
+                 "3-month Euribor from the ECB Data Portal"):
         assert part in content, part
     assert "Custom scenario" not in content
 
@@ -106,7 +111,7 @@ def test_changed_scenarios_build_and_are_labelled_custom(returns, prospectus_run
     pdf = build(returns, settings, prospectus_scenario=prospectus_run)
     assert pdf.startswith(b"%PDF-")
     pages, content = read(pdf)
-    assert pages <= 2
+    assert pages == 2
     changes = fs.changed_settings(settings, PROSPECTUS)
     assert f"Custom scenario · {ex.count(len(changes), 'change')}" in content
     for label, value, changed, was in fs.scenario_facts(settings, PROSPECTUS):
@@ -119,16 +124,30 @@ def test_extreme_settings_and_no_savings_plan(returns):
     settings = {**PROSPECTUS, "months": 14, "keep": 0, "band": 0, "cost": 50, "at60": 50, "at65": 50,
                 "stage": "retired", "period": ("Mar 2015", "Feb 2018"), "benchmark": "static"}
     pages, content = read(build(returns, settings))
-    assert pages <= 2
-    assert "Savings plan" not in content
+    assert pages == 2
+    assert "SAVINGS PLAN" not in content
     assert "Custom scenario" in content
+
+
+@pytest.mark.parametrize("name", ["prospectus", *CHANGED, "long texts"])
+def test_nothing_runs_into_the_footer(returns, curve, prospectus_run, name):
+    """Every section of both pages ends above the footer, also with the savings plan and changed settings."""
+    long_texts = {"months": 14, "keep": 70, "band": 10, "cost": 50, "at60": 55, "at65": 50, "stage": "sixty",
+                  "period": ("Jan 2007", "Sep 2026"), "benchmark": "static"}
+    settings = {**PROSPECTUS, **({} if name == "prospectus" else CHANGED.get(name, long_texts))}
+    document = fs.compose(bt.evaluate_scenario(returns, **scenario_inputs(settings)), settings=settings,
+                          prospectus=PROSPECTUS, prospectus_scenario=prospectus_run,
+                          savings_plan=savings_plan(returns, curve, settings), generated=DAY,
+                          data_note="Market data: the copy saved in the repository on 27 November 2026.")
+    assert set(document.reached) == {1, 2}
+    assert max(document.reached.values()) <= fs.FOOTER_TOP - 2
 
 
 # ------------------------------------------------------------------ it prints the page's figures
 
 def test_key_figures_row_by_row(prospectus_pdf, prospectus_run):
     _, content = prospectus_pdf
-    rows = fs.key_figure_rows(prospectus_run, "market", 10_000)
+    rows = fs.key_figure_rows(prospectus_run, "market")
     for label, values, note in rows:
         assert shown(f"{label} {' '.join(values)}") in content, label
         assert shown(note) in content, label
@@ -140,16 +159,11 @@ def test_key_figures_row_by_row(prospectus_pdf, prospectus_run):
         "Volatility p.a.": [pct(m["Volatility"]), pct(b["Volatility"]), pct(s["Volatility"])],
         "Sharpe ratio": [num(m["Sharpe ratio"]), num(b["Sharpe ratio"]), num(s["Sharpe ratio"])],
         "Alpha p.a.": [pct(rel["strategy"]["Alpha"]), "–", pct(rel["static"]["Alpha"])],
-        "Alpha t-statistic": [num(rel["strategy"]["Alpha t-statistic"]), "–",
-                              num(rel["static"]["Alpha t-statistic"])],
         "Beta": [num(rel["strategy"]["Beta"]), "1.00", num(rel["static"]["Beta"])],
         "Information ratio": [num(rel["strategy"]["Information ratio"]), "–",
                               num(rel["static"]["Information ratio"])],
-        "Tracking error p.a.": [pct(rel["strategy"]["Tracking error"]), "–", pct(rel["static"]["Tracking error"])],
         "Maximum drawdown": [pct(m["Maximum drawdown"]), pct(b["Maximum drawdown"]), pct(s["Maximum drawdown"])],
-        "Worst 12 months": [pct(m["Worst 12 months"]), pct(b["Worst 12 months"]), pct(s["Worst 12 months"])],
         "Compound growth p.a.": [pct(m["Compound growth"]), pct(b["Compound growth"]), pct(s["Compound growth"])],
-        "Growth of 10,000 €": [ex.euros(10_000 * r["Final value of 1"]) for r in (m, b, s)],
     }
     for label, values in expected.items():
         assert shown(f"{label} {' '.join(values)}") in content, label
@@ -159,12 +173,24 @@ def test_prospectus_figures_written_out(prospectus_pdf):
     """The figures the prospectus quotes, as the page prints them (the minus printed as an en dash)."""
     _, content = prospectus_pdf
     for row in ("Average return p.a. 9.81%", "Volatility p.a. 10.66%", "Sharpe ratio 0.81", "Alpha p.a. 2.27%",
-                "Alpha t-statistic 2.05", "Beta 0.73", "Information ratio –0.01", "Maximum drawdown –25.04%",
-                "Compound growth p.a. 9.64%", "Growth of 10,000 € 63,521 €"):
+                "(t 2.05, p 0.040)", "Beta 0.73", "Information ratio –0.01", "Maximum drawdown –25.04%",
+                "Compound growth p.a. 9.64%",
+                "One-off 10,000 € from end of Sep 2006 63,521 € MSCI World 59,762 €",
+                "Maximum drawdown –25.0% MSCI World –48.9%", "Sharpe ratio 0.81 MSCI World 0.64"):
         assert row in content, row
     assert "About the same average yearly return as MSCI World, with smaller swings" in content
-    assert "grew to 63,521 € by October 2026" in content
-    assert "average 89% · trend down in 22% of the months · 31 trades" in content
+    assert "31 trades, average equity share 89%, trend down in 22% of the months" in content
+
+
+def test_stress_periods_as_on_the_risk_tab(prospectus_pdf, prospectus_run):
+    _, content = prospectus_pdf
+    stress = bt.stress_table(prospectus_run["series"], prospectus_run["run"]["equity_share"], strategy.STRESS_PERIODS)
+    for name, row in stress.iterrows():
+        gap = ex.points(ex.difference(row["strategy"], row["market"], 3), 1)
+        assert shown(f"{name} {fs.period_label(row['first'], row['last'])} {ex.percent(row['strategy'], 1)} "
+                     f"{ex.percent(row['market'], 1)} {ex.percent(row['static'], 1)} {gap} "
+                     f"{ex.percent(row['equity_share'], 0)}") in content, name
+    assert "Financial crisis 2008 Jan – Dec 2008 –15.6% –38.2% –27.2% +22.6 pp 49%" in content
 
 
 def test_verdict_and_money_sentences(prospectus_pdf, prospectus_run):
@@ -177,7 +203,7 @@ def test_verdict_and_money_sentences(prospectus_pdf, prospectus_run):
 def test_savings_plan_summary(prospectus_pdf, returns, curve):
     _, content = prospectus_pdf
     mine = savings_plan(returns, curve, PROSPECTUS).results[plan.LIFECYCLE]
-    assert f"Savings plan: {strategy.PLAN}" in content
+    assert f"Savings plan: {strategy.PLAN}".upper() in content
     for value in (ex.euros(mine["paid_in"]), ex.euros(mine["wealth_low"]), ex.euros(mine["wealth_median"]),
                   ex.euros(mine["wealth_high"]), ex.percent(mine["probability_below_paid_in"], 1),
                   fs.lowest_point(mine["lowest_ratio_low"]), ex.percent(mine["safe_rate"], 1),
@@ -185,7 +211,11 @@ def test_savings_plan_summary(prospectus_pdf, returns, curve):
         assert value in content, value
     # the row of the strategy in the table of four portfolios, with the notebook's lowest point (0.82)
     assert "Strategy with glide path 182,742 € 327,131 € 610,663 € 1.3% 18% below 5.4% 825 € 1,476 €" in content
-    assert "186,000 €" in content
+    assert "Paid in over 40 years 186,000 € 121k in today's euros" in content
+    # the last 20 years as this plan: the figures of "How it went" on the Savings plan tab and in the band
+    assert ("72,000 € paid in became 203,244 € in the strategy, 243,890 € in MSCI World and 185,973 € in the "
+            "75/25 mix") in content
+    assert "strategy 16% below, MSCI World 38% below, 75/25 mix 27% below." in content
 
 
 def test_lowest_point_reads_as_on_the_savings_plan_tab():
