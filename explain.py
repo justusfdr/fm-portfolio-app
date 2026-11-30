@@ -85,6 +85,17 @@ def tagline(months: int, keep: float) -> str:
     return strategy.TAGLINE.replace(f"{strategy.TREND_MONTHS}-month", f"{months}-month")
 
 
+def who_for(keep: float) -> str:
+    """Who the product is for and what it does, in two sentences (keep: equity kept while the trend is down, %)."""
+    saver = (f"A saver who pays in every month from {strategy.PLAN_START_AGE} until retirement at "
+             f"{strategy.RETIREMENT_AGE} and wants to take part in the equity market with smaller losses on the way.")
+    if keep >= 100:
+        return saver + " The portfolio holds global equities, and less of them as the saver gets older."
+    kept = {0: "none of them", 50: "half of them"}.get(round(keep), f"{keep:.0f}% of them")
+    return (saver + f" The portfolio holds global equities while the trend is up, {kept} while it is down, and "
+            "less equity as the saver gets older.")
+
+
 def below_paid_in(ratio: float) -> str:
     """The lowest value of a savings plan against the money paid in, as the distance below it."""
     if ratio is None or math.isnan(ratio):
