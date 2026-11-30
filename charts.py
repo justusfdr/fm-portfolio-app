@@ -1,8 +1,9 @@
 """Charts for the app, drawn with Altair. Nothing is calculated here.
 
-Colour is reserved for the data: indigo is the strategy, slate is the chosen
-benchmark, amber the other one. Months in which the trend was down are shaded
-in a faint red. Legends are written as HTML above each chart (see app.py), so
+Colour is reserved for the data and follows the exhibits of the prospectus:
+blue is the strategy, orange is 100% MSCI World and green the static 75/25
+mix, whichever of the two is the chosen benchmark. Months in which the trend
+was down are shaded in a faint red. Legends are written as HTML above each chart (see app.py), so
 the charts themselves carry no legend box. The small sparklines of the key
 figures are SVG images built here as data URIs, because st.html does not
 accept inline SVG.
@@ -16,20 +17,31 @@ import math
 import altair as alt
 import pandas as pd
 
-STRATEGY = "#4F46E5"
-STRATEGY_LIGHT = "#C7CBFB"
-BENCHMARK = "#7D8799"
-SECOND = "#D9922B"
+STRATEGY = "#2A4BDE"
+STRATEGY_LIGHT = "#B9C2FF"
+MARKET = "#F47230"                                     # 100% MSCI World
+STATIC = "#00B894"                                     # the static 75/25 mix
+BENCHMARK, SECOND = MARKET, STATIC                     # the default roles: MSCI World chosen, 75/25 the other
 PAID_IN = "#98A2B3"
 GRID = "#EEF0F5"
 AXIS_TEXT = "#8590A3"
 ZERO = "#D5D9E2"
 DOWN = "#C8331F"                                       # trend-down shading, drawn very faint
-BLOCK_COLORS = {"equity": STRATEGY, "bund_10y": "#8B85F7", "euro_2y": "#C7CBFB", "gold": "#E0B24A"}
+BLOCK_COLORS = {"equity": STRATEGY, "bund_10y": "#7D91EA", "euro_2y": "#B9C2FF", "gold": "#E0B24A"}
 
 SERIES_COLORS = {"Strategy": STRATEGY, "Benchmark": BENCHMARK, "Second benchmark": SECOND, "Paid in": PAID_IN,
                  "Prospectus settings": STRATEGY, "Strategy, no crash": STRATEGY, "Benchmark, no crash": BENCHMARK}
 THIN = ("Second benchmark", "Paid in")
+
+
+def benchmark_colors(market_is_chosen: bool) -> dict[str, str]:
+    """Colours of the two benchmark series by what they are, not by which one is chosen."""
+    chosen, second = (MARKET, STATIC) if market_is_chosen else (STATIC, MARKET)
+    return {"Benchmark": chosen, "Second benchmark": second, "Benchmark, no crash": chosen}
+
+
+def _palette(colors: dict[str, str] | None) -> dict[str, str]:
+    return {**SERIES_COLORS, **(colors or {})}
 
 
 def nice_ticks(low: float, high: float, count: int = 5) -> list[float]:
@@ -121,8 +133,9 @@ def _line_layers(wide: pd.DataFrame, *, y_format: str, money: bool, area: bool, 
                  dashed: tuple[str, ...], zero_based: bool, end_points: bool, labels: dict[str, str],
                  x_domain, year_step: int, down: pd.Series | None, x_labels: bool = True,
                  extra_tooltip: pd.Series | None = None, extra_title: str = "", extra_format: str = ".0%",
-                 inside: bool = False):
+                 inside: bool = False, colors: dict[str, str] | None = None):
     """The layers of a line chart over time and its hover selection (see line_chart)."""
+    palette = _palette(colors)
     names = list(wide.columns)
     keys = [f"s{i}" for i in range(len(names))]
     data = wide.set_axis(keys, axis=1).rename_axis("month").reset_index()
@@ -140,7 +153,7 @@ def _line_layers(wide: pd.DataFrame, *, y_format: str, money: bool, area: bool, 
     y_axis = _inside_axis(y_format, ticks, money=money) if inside else _axis(y_format, ticks, money=money)
     y = alt.Y("value:Q", axis=y_axis, scale=alt.Scale(domain=[ticks[0], ticks[-1]], nice=False))
     color = alt.Color("series:N", legend=None, scale=alt.Scale(domain=names,
-                                                              range=[SERIES_COLORS[n] for n in names]))
+                                                              range=[palette[n] for n in names]))
     dash = alt.StrokeDash("series:N", legend=None, scale=alt.Scale(
         domain=names, range=[[4, 3] if n in dashed else [1, 0] for n in names]))
     width = alt.StrokeWidth("series:N", legend=None, scale=alt.Scale(
@@ -156,7 +169,7 @@ def _line_layers(wide: pd.DataFrame, *, y_format: str, money: bool, area: bool, 
         first = long[long["series"] == names[0]]
         base = ticks[0] if area_base is None else area_base
         layers.append(alt.Chart(first).mark_area(
-            color=_gradient(SERIES_COLORS[names[0]], line_at_top=area_base is None or base <= low),
+            color=_gradient(palette[names[0]], line_at_top=area_base is None or base <= low),
             interpolate="linear").encode(x=x, y=y, y2=alt.datum(base)))
     for name in reversed(names):                       # the first column is drawn last, on top of the others
         layers.append(alt.Chart(long[long["series"] == name]).mark_line(strokeJoin="round", strokeCap="round")
@@ -183,17 +196,18 @@ def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = 
                area: bool = False, area_base: float | None = None,
                dashed: tuple[str, ...] = (), zero_based: bool = True, end_points: bool = True,
                labels: dict[str, str] | None = None, x_domain=None, year_step: int = 1,
-               down: pd.Series | None = None) -> alt.LayerChart:
+               down: pd.Series | None = None, colors: dict[str, str] | None = None) -> alt.LayerChart:
     """One line per column of `wide` over time, with a crosshair that reads out every series.
 
-    Column names must be keys of SERIES_COLORS. `area` shades between the first column and
+    Column names must be keys of SERIES_COLORS; `colors` replaces single colours of it (see
+    benchmark_colors). `area` shades between the first column and
     `area_base` (default: the bottom of the axis) with a gradient; `dashed` columns are drawn
     dashed; `labels` renames the series in the tooltip; `year_step` labels every n-th year (for
     narrow charts); `down` (a boolean series by month) shades the months in which the trend was down.
     """
     layers, _ = _line_layers(wide, y_format=y_format, money=money, area=area, area_base=area_base, dashed=dashed,
                              zero_based=zero_based, end_points=end_points, labels=labels or {}, x_domain=x_domain,
-                             year_step=year_step, down=down)
+                             year_step=year_step, down=down, colors=colors)
     return alt.layer(*layers).properties(height=height).configure(background="transparent").configure_view(stroke=None)
 
 
@@ -229,7 +243,8 @@ def share_strip(share: pd.Series, *, height: int = 92, x_domain=None, label: str
 
 def growth_chart(wide: pd.DataFrame, share: pd.Series, *, y_format: str, money: bool, height: int,
                  strip_height: int = 78, dashed: tuple[str, ...] = (), labels: dict[str, str] | None = None,
-                 x_domain=None, down: pd.Series | None = None) -> alt.VConcatChart:
+                 x_domain=None, down: pd.Series | None = None,
+                 colors: dict[str, str] | None = None) -> alt.VConcatChart:
     """The growth lines with the equity share as a strip underneath, on one time axis.
 
     Both parts share the x scale and the crosshair; the tooltip of the growth part also reads out
@@ -238,7 +253,7 @@ def growth_chart(wide: pd.DataFrame, share: pd.Series, *, y_format: str, money: 
     layers, hover = _line_layers(wide, y_format=y_format, money=money, area=True, area_base=None, dashed=dashed,
                                  zero_based=True, end_points=True, labels=labels or {}, x_domain=x_domain,
                                  year_step=1, down=down, x_labels=False, extra_tooltip=share,
-                                 extra_title="Equity share held", inside=True)
+                                 extra_title="Equity share held", inside=True, colors=colors)
     top = alt.layer(*layers).properties(height=height)
     bottom = alt.layer(*_strip_layers(share, x_domain=x_domain, label="Equity share", down=down, hover=hover,
                                       inside=True)).properties(height=strip_height)
@@ -264,8 +279,10 @@ def allocation_area(weights: pd.DataFrame, names: dict[str, str], *, height: int
     return chart.properties(height=height).configure(background="transparent").configure_view(stroke=None)
 
 
-def year_bars(yearly: pd.DataFrame, *, height: int = 210, labels: dict[str, str] | None = None) -> alt.LayerChart:
+def year_bars(yearly: pd.DataFrame, *, height: int = 210, labels: dict[str, str] | None = None,
+              colors: dict[str, str] | None = None) -> alt.LayerChart:
     """Grouped bars: one group per calendar year, the series side by side."""
+    palette = _palette(colors)
     names = list(yearly.columns)
     long = yearly.rename_axis("year").reset_index().melt("year", var_name="series", value_name="value")
     long["label"] = long["series"].map(labels or {}).fillna(long["series"])
@@ -278,7 +295,7 @@ def year_bars(yearly: pd.DataFrame, *, height: int = 210, labels: dict[str, str]
         xOffset=alt.XOffset("series:N", sort=names, scale=alt.Scale(paddingInner=0.1)),
         y=alt.Y("value:Q", axis=_axis(".0%", ticks), scale=alt.Scale(domain=[ticks[0], ticks[-1]], nice=False)),
         color=alt.Color("series:N", legend=None, sort=names,
-                        scale=alt.Scale(domain=names, range=[SERIES_COLORS[n] for n in names])),
+                        scale=alt.Scale(domain=names, range=[palette[n] for n in names])),
         tooltip=[alt.Tooltip("year:O", title="Year"), alt.Tooltip("label:N", title="Series"),
                  alt.Tooltip("value:Q", title="Return", format="+.1%")],
     )

@@ -430,8 +430,10 @@ def heading(title: str, note: str = "", sub: str = "", top: int = 22, level: int
     return html + (f'<div class="sec-sub">{sub}</div>' if sub else "")
 
 
-series_legend = legend_html([(charts.STRATEGY, "Strategy", ""), (charts.BENCHMARK, escape(bench_short), ""),
-                             (charts.SECOND, escape(other_short), "")])
+series_colors = charts.benchmark_colors(bench == MARKET)      # orange is MSCI World, green the 75/25 mix
+series_legend = legend_html([(charts.STRATEGY, "Strategy", ""),
+                             (series_colors["Benchmark"], escape(bench_short), ""),
+                             (series_colors["Second benchmark"], escape(other_short), "")])
 
 
 # ==========================================================================
@@ -549,8 +551,8 @@ with st.container(key="tour-chart"):
         return eur(x) if in_money else f"{x:.2f}"
 
     items = [(charts.STRATEGY, f"{escape(strategy.NAME)}<b>{end_value('Strategy')}</b>", ""),
-             (charts.BENCHMARK, f"{escape(bench_short)}<b>{end_value('Benchmark')}</b>", ""),
-             (charts.SECOND, f"{escape(other_short)}<b>{end_value('Second benchmark')}</b>", ""),
+             (series_colors["Benchmark"], f"{escape(bench_short)}<b>{end_value('Benchmark')}</b>", ""),
+             (series_colors["Second benchmark"], f"{escape(other_short)}<b>{end_value('Second benchmark')}</b>", ""),
              (charts.STRATEGY, "Prospectus settings<b>" +
               (end_value("Prospectus settings") if show_prospectus_line else "–") + "</b>",
               "dash" if show_prospectus_line else "dash muted")]
@@ -558,7 +560,8 @@ with st.container(key="tour-chart"):
         st.html(legend_html(items))
     st.altair_chart(charts.growth_chart(lines, sim["equity_share"], y_format=",.0f" if in_money else ".1~f",
                                         money=in_money, height=300, dashed=("Prospectus settings",), labels=labels,
-                                        x_domain=x_domain, down=sim["trend_down"]), width="stretch")
+                                        x_domain=x_domain, down=sim["trend_down"], colors=series_colors),
+                    width="stretch")
     st.html(f'<div class="sec-row strip-head"><h3>Equity share of the strategy <span class="where">lower panel'
             f'</span></h3><span class="stat">average <b>{pct(trading["average_equity_share"], 0)}</b> · trend down in '
             f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> '
@@ -605,7 +608,7 @@ figures = [  # (label, value, delta, reference, picture, what the picture shows)
     ("Volatility p.a.", pct(m["Volatility"]), pill(vol_gap, f"{abs(vol_gap):.2f} pp", good_when_up=False),
      f"{bench_short} {pct(b['Volatility'])}",
      spark(charts.sparkline([rolling_volatility["strategy"], rolling_volatility[bench]],
-                            [charts.STRATEGY, charts.BENCHMARK], area_first=False)),
+                            [charts.STRATEGY, series_colors["Benchmark"]], area_first=False)),
      "Lines: rolling 12-month volatility"),
     ("Sharpe ratio", num(m["Sharpe ratio"]),
      pill(sharpe_gap, f"{abs(sharpe_gap):.2f}", good_when_up=None if both_negative else True),
@@ -730,7 +733,7 @@ def render_performance():
         st.html(heading("Calendar years", f"ahead of {escape(in_text[bench])} in "
                         f"{ex.count(int((lead > 0).sum()), 'year')}, level in {int((lead == 0).sum())}, behind in "
                         f"{int((lead < 0).sum())}; first and last year can be incomplete") + series_legend)
-        st.altair_chart(charts.year_bars(as_chart(yearly), labels=labels), width="stretch")
+        st.altair_chart(charts.year_bars(as_chart(yearly), labels=labels, colors=series_colors), width="stretch")
 
 
 def render_risk():
@@ -742,7 +745,7 @@ def render_risk():
             '<div class="sec-sub">Loss from the previous high, at month-ends.</div>' + series_legend)
     st.altair_chart(charts.line_chart(as_chart(bt.drawdown(series)), y_format=".0%", height=240,
                                       end_points=False, zero_based=False, area=True, area_base=0.0,
-                                      labels=labels), width="stretch")
+                                      labels=labels, colors=series_colors), width="stretch")
 
     crises = bt.stress_table(series, sim["equity_share"], strategy.STRESS_PERIODS)
     recoveries = bt.stress_table(series, sim["equity_share"], strategy.RECOVERY_PERIODS)
