@@ -186,6 +186,21 @@ def scenario_inputs(s: dict) -> dict:
                 **rule_inputs(s))
 
 
+def open_plan():
+    """The "Open the savings plan" button in the band at the top: opens that tab and scrolls down to it."""
+    st.session_state["tab"] = "Savings plan"
+    st.session_state["scroll_to_tabs"] = True
+
+
+def plan_in_words() -> str:
+    """The default savings plan in one phrase, e.g. "200 € a month from 25, rising to 500 € from 50, ...". """
+    steps = strategy.PLANS[strategy.PLAN]
+    text = f"{eur(steps[0][1])} a month from age {steps[0][0]:.0f}"
+    if len(steps) > 1:
+        text += f", rising step by step to {eur(steps[-1][1])} from {steps[-1][0]:.0f}"
+    return text + f", until retirement at {PLAN['p_retire']}"
+
+
 def request_tour():
     """The "Take the tour" button: the onboarding tour reads this flag."""
     st.session_state["tour_requested"] = True
@@ -494,6 +509,11 @@ with hero:
                 f'<div class="hfig-v{" accent" if accent else ""}">{value}</div>'
                 f'<div class="hfig-c">{escape(short[MARKET])} <b>{versus}</b></div></div>'
                 for label, value, versus, accent in hero_figures) + "</div></div>")
+    with st.container(horizontal=True, key="hero_plan", vertical_alignment="center", gap="medium"):
+        st.html(f'<div class="hero-plan"><span class="tag">Savings plan</span><span>Built for saving every month: '
+                f'{escape(plan_in_words())}, with the equity share falling with age. The figures above are a '
+                f'one-off investment.</span></div>', width="stretch")
+        st.button("Open the savings plan", icon=":material/savings:", key="plan_button", on_click=open_plan)
 
 
 # ==========================================================================
@@ -1299,6 +1319,13 @@ with st.container(key="tour-nav"):
             if tab.open:
                 with st.container(key=PANELS[name]):
                     render()
+if st.session_state.pop("scroll_to_tabs", False):       # set by the savings-plan button in the band at the top
+    components.html("""<script>
+setTimeout(function () {
+  var el = window.parent.document.querySelector(".st-key-tour-nav");
+  if (el) el.scrollIntoView({behavior: "smooth", block: "start"});
+}, 150);
+</script>""", height=0)
 
 st.html(f'<div class="foot">Backtest on historical data, before fund costs and taxes. Past performance does not '
         f'predict future returns. This page is a university project, not investment advice.'
