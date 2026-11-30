@@ -297,3 +297,26 @@ def test_the_last_20_years_say_that_the_plan_ended_below_the_market():
     rows = {row[0]: row[1:] for row in table_under(page, "The last 20 years as this savings plan")[1:]}
     assert rows["Strategy"][0] == "203,244 €" and rows["MSCI World"][0] == "243,890 €"
     assert "As a monthly plan the strategy ended below MSCI World over these years" in text(page)
+
+
+# ------------------------------------------------------------------ an update of the code
+
+def test_changed_modules_are_imported_again_and_unchanged_ones_are_kept():
+    """After an update Streamlit reruns the page but keeps the imported modules; the page notices that."""
+    import sys
+
+    names = ("strategy", "data", "backtest", "plan", "explain", "charts", "factsheet")
+    assert not open_page().exception
+    before = {name: sys.modules[name] for name in names}
+    assert all(hasattr(module, "_seen_mtime") for module in before.values())
+    try:
+        assert not open_page().exception
+        assert all(sys.modules[name] is before[name] for name in names)            # nothing changed: kept
+        before["explain"]._seen_mtime -= 5                                          # as if the file were newer
+        page = open_page()
+        assert not page.exception
+        assert all(sys.modules[name] is not before[name] for name in names)        # all imported again
+        assert "Change an assumption" in text(page)
+    finally:
+        before["explain"]._seen_mtime += 5
+        sys.modules.update(before)              # the other tests patch these module objects

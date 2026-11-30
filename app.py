@@ -13,6 +13,7 @@ draws the charts, explain.py words the results and style.css gives the page its 
 from __future__ import annotations
 
 import json
+import sys
 from html import escape
 from pathlib import Path
 
@@ -20,15 +21,53 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-import backtest as bt
-import charts
-import data
-import explain as ex
-import factsheet
-import plan
-import strategy
-
 HERE = Path(__file__).parent
+MODULES = ("strategy", "data", "backtest", "plan", "explain", "charts", "factsheet")
+
+
+def forget_changed_modules() -> bool:
+    """Make an update of the code take effect without a restart of the app.
+
+    After new code arrives, Streamlit runs this file again but keeps the modules it has already
+    imported, so the new page would call the old modules. A module counts as changed if its file
+    is not the one this page saw at its last run, or, at the first run after an update, no longer
+    matches the compiled copy made when it was imported. If one has changed, all are imported
+    again, because they import each other. Returns whether that happened.
+    """
+    def changed(module) -> bool:
+        try:
+            stats = Path(module.__file__).stat()
+            seen = getattr(module, "_seen_mtime", None)
+            if seen is not None:
+                return stats.st_mtime != seen
+            header = Path(module.__cached__).read_bytes()[:16]          # magic, flags, source mtime, source size
+            if int.from_bytes(header[4:8], "little"):                    # compiled copy is checked by hash instead
+                return False
+            return (int.from_bytes(header[8:12], "little"), int.from_bytes(header[12:16], "little")) != \
+                (int(stats.st_mtime) & 0xFFFFFFFF, stats.st_size & 0xFFFFFFFF)
+        except (AttributeError, OSError, TypeError):
+            return False
+
+    if not any(changed(sys.modules[name]) for name in MODULES if name in sys.modules):
+        return False
+    for name in MODULES:
+        sys.modules.pop(name, None)
+    return True
+
+
+forget_changed_modules()
+
+import backtest as bt          # noqa: E402  (imported after the check above on purpose)
+import charts                  # noqa: E402
+import data                    # noqa: E402
+import explain as ex           # noqa: E402
+import factsheet               # noqa: E402
+import plan                    # noqa: E402
+import strategy                # noqa: E402
+
+for _name in MODULES:          # remember which version of each file this run has seen
+    sys.modules[_name]._seen_mtime = Path(sys.modules[_name].__file__).stat().st_mtime
+
 st.set_page_config(page_title=f"{strategy.NAME} · Backtest", page_icon=":material/monitoring:",
                    layout="wide")
 st.html(HERE / "style.css")
