@@ -261,7 +261,7 @@ with st.container(key="tour-scenario"):
                 st.caption("At least three years. The Max, 10Y, 5Y and 3Y buttons above the chart set this "
                            "range.")
                 section("Your investment")
-                amount = st.number_input(f"Amount invested at the start ({CUR})", 100, 10_000_000,
+                amount = st.number_input(f"One-off amount invested at the start ({CUR})", 100, 10_000_000,
                                          VIEW["amount"], step=1_000, key="amount", bind=BIND)
                 st.caption("Changes the money figures only; the key figures stay the same. Monthly savings are "
                            "in the Savings plan tab.")
@@ -463,7 +463,7 @@ wealth = bt.growth_of_one(series)
 growth = {key: run["metrics"][key]["Compound growth"] for key in series}
 market_metrics = run["metrics"][MARKET]
 hero_figures = [  # (label, strategy, MSCI World, accent?)
-    (f"{eur(amount)} in {sim.index[0] - pd.offsets.MonthEnd(1):%b %Y} became", eur(amount * wealth["strategy"].iloc[-1]),
+    (f"One-off {eur(amount)} in {sim.index[0] - pd.offsets.MonthEnd(1):%b %Y} became", eur(amount * wealth["strategy"].iloc[-1]),
      eur(amount * wealth[MARKET].iloc[-1]), True),
     ("Compound growth a year", pct(growth["strategy"]), pct(growth[MARKET]), False),
     ("Deepest fall", pct(m["Maximum drawdown"], 1), pct(market_metrics["Maximum drawdown"], 1), False),
@@ -513,7 +513,7 @@ with st.container(key="tour-chart"):
                                        key="show_as", bind=BIND)
         st.segmented_control("Period", list(CHIPS), key="chip", on_change=apply_chip)
         in_money = show_as == CUR
-        title = f"Growth of {eur(amount)}" if in_money else "Growth of 1 €"
+        title = f"Growth of a one-off {eur(amount)}" if in_money else "Growth of 1 €"
         title_slot.html(f'<div class="ch-title"><div class="sub">After trading costs, before fund costs and taxes · '
                         f'{period_text}</div><h2>{escape(title)}</h2></div>')
     st.html(f'<div class="money"><span>{line1}</span> <span>{escape(line2)}</span></div>')

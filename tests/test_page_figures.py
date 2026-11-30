@@ -294,7 +294,7 @@ def test_money_sentence_and_chart_legend(monthly):
     page = open_page()
     whole = text(page)
     ends = {column: 10_000 * float(np.prod(1 + monthly[column])) for column in ("strategy", "static", "market")}
-    assert f"10,000 € invested at the end of September 2006 grew to <b>{eur(ends['strategy'])}</b> by October 2026" in whole
+    assert f"10,000 € invested once at the end of September 2006 grew to <b>{eur(ends['strategy'])}</b> by October 2026" in whole
     assert f"grew to {eur(ends['static'])} in the 75/25 mix" in whole
     assert f"grew to {eur(ends['market'])} in MSCI World" in whole
     assert f"average <b>{pct(monthly['equity_share_100'].mean(), 0)}</b>" in whole

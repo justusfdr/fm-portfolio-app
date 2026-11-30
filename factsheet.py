@@ -478,7 +478,7 @@ def build_factsheet(scenario: dict, *, settings: dict, prospectus: dict, amount:
 
     # ---------------------------------------------------------------- growth chart and equity share
     y += 4.0
-    title = f"Growth of {ex.euros(amount)}"
+    title = f"Growth of a one-off {ex.euros(amount)}"
     y = pdf.heading(y, title, f"After trading costs, before fund costs and taxes · {period_text}")
     lines = {strategy.NAME: (wealth["strategy"] * amount, BRAND, 0.55, False),
              short[bench]: (wealth[bench] * amount, BENCHMARK_COLOR, 0.4, False),

@@ -129,7 +129,7 @@ def money_sentences(*, amount: float, start: str, end: str, values: dict[str, fl
     values and growth have the keys "strategy", "static" and "market"; names holds the short names.
     """
     grew = lambda value: "grew to" if value >= amount else "fell to"
-    first = (f"{euros(amount)} invested at the end of {start} {grew(values['strategy'])} "
+    first = (f"{euros(amount)} invested once at the end of {start} {grew(values['strategy'])} "
              f"<b>{euros(values['strategy'])}</b> by {end} (compound growth {percent(growth['strategy'])} a year).")
     second = (f"The same money {grew(values['static'])} {euros(values['static'])} in the {names['static']} "
               f"({percent(growth['static'])}) and {grew(values['market'])} {euros(values['market'])} in "
