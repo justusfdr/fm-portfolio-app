@@ -23,38 +23,38 @@ how the result compares with the two benchmarks and with the prospectus settings
 
 ## What the app shows
 
-The page is laid out like a fund factsheet.
+One page, laid out like a fund factsheet.
 
-- **Header:** the settings in use (period, life stage, trend filter, tolerance band, trading cost,
-  benchmark) and a badge that says whether the prospectus settings or a changed scenario are shown.
-  Changed settings show the prospectus value underneath; "Reset to prospectus" goes back.
-- **The answer:** one sentence comparing return and risk with the benchmark, what the investment
-  became in money, and the six required measures: average return, volatility, Sharpe ratio, alpha
-  with its t-statistic, information ratio and beta.
-- **Growth chart:** the strategy against both benchmarks, in euros or starting at 1, with the
-  strategy's equity share underneath. When a setting changes the rule, the prospectus result
-  appears as a dashed line.
-- **Tabs:**
-  - *Performance*: all measures for the three portfolios, the strategy against each benchmark,
-    plain-English explanations, trailing returns and calendar years.
+- **Header:** what a one-off 10,000 € became, compound growth, maximum drawdown and Sharpe ratio,
+  each next to the chosen benchmark.
+- **Change an assumption:** four choices (see below) and a badge that says whether the prospectus
+  settings or a changed scenario are shown. "Reset" goes back to the prospectus.
+- **Growth of 1 €:** the strategy against both benchmarks, both starting at 1, with the strategy's
+  equity share underneath. When a choice changes the result, the prospectus result appears as a
+  dashed line.
+- **Key figures:** one sentence comparing return and risk with the benchmark, and the six required
+  measures: average return, volatility, Sharpe ratio, alpha with its t-statistic, information
+  ratio and beta. On the prospectus settings a short note says what the figures do not show.
+- **Four tabs:**
+  - *All measures*: every measure for the three portfolios with a line on what it means, and the
+    strategy against each benchmark.
   - *Risk*: drawdowns, stress periods and recoveries, and how large losses got.
-  - *Portfolio & rule*: the rule step by step, the glide path, what the portfolio held, the three
-    life stages side by side and the four building blocks.
-  - *Savings plan*: a monthly savings plan with the glide path, simulated to retirement and through
-    the withdrawal years, with the lowest point against the money paid in; the last 20 years as a
-    savings plan; a crash at an age of your choice.
-  - *Robustness & costs*: trading costs and breakeven, other filter lengths, the look-ahead check
-    and the two halves of the period.
-  - *Method & data*: how the backtest works, its limits and the data sources.
+  - *Savings plan*: the monthly savings plan of the prospectus with the glide path, simulated to
+    retirement and through the withdrawal years, and the last 20 years as this plan.
+  - *Method & data*: the rule step by step, the look-ahead check, how the backtest works, its
+    limits, the data sources, and the page's own check against the notebook.
+- **Factsheet (PDF):** the scenario shown as a two-page PDF.
 
 ## Assumptions you can change
 
 | Where | Assumption |
 |---|---|
-| Scenario card at the top | Life stage (base equity share) and benchmark; under "Adjust assumptions": trend filter length, equity kept while the trend is down (100% switches the filter off), tolerance band, trading cost, glide path, period, amount invested |
-| Savings plan tab | Monthly savings (Plan A, Plan B or your own), starting capital, start, retirement and end age, cautious or historical returns, equity risk premium, inflation, long bond yield, how often the pension has to last, age at which a crash starts |
+| Top of the page | Investor's life stage (base equity share 100%, 90% or 80%), trend filter (off, or 6, 8, 10 or 12 months), trading cost (0, 10, 25 or 50 bps), benchmark (100% MSCI World or the static 75/25 mix) |
+| Savings plan tab | Monthly savings (Plan A, Plan B or your own) and cautious or historical returns |
 
-Every setting is kept in the page address, so a link reproduces the exact view.
+Everything else is fixed at the values of the prospectus: the equity share kept while the trend is
+down (50%), the tolerance band (5 percentage points), the glide path, the period and the ages of
+the savings plan. Every choice is kept in the page address, so a link reproduces the exact view.
 
 ## Same numbers as the notebook
 
@@ -75,28 +75,29 @@ sources, adjustments and formulas of the group's notebook, and the tests prove i
 - `tests/test_page_figures.py` runs the page and reads every figure of the prospectus view from its
   own cell. Each one is compared with the notebook's table, or with a value worked out in the test
   from the notebook's monthly returns.
-- `tests/test_app.py` runs the page with changed settings and with live, revised and unreachable
-  data. `tests/test_data.py` checks the download functions against recorded answers of the three
-  sources. `tests/test_engine.py` and `tests/test_explain.py` check the formulas and the wording
-  against cases worked out by hand.
+- `tests/test_app.py` runs the page with every choice it offers and with live, revised and
+  unreachable data. The filter lengths and trading costs on offer are rows of the notebook's own
+  tables, and the test compares them. `tests/test_data.py` checks the download functions against
+  recorded answers of the three sources. `tests/test_engine.py` and `tests/test_explain.py` check
+  the formulas and the wording against cases worked out by hand.
 
-Five conventions matter when a figure is compared with the notebook:
+The page shows the check too: the *Method & data* tab recalculates the prospectus settings on every
+visit and puts the six required measures next to the values the notebook exported, together with
+the number of monthly returns that are identical.
+
+Four conventions matter when a figure is compared with the notebook:
 
 - **The savings plan** is simulated on the 5,000 paths of the notebook's savings-plan table
   (Section 9), the figures the prospectus quotes. The lowest point against the money paid in comes
   from the same 5,000 paths. The notebook measures it in its lifecycle comparison on 2,000 paths;
   on those the app gives the notebook's values, and on its own paths, for Plan B, the same two
   decimals.
-- **Trades and turnover.** The notebook counts from January 2006, when the simulation starts
-  (33 trades, 144% a year). The page counts inside the period shown (31 trades, 140%) and names the
-  notebook's count next to it.
+- **Trades.** The notebook counts from January 2006, when the simulation starts (33 trades). The
+  page counts inside the period shown (31 trades) and names the notebook's count next to it.
 - **Differences** between two figures are calculated before rounding, so they can deviate by one
   unit in the last digit from the difference of the rounded figures.
-- **Drawdowns** are measured from the value at the start of the period. For the prospectus period
-  this gives the notebook's figure; for a period that starts with a loss it gives the larger loss
-  an investor would have had.
-- **The crash test** shows wealth rounded to 1,000 €, the precision at which it agrees with the
-  notebook's table.
+- **Drawdowns** are measured at month-ends from the highest value reached since the start of the
+  period, the starting value included.
 
 After a change in the notebook: run the export cell there, copy `notebook_monthly.csv` and
 `notebook_tables.json` into `tests/notebook_reference/`, run `python update_snapshot.py` and then
