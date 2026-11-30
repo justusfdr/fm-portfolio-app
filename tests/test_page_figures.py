@@ -53,7 +53,7 @@ def worst_twelve_months(returns: pd.Series) -> float:
 # ------------------------------------------------------------------ Performance
 
 def test_measures_table_row_by_row(tables, monthly):
-    rows = {row[0]: row for row in table_under(open_page("Performance"), "Performance measures")[1:]}
+    rows = {row[0]: row for row in table_under(open_page("All measures"), "Performance measures")[1:]}
     own, mix, market = tables["measures"][CHOSEN], tables["measures"]["Statisch 75/25"], tables["measures"][MARKET]
     alpha = tables["alpha"]["gegen 100 % MSCI World"]
 
@@ -80,7 +80,7 @@ def test_measures_table_row_by_row(tables, monthly):
 
 
 def test_relative_measures_against_both_benchmarks(tables):
-    rows = table_under(open_page("Performance"), "The strategy against each benchmark")
+    rows = table_under(open_page("All measures"), "The strategy against each benchmark")
     for row, name in ((rows[1], "gegen 100 % MSCI World"), (rows[2], "gegen statisch 75/25")):
         reference = tables["alpha"][name]
         assert row[1] == ex.points(reference["Aktive Rendite p.a."])
@@ -89,19 +89,6 @@ def test_relative_measures_against_both_benchmarks(tables):
     assert rows[1][0] == "Against MSCI World" and rows[2][0] == "Against the 75/25 mix"
 
 
-def test_trailing_returns_and_calendar_years(monthly):
-    page = open_page("Performance")
-    rows = {row[0]: row[1:] for row in table_under(page, "Trailing returns")[1:]}
-    for label, months in (("1Y", 12), ("3Y", 36), ("5Y", 60), ("10Y", 120), ("Whole period", len(monthly))):
-        last = monthly.iloc[-months:]
-        expected = [growth_a_year(last[column]) for column in ("strategy", "static", "market")]
-        assert rows[label] == [pct(x) for x in expected] + [ex.points(expected[0] - expected[2])], label
-
-    years = (1 + monthly[["strategy", "market"]]).groupby(monthly.index.year).prod() - 1
-    lead = (years["strategy"].round(3) - years["market"].round(3)).round(3)
-    counts = (int((lead > 0).sum()), int((lead == 0).sum()), int((lead < 0).sum()))
-    assert sum(counts) == 21
-    assert f"ahead of MSCI World in {counts[0]} years, level in {counts[1]}, behind in {counts[2]};" in text(page)
 
 
 # ------------------------------------------------------------------ Risk
@@ -135,16 +122,6 @@ def test_largest_drawdown_and_its_month(monthly):
     assert parts[0] == "−25.0% (Feb 2009)"
 
 
-def test_a_loss_in_the_first_month_counts_as_a_drawdown(notebook):
-    """From October 2008 the first month is a loss: it is measured from the money invested at the start."""
-    later = notebook.loc["2008-10-31":"2026-10-31"].rename(columns={"rule_100": "strategy", "equity": "market"})
-    assert later["market"].iloc[0] < -0.09
-    cells = small_cells(open_page("Risk", period=("Oct 2008", "Oct 2026")))
-    expected = [pct(losses_from_the_high(later[column]).min(), 1) for column in ("strategy", "market")]
-    assert cells["Maximum drawdown"] == (expected[0], f"MSCI World {expected[1]}")
-    assert expected[1] == "−28.8%"                                 # −20.9% if the first month were left out
-    assert cells["Longest time below a high"] == (f"{longest_spell_below_a_high(later['strategy'])} months",
-                                                  f"MSCI World {longest_spell_below_a_high(later['market'])} months")
 
 
 def test_stress_table_row_by_row(tables):
@@ -163,46 +140,10 @@ def test_stress_table_row_by_row(tables):
             f"2 recoveries it was {abs(recoveries):.1f} pp behind.") in text(page)
 
 
-# ------------------------------------------------------------------ Portfolio & rule
-
-def test_life_stage_table(tables):
-    rows = table_under(open_page("Portfolio & rule"), "The strategy at three life stages")[1:]
-    stages = (("Up to 50", "Filter, Basis 100 % (bis Alter 50)", "T100", "100%"),
-              ("At 60", "Filter, Basis 90 % (Alter 60)", "T90", "90%"),
-              ("From 65", "Filter, Basis 80 % (ab Alter 65)", "T80", "80%"))
-    for row, (label, name, block, base) in zip(rows, stages):
-        risk = tables["risk"][name]
-        assert row[:3] == [label, base, pct(tables["shares"][block], 0)]
-        assert row[4] == pct(risk["Vola p.a."]) and row[6] == pct(risk["Max. Verlust vom Höchststand"], 1)
-        assert row[7] == pct(risk["Schlechtestes 12-Monats-Ergebnis"], 1)
-        assert row[8] == f"{risk['Risikoklasse (SRRI-Näherung)']:.0f}"
-    assert rows[0][3] == pct(tables["measures"][CHOSEN]["CAGR"]) and rows[0][5] == num(tables["measures"][CHOSEN]["Sharpe"])
-    assert rows[3][0] == "Static 75/25 mix" and rows[3][3] == pct(tables["measures"]["Statisch 75/25"]["CAGR"])
-    assert rows[4][0] == "100% MSCI World" and rows[4][2] == "100%"
 
 
-def test_current_position(notebook, monthly):
-    level = (1 + notebook["equity"].dropna()).cumprod()
-    above = level.iloc[-1] > level.iloc[-10:].mean()
-    held = monthly["equity_share_100"].iloc[-1]
-    whole = plain(text(open_page("Portfolio & rule")))
-    assert above and round(held, 2) == 1.0
-    assert ("End of October 2026: the index is above its 10-month average, so the target for the next month is "
-            "100% equities. Held in October: 100% equities, 0% Bund 10Y, 0% euro 2Y, 0% gold.") in whole
 
 
-def test_building_block_table(monthly):
-    rows = table_under(open_page("Portfolio & rule"), "The four building blocks")[1:]
-    weights_up = ["100%", "0%", "0%", "0%"]
-    weights_down = ["50%", "25%", "20%", "5%"]                    # half in equities, the rest 50 / 40 / 10
-    for row, column, up, down in zip(rows, ("market", "bund_10y", "euro_2y", "gold"), weights_up, weights_down):
-        returns = monthly[column]
-        assert row[1:3] == [up, down]
-        assert row[3] == pct(growth_a_year(returns), 1) and row[4] == pct(returns.std() * np.sqrt(12), 1)
-        expected = "–" if column == "market" else num(np.corrcoef(returns, monthly["market"])[0, 1])
-        assert row[5] == expected
-        assert row[6] == pct(float(np.prod(1 + returns.loc["2022-01-31":"2022-12-31"]) - 1), 1)
-    assert rows[0][0].startswith("Global equities") and rows[3][0].startswith("Gold")
 
 
 # ------------------------------------------------------------------ Savings plan
@@ -234,7 +175,7 @@ def test_savings_plan_cells_and_tables(tables):
         lowest = tables["lowest_point"][f"{name}|Plan B"]["Tiefster Stand/Einzahlungen, schlechte 10 %"]
         assert row[5] == f"{pct(1 - round(lowest, 2), 0)} below", name
 
-    history = table_under(page, "How it went")[1:]
+    history = table_under(page, "The last 20 years as this savings plan")[1:]
     for row, name in zip(history, ("Strategie (Lebenszyklus)", "100 % Aktien", "Statisch 75/25")):
         reference = tables["historical_plan"][f"B: Staffel 200-500 €|{name}"]
         lowest = reference["Tiefster Stand Wert/Einzahlungen"]
@@ -242,50 +183,10 @@ def test_savings_plan_cells_and_tables(tables):
                            f"{pct(1 - lowest, 0)} below" if lowest < 1 else "never below"], name
 
 
-# ------------------------------------------------------------------ Robustness & costs
-
-def test_robustness_cells(tables, monthly):
-    cells = small_cells(open_page("Robustness & costs"))
-    assert cells["Trades"] == ("31", "33 counted from January 2006")
-    assert cells["Turnover p.a."] == ("140%", f"{pct(tables['trading']['Umsatz p.a.'], 0)} counted from January 2006")
-    assert cells["Trading cost p.a."][0] == pct(tables["costs"]["10 bp"]["Kosten p.a. (CAGR-Verlust gegen 0 bp)"])
-    assert cells["Breakeven vs MSCI World"][0] == "32 bps"
-    assert cells["Fund costs p.a."][0] == pct(tables["fees"]["T100"])
-    assert cells["Trend down"][0] == pct(tables["costs"]["10 bp"]["Risk-off-Anteil"], 0)
-    assert float(monthly["equity_share_100"].lt(0.75).mean()) == pytest.approx(0.22, abs=0.02)   # cut in about 22%
 
 
-def test_parameter_grid_cell_by_cell(tables):
-    page = open_page("Robustness & costs")
-    market = tables["measures"][MARKET]
-    for title, key in (("Compound growth a year", "CAGR"), ("Maximum drawdown", "MaxDD")):
-        header, *rows = table_under(page, title)
-        assert header == ["Filter length", "Cut to 0%", "Cut to 50%", "Filter off"]
-        for row, months in zip(rows, (6, 8, 10, 12)):
-            cut_to_zero = tables["grid"][f"SMA {months} M, Faktor 0, Basis 100%"][key]
-            halved = tables["grid"][f"SMA {months} M, Faktor 0.5, Basis 100%"][key]
-            assert row == [f"{months} months", pct(cut_to_zero, 1), pct(halved, 1), pct(market[key], 1)], (title, months)
 
 
-def test_cost_lag_and_halves_tables(tables):
-    page = open_page("Robustness & costs")
-    costs = table_under(page, "Higher trading costs")[1:]
-    free = tables["costs"]["0 bp"]["CAGR"]
-    for row, bps in zip(costs, (0, 10, 25, 50)):
-        reference = tables["costs"][f"{bps} bp"]
-        assert row == [f"{bps} bps", pct(reference["CAGR"]), ex.points(reference["CAGR"] - free), num(reference["Sharpe"])]
-
-    lags = table_under(page, "Does the backtest look ahead?")[1:]
-    for row, reference in zip(lags, tables["lag"].values()):
-        assert row[1:] == [pct(reference["CAGR"]), pct(reference["MaxDD"], 1), num(reference["Sharpe"])]
-
-    halves = [row for row in table_under(page, "Does it hold in both halves of the period?")[1:] if len(row) > 1]
-    names = ("Gewählte Strategie (10 M, 0,5, 100 %)", "Statisch 75/25", "100 % MSCI World TR*")
-    for half, rows in (("1. Hälfte", halves[:3]), ("2. Hälfte", halves[3:])):
-        for row, name in zip(rows, names):
-            reference = tables["halves"][f"{half}|{name}"]
-            assert row[1:] == [pct(reference["CAGR"]), pct(reference["Vola"]), num(reference["Sharpe"]),
-                               pct(reference["MaxDD"], 1)], (half, name)
 
 
 # ------------------------------------------------------------------ the top of the page
@@ -299,3 +200,32 @@ def test_money_sentence_and_chart_legend(monthly):
     assert f"grew to {eur(ends['market'])} in MSCI World" in whole
     assert f"average <b>{pct(monthly['equity_share_100'].mean(), 0)}</b>" in whole
     assert 'class="kf-v">' in key_figures(page)
+
+
+# ------------------------------------------------------------------ Method & data
+
+def test_look_ahead_table_and_current_position(tables, notebook):
+    page = open_page("Method & data")
+    lags = table_under(page, "Does the backtest look ahead?")[1:]
+    assert len(lags) == 3
+    for row, reference in zip(lags, tables["lag"].values()):
+        assert row[1:] == [pct(reference["CAGR"]), pct(reference["MaxDD"], 1), num(reference["Sharpe"])]
+    level = (1 + notebook["equity"].dropna()).cumprod()
+    assert level.iloc[-1] > level.iloc[-10:].mean()
+    assert ("End of October 2026: the index is above its 10-month average, so the target for the next month is "
+            "100% equities.") in plain(text(page))
+
+
+def test_the_page_shows_its_check_against_the_notebook(tables):
+    """The Method tab recalculates the prospectus settings and puts them next to the notebook's exported values."""
+    own = tables["measures"][CHOSEN]
+    for changes in ({}, {"filter": 6, "cost": 50, "stage": "retired"}):      # the check is always the prospectus
+        page = open_page("Method & data", **changes)
+        rows = {row[0]: row[1:] for row in table_under(page, "Checked against the notebook")[1:]}
+        assert list(rows) == ["Average return p.a.", "Volatility p.a.", "Sharpe ratio", "Alpha p.a.",
+                              "Information ratio", "Beta"]
+        assert all(row[2] == "identical" and row[0] == row[1] for row in rows.values())
+        assert rows["Average return p.a."][0] == pct(own["Ø Rendite p.a."], 4)
+        assert rows["Beta"][0] == num(own["Beta (nicht annualisiert)"], 4)
+        assert ("241 of 241 monthly returns of the strategy are identical to the notebook's, and so are the six "
+                "required measures.") in text(page)

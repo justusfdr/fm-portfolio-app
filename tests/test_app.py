@@ -10,10 +10,12 @@ from streamlit.testing.v1 import AppTest
 
 import data
 import explain as ex
-from pagetools import APP, TABS, key_figures, open_page, plain, small_cells, table_under, text
+from pagetools import TABS, key_figures, open_page, plain, small_cells, table_under, text
 
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
+CHOICES = {"stage": ["build", "sixty", "retired"], "filter": [0, 6, 8, 10, 12], "cost": [0, 10, 25, 50],
+           "benchmark": ["market", "static"]}                    # the four assumptions and what they offer
 
 
 # ------------------------------------------------------------------ the page runs
@@ -23,6 +25,16 @@ def test_every_tab_runs_without_an_error(tab):
     page = open_page(tab)
     assert not page.exception
     assert [t.label for t in page.tabs] == TABS
+
+
+def test_the_page_offers_four_assumptions_and_nothing_hidden():
+    """Four choices at the top; the savings plan adds its two inputs only in its own tab."""
+    page = open_page()
+    assert sorted(group.key for group in page.get("button_group")) == sorted(CHOICES)
+    assert not page.slider and not page.select_slider and not page.expander
+    plan_page = open_page("Savings plan")
+    assert sorted(group.key for group in plan_page.get("button_group")) == sorted([*CHOICES, "p_kind"])
+    assert [box.key for box in plan_page.selectbox] == ["p_plan"]
 
 
 def test_saved_copy_is_used_and_announced_when_the_sources_fail():
@@ -108,6 +120,18 @@ def test_default_view_shows_the_notebooks_required_measures(tables):
             f"{ex.percent(market['CAGR'])} a year)") in whole
 
 
+def test_the_prospectus_view_says_what_the_figures_do_not_show(tables):
+    """Below the key figures: loss protection, not outperformance. The halves of the notebook back the sentence."""
+    whole = plain(text(open_page()))
+    assert "The strategy is about loss protection, not about beating the market." in whole
+    assert "in the second half it trailed MSCI World" in whole
+    halves = tables["halves"]
+    own, market = "Gewählte Strategie (10 M, 0,5, 100 %)", "100 % MSCI World TR*"
+    assert halves[f"1. Hälfte|{own}"]["CAGR"] > halves[f"1. Hälfte|{market}"]["CAGR"]
+    assert halves[f"2. Hälfte|{own}"]["CAGR"] < halves[f"2. Hälfte|{market}"]["CAGR"]
+    assert "about loss protection" not in plain(text(open_page(cost=50)))        # a changed scenario gets no verdict
+
+
 def test_static_benchmark_shows_the_notebooks_regression(tables):
     page = open_page(benchmark="static")
     reference = tables["alpha"]["gegen statisch 75/25"]
@@ -132,12 +156,24 @@ def test_life_stages_show_the_notebooks_numbers(tables, stage, name):
     assert f"largest loss was {ex.percent(abs(reference['Max. Verlust vom Höchststand']), 1)}" in text(page)
 
 
-def test_crash_test_shows_the_notebooks_numbers(tables):
-    whole = text(open_page("Savings plan"))
-    crash = tables["crash"]["Crash mit 60 Jahren|F GEWÄHLT"]
-    assert f'<span class="neg">{ex.percent(crash["Verlust durch den Crash"], 1)}</span>' in whole
-    for key in ("Vermögen 65 ohne Crash (T€)", "Vermögen 65 mit Crash (T€)"):
-        assert f">{ex.euros(round(crash[key] * 1e3, -3))}</td>" in whole               # 389,000 € and 293,000 €
+@pytest.mark.parametrize("months", [6, 8, 12])
+def test_other_filter_lengths_show_the_notebooks_grid(tables, months):
+    """Every filter length on offer is a row of the notebook's parameter grid."""
+    reference = tables["grid"][f"SMA {months} M, Faktor 0.5, Basis 100%"]
+    page = open_page("All measures", filter=months)
+    rows = {row[0]: row for row in table_under(page, "Performance measures")[1:]}
+    assert rows["Compound growth p.a."][1] == ex.percent(reference["CAGR"])
+    assert rows["Maximum drawdown"][1] == ex.percent(reference["MaxDD"])
+    assert rows["Sharpe ratio"][1] == ex.number(reference["Sharpe"])
+
+
+@pytest.mark.parametrize("bps", [0, 25, 50])
+def test_other_trading_costs_show_the_notebooks_cost_table(tables, bps):
+    reference = tables["costs"][f"{bps} bp"]
+    page = open_page("All measures", cost=bps)
+    rows = {row[0]: row for row in table_under(page, "Performance measures")[1:]}
+    assert rows["Compound growth p.a."][1] == ex.percent(reference["CAGR"])
+    assert rows["Sharpe ratio"][1] == ex.number(reference["Sharpe"])
 
 
 def test_plan_a_and_the_historical_assumption(tables):
@@ -148,29 +184,21 @@ def test_plan_a_and_the_historical_assumption(tables):
     assert cells["Pension a month"][0] == ex.euros(reference["Rente pro Monat real, Median-Kapital (€)"])
 
 
-def test_trades_and_turnover_are_also_shown_as_the_notebook_counts_them(tables):
+def test_trades_are_also_shown_as_the_notebook_counts_them(tables):
     """The notebook counts from January 2006, when the simulation starts; the page shows both counts."""
-    trades, turnover = tables["trading"]["Umschichtungen"], ex.percent(tables["trading"]["Umsatz p.a."], 0)
-    assert (trades, turnover) == (33, "144%")
-    robustness = text(open_page("Robustness & costs"))
-    assert f">{trades} counted from January 2006<" in robustness and f">{turnover} counted from January 2006<" in robustness
-    performance = text(open_page("Performance"))
-    assert f"<b>31</b> trades ({trades} counted from January 2006, when the simulation starts)" in performance
-    assert f"Counted from January 2006, when the simulation starts, it is {trades} resets and {turnover} a year." \
-        in performance
-    shorter = text(open_page("Performance", period=("Jan 2010", "Oct 2026")))
-    assert "from January 2006" not in shorter                     # another period has only its own count
+    trades = tables["trading"]["Umschichtungen"]
+    assert trades == 33
+    assert f"<b>31</b> trades ({trades} counted from January 2006, when the simulation starts)" in text(open_page())
 
 
 # ------------------------------------------------------------------ changing assumptions
 
 def test_changing_an_assumption_marks_the_scenario_and_reset_restores_it():
-    page = open_page()
-    before = key_figures(page)
-    page.slider(key="cost").set_value(50).run()
+    before = key_figures(open_page())
+    page = open_page(cost=50)
     whole = text(page)
-    assert "Your scenario · 1 change" in whole and "was 10 bps" in whole
-    assert "With the prospectus settings" in whole
+    assert "Your scenario · 1 change" in whole and "With the prospectus settings" in whole
+    assert "Prospectus settings<b>" in whole                      # the dashed line of the prospectus in the chart
     assert key_figures(page) != before
     assert not page.button(key="reset").disabled
     page.button(key="reset").click().run()
@@ -178,143 +206,75 @@ def test_changing_an_assumption_marks_the_scenario_and_reset_restores_it():
     assert "Your scenario" not in text(page)
 
 
+def test_every_choice_runs_on_every_tab():
+    """Each option of each assumption once, the other three at their prospectus values, and all at their last."""
+    defaults = {"stage": "build", "filter": 10, "cost": 10, "benchmark": "market"}
+    scenarios = [{**defaults, key: value} for key, values in CHOICES.items() for value in values]
+    scenarios.append({key: values[-1] for key, values in CHOICES.items()})
+    for n, scenario in enumerate(scenarios):
+        tab = TABS[n % len(TABS)]
+        assert not open_page(tab, **scenario).exception, (tab, scenario)
+
+
 def test_filter_off_equals_the_market():
-    page = open_page(keep=100)
+    page = open_page(filter=0)
     whole = text(page)
     assert not page.exception
-    assert '<div class="v">Off</div>' in whole
+    assert "the trend filter is off" in whole and "trend filter is switched off" in whole
     assert '<div class="kf-v">1.00</div>' in key_figures(page)          # beta against MSCI World
-
-
-def test_a_too_short_period_is_extended_to_three_years():
-    page = open_page(period=("Jan 2020", "Jun 2020"))
-    assert not page.exception
-    assert page.select_slider(key="period").value == ("Jan 2020", "Dec 2022")
-    assert "Jan 2020 – Dec 2022" in text(page)
-
-
-def test_a_link_with_a_too_short_period_also_moves_the_slider():
-    page = AppTest.from_file(APP, default_timeout=120)
-    page.query_params["period"] = ["Jan 2020", "Jun 2020"]
-    page.run()
-    assert not page.exception
-    assert page.select_slider(key="period").value == ("Jan 2020", "Dec 2022")
-    assert "Jan 2020 – Dec 2022" in text(page)
-
-
-def test_glide_path_cannot_rise_again():
-    page = open_page("Portfolio & rule", stage="retired", at60=70, at65=90)
-    assert not page.exception
-    assert "From 65 · base 70%" in text(page)
-
-
-def test_extreme_settings_do_not_break_any_tab():
-    extreme = dict(months=14, keep=0, band=0, cost=50, at60=50, at65=50, stage="retired",
-                   period=("Mar 2015", "Feb 2018"), benchmark="static")
-    for tab in TABS:
-        assert not open_page(tab, **extreme).exception, tab
-    plan = dict(p_plan="Own plan", p_first=0, p_step=0, p_capital=50_000, p_start=60, p_retire=65, p_end=76,
-                p_kind="historical", p_safety=95)
-    assert not open_page("Savings plan", **plan).exception
-
-
-def test_a_crash_that_raises_wealth_is_not_called_a_loss():
-    """With equities sold completely in a downtrend, the crash months beat the cautious assumption."""
-    whole = text(open_page("Savings plan", keep=0, at60=70, at65=50))
-    assert "raises the wealth at 65 by <b>2.2%</b> with the strategy" in whole
-    assert '<span class="pos">+2.2%</span>' in whole
-    assert '<span class="neg">−50.3%</span>' in whole
-
-
-def test_a_cut_inside_the_tolerance_band_is_explained():
-    """Base 100%, cut to 90%, band 10 pp: the target never moves more than the band, so nothing is traded."""
-    performance = text(open_page("Performance", keep=90, band=10))
-    assert "<b>0</b> trades" in performance
-    assert "the equity weight was never reset" in performance
-    assert "in those the equity share was cut" not in performance
-    assert "never led to a trade" in text(open_page("Portfolio & rule", keep=90, band=10))
+    assert "Your scenario · 1 change" in whole
 
 
 def test_filter_off_reads_sensibly_on_every_tab():
     """With the filter off and a base of 100% the strategy is MSCI World itself."""
-    risk = text(open_page("Risk", keep=100))
+    risk = text(open_page("Risk", filter=0))
     assert "on average level with MSCI World" in risk and "0.0 pp level" not in risk
-    assert "information ratio is not defined" in text(open_page("Performance", keep=100))
-    assert "The filter is off, so the target stays at the base of <b>100%</b> equities." in \
-        text(open_page("Portfolio & rule", keep=100))
+    method = text(open_page("Method & data", filter=0))
+    assert "Switched off in this scenario: the equity share stays at the base." in method
+    assert "so the target for the next month" not in method
+    plan = open_page("Savings plan", filter=0)
+    assert not plan.exception and "ended below MSCI World over these years" not in text(plan)
 
 
-def test_a_period_without_a_stress_period_says_so_once():
-    risk = text(open_page("Risk", period=("Jan 2012", "Dec 2014")))
-    assert risk.count("No stress period") == 1
-
-
-def test_a_plan_with_only_a_starting_capital():
-    whole = text(open_page("Savings plan", p_plan="Own plan", p_first=0, p_step=0, p_capital=50_000))
-    assert "50,000 € invested at age 25 and left for 40 years." in whole
-    assert "paid in over" not in whole
-    assert "At the start, age 25" in whole
-
-
-def test_an_alpha_with_t_below_two_can_still_pass_at_five_percent():
-    """t = 1.98 gives p = 0.047: the page decides by the p-value it shows."""
-    figures = key_figures(open_page(stage="retired", at60=55, at65=55))
-    assert "t 1.98 · p 0.047" in figures and "One test of several" in figures
-
-
-def test_negative_sharpe_ratios_are_shown_but_not_ranked():
-    page = open_page(period=("Oct 2006", "Sep 2009"))
-    assert "Neither earned more than the risk-free rate in this period: Sharpe ratio −0.25 vs −0.67." in text(page)
-    assert '<span class="pill neutral">▲ 0.42</span>' in key_figures(page)
-
-
-def test_savings_plan_states_its_amounts_and_its_scope():
-    whole = text(open_page("Savings plan"))
-    assert "200 € a month from age 25, 300 € from 30, 400 € from 40, 500 € from 50." in whole
-    assert "Life stage, period, benchmark and amount do not apply here" in whole
-    assert "lasted to age 85 in 90% of the simulated retirements" in whole
-    assert "Safe withdrawal" not in whole and "Certainty" not in whole
-    late = text(open_page("Savings plan", p_start=60, p_kind="historical"))
-    assert "The plan sets the amount by age" in late and "Starting at 60: 500 € a month from age 60." in late
-    assert "this test uses it also when the historical assumption is chosen above" in late
-
-
-def test_period_and_benchmark_do_not_move_the_savings_plan(tables):
-    reference = tables["plans"]["B|Strategie (Lebenszyklus)|fwd"]
-    cells = small_cells(open_page("Savings plan", period=("Jan 2012", "Dec 2014"), benchmark="static",
-                                  stage="retired", amount=50_000))
-    assert cells["Typical outcome at 65"][0] == ex.euros(reference["Vermögen real Median (€)"])
-
-
-
-# ------------------------------------------------------------------ the band at the top
-
-def hero_plan(page: AppTest) -> str:
-    return plain(next(element.value for element in page.get("html") if 'class="hero-plan"' in element.value))
-
-
-def test_the_band_shows_the_savings_plan_with_the_figures_of_its_tab():
-    """The two plan figures in the band are those of "How it went" in the Savings plan tab."""
-    page = open_page("Savings plan")
-    rows = {row[0]: row[1:] for row in table_under(page, "How it went")[1:]}
-    band = hero_plan(page)
-    assert rows["Strategy"][0] == "203,244 €" and rows["MSCI World"][0] == "243,890 €"
-    assert "72,000 € paid in became 203,244 € MSCI World 243,890 €" in band
-    assert f"Lowest point against the money paid in {rows['Strategy'][2]} MSCI World {rows['MSCI World'][2]}" in band
+def test_trend_filter_reads_the_same_in_the_note_and_the_tagline():
+    """At 60 the base is 90%: the note under the choices adds what the cut comes to."""
+    page = text(open_page(stage="sixty", filter=12))
+    assert "it is cut to 50% of that, 45%." in page
+    assert "with a 12-month trend filter" in page and "10-month trend filter" not in page
 
 
 def test_the_band_compares_with_the_chosen_benchmark():
-    page = open_page("Savings plan", benchmark="static")
-    rows = {row[0]: row[1:] for row in table_under(page, "How it went")[1:]}
-    assert f"became 203,244 € 75/25 mix {rows['75/25 mix'][0]}" in hero_plan(page)
+    page = open_page(benchmark="static")
     hero = plain(next(element.value for element in page.get("html") if 'class="hero-figs"' in element.value))
     assert "Maximum drawdown" in hero and "75/25 mix" in hero and "MSCI World" not in hero
 
 
-def test_trend_filter_reads_the_same_in_chip_text_and_tagline():
-    """At 60 the base is 90%: the chip names the cut as a share of the base, the text adds the result."""
-    page = text(open_page(stage="sixty", months=12))
-    assert "12 months · cut to 50% of base" in page
-    assert "it is cut to 50% of that, 45%." in page
-    assert "with a 12-month trend filter" in page and "10-month trend filter" not in page
-    assert "trend filter is switched off" in text(open_page(keep=100))
+# ------------------------------------------------------------------ the savings plan
+
+def test_savings_plan_states_its_amounts_and_its_scope():
+    whole = text(open_page("Savings plan"))
+    assert "200 € a month from age 25, 300 € from 30, 400 € from 40, 500 € from 50." in whole
+    assert "life stage and benchmark do not apply here" in whole
+    assert "lasted to age 85 in 90% of the simulated retirements" in whole
+    assert "Safe withdrawal" not in whole and "Certainty" not in whole
+
+
+def test_stage_and_benchmark_do_not_move_the_savings_plan(tables):
+    reference = tables["plans"]["B|Strategie (Lebenszyklus)|fwd"]
+    cells = small_cells(open_page("Savings plan", benchmark="static", stage="retired"))
+    assert cells["Typical outcome at 65"][0] == ex.euros(reference["Vermögen real Median (€)"])
+
+
+def test_an_own_plan_is_paid_in_as_entered():
+    page = open_page("Savings plan", p_plan="Own plan", p_first=300, p_step=0)
+    assert not page.exception
+    assert small_cells(page)["Paid in"] == (ex.euros(300 * 12 * 40), "Over 40 years")
+    empty = open_page("Savings plan", p_plan="Own plan", p_first=0, p_step=0)
+    assert not empty.exception and any("Enter a monthly amount" in note.value for note in empty.warning)
+
+
+def test_the_last_20_years_say_that_the_plan_ended_below_the_market():
+    page = open_page("Savings plan")
+    rows = {row[0]: row[1:] for row in table_under(page, "The last 20 years as this savings plan")[1:]}
+    assert rows["Strategy"][0] == "203,244 €" and rows["MSCI World"][0] == "243,890 €"
+    assert "As a monthly plan the strategy ended below MSCI World over these years" in text(page)
