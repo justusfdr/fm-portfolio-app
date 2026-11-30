@@ -479,13 +479,12 @@ chips_slot.html('<div class="facts">' + "".join(
 pdf_parts: dict = {}     # filled by the Savings plan tab, read when the factsheet is downloaded
 wealth = bt.growth_of_one(series)
 growth = {key: run["metrics"][key]["Compound growth"] for key in series}
-market_metrics = run["metrics"][MARKET]
-hero_figures = [  # (label, strategy, MSCI World, accent?)
-    (f"One-off {eur(amount)} in {sim.index[0] - pd.offsets.MonthEnd(1):%b %Y} became", eur(amount * wealth["strategy"].iloc[-1]),
-     eur(amount * wealth[MARKET].iloc[-1]), True),
-    ("Compound growth a year", pct(growth["strategy"]), pct(growth[MARKET]), False),
-    ("Deepest fall", pct(m["Maximum drawdown"], 1), pct(market_metrics["Maximum drawdown"], 1), False),
-    ("Sharpe ratio", num(m["Sharpe ratio"]), num(market_metrics["Sharpe ratio"]), False),
+hero_figures = [  # (label, strategy, chosen benchmark, accent?)
+    (f"One-off {eur(amount)} from end of {sim.index[0] - pd.offsets.MonthEnd(1):%b %Y}",
+     eur(amount * wealth["strategy"].iloc[-1]), eur(amount * wealth[bench].iloc[-1]), True),
+    ("Compound growth a year", pct(growth["strategy"]), pct(growth[bench]), False),
+    ("Maximum drawdown", pct(m["Maximum drawdown"], 1), pct(b["Maximum drawdown"], 1), False),
+    ("Sharpe ratio", num(m["Sharpe ratio"]), num(b["Sharpe ratio"]), False),
 ]
 with hero:
     with st.container(horizontal=True, key="hero_top", vertical_alignment="center", gap="small"):
@@ -510,7 +509,7 @@ with hero:
             '<div class="hero-figs">' + "".join(
                 f'<div class="hfig"><div class="hfig-l">{escape(label)}</div>'
                 f'<div class="hfig-v{" accent" if accent else ""}">{value}</div>'
-                f'<div class="hfig-c">{escape(short[MARKET])} <b>{versus}</b></div></div>'
+                f'<div class="hfig-c">{escape(bench_short)} <b>{versus}</b></div></div>'
                 for label, value, versus, accent in hero_figures) + "</div></div>")
     with st.container(horizontal=True, key="hero_plan", vertical_alignment="center", gap="medium"):
         st.html(f'<div class="hero-plan"><span class="tag">Savings plan</span><span>Built for saving every month: '
