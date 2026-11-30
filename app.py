@@ -1309,8 +1309,8 @@ All series are downloaded through free APIs, from {strategy.DATA_START} to {stra
                    "returns and tables of the group's notebook.")
 
 
-TABS = {"Performance": render_performance, "Risk": render_risk, "Portfolio & rule": render_portfolio,
-        "Savings plan": render_plan, "Robustness & costs": render_robustness, "Method & data": render_method}
+TABS = {"Performance": render_performance, "Savings plan": render_plan, "Risk": render_risk,
+        "Portfolio & rule": render_portfolio, "Robustness & costs": render_robustness, "Method & data": render_method}
 PANELS = {"Performance": "panel-performance", "Risk": "panel-risk", "Portfolio & rule": "panel-portfolio",
           "Savings plan": "tour-plan", "Robustness & costs": "panel-robustness", "Method & data": "panel-method"}
 with st.container(key="tour-nav"):
@@ -1351,7 +1351,7 @@ TOUR_STEPS = [
      "body": "The required measures: average return, volatility, Sharpe ratio, alpha, information ratio and "
              "beta, each compared with the benchmark. Green means better for the investor."},
     {"target": ".st-key-tour-nav", "title": "More detail",
-     "body": "Performance, risk, the rule step by step, the savings plan from 25 to 65, robustness and costs, "
+     "body": "Performance, the savings plan from 25 to 65, risk, the rule step by step, robustness and costs, "
              "and the method and data sources."},
     {"target": ".st-key-factsheet_button", "title": "Take it with you",
      "body": "Download the scenario shown as a two-page PDF factsheet. <b>Take the tour</b> next to it starts "
