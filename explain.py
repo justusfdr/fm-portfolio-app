@@ -167,6 +167,29 @@ def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, 
     return f"{first}, {second}; {loss}.", detail
 
 
+def halves_sentence(first_gap: float, second_gap: float, benchmark_name: str) -> str:
+    """Where the strategy stood against its benchmark in each half of the period.
+
+    first_gap, second_gap: compound growth a year of the strategy minus the benchmark's, as decimals.
+    """
+    def side(gap: float) -> str:
+        gap = round(gap, 4) + 0.0
+        return "level with" if gap == 0 else ("ahead of" if gap > 0 else "behind")
+
+    first, second = side(first_gap), side(second_gap)
+    a, b = points(abs(first_gap)).lstrip("+"), points(abs(second_gap)).lstrip("+")
+    if first == second:
+        if first == "level with":
+            return f"Level with {benchmark_name} in both halves of the period."
+        return f"{first.capitalize()} {benchmark_name} in both halves of the period, by {a} and {b} a year."
+    parts = [f"{side_} {benchmark_name if n == 0 else 'it'}" + ("" if side_ == "level with" else f" by {gap} a year")
+             for n, (side_, gap) in enumerate(((first, a), (second, b)))]
+    text = f"In the first half of the period the strategy was {parts[0]}, in the second half {parts[1]}."
+    if first == "ahead of" and second == "behind":
+        text += " Its lead comes from the first half."
+    return text
+
+
 def money_sentences(*, amount: float, start: str, end: str, values: dict[str, float], growth: dict[str, float],
                     names: dict[str, str]) -> tuple[str, str]:
     """What the investment became, and what the same money became in the two benchmarks.

@@ -203,3 +203,20 @@ def test_savings_schedule_in_words():
         "100 € a month from age 25, raised in 39 steps to 1,075 € a month from age 64."
     assert ex.schedule_text(np.zeros(120), 30) == "No monthly savings."
 
+
+
+def test_halves_sentence_names_who_was_ahead_in_each_half():
+    assert ex.halves_sentence(0.02, -0.011, "MSCI World") == (
+        "In the first half of the period the strategy was ahead of MSCI World by 2.00 pp a year, in the second "
+        "half behind it by 1.10 pp a year. Its lead comes from the first half.")
+    assert ex.halves_sentence(0.01, 0.005, "the 75/25 mix") == \
+        "Ahead of the 75/25 mix in both halves of the period, by 1.00 pp and 0.50 pp a year."
+    assert ex.halves_sentence(-0.01, -0.02, "MSCI World") == \
+        "Behind MSCI World in both halves of the period, by 1.00 pp and 2.00 pp a year."
+    assert ex.halves_sentence(-0.004, 0.003, "MSCI World") == (
+        "In the first half of the period the strategy was behind MSCI World by 0.40 pp a year, in the second "
+        "half ahead of it by 0.30 pp a year.")
+    assert ex.halves_sentence(0.0, 0.00001, "MSCI World") == "Level with MSCI World in both halves of the period."
+    assert ex.halves_sentence(0.0, -0.01, "MSCI World") == (
+        "In the first half of the period the strategy was level with MSCI World, in the second half behind it "
+        "by 1.00 pp a year.")

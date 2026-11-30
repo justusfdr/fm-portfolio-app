@@ -30,23 +30,12 @@ def forget_changed_modules() -> bool:
 
     After new code arrives, Streamlit runs this file again but keeps the modules it has already
     imported, so the new page would call the old modules. A module counts as changed if its file
-    is not the one this page saw at its last run, or, at the first run after an update, no longer
-    matches the compiled copy made when it was imported. If one has changed, all are imported
-    again, because they import each other. Returns whether that happened.
+    is no longer the one this page saw at its last run. If one has changed, all are imported again,
+    because they import each other. Returns whether that happened.
     """
     def changed(module) -> bool:
-        try:
-            stats = Path(module.__file__).stat()
-            seen = getattr(module, "_seen_mtime", None)
-            if seen is not None:
-                return stats.st_mtime != seen
-            header = Path(module.__cached__).read_bytes()[:16]          # magic, flags, source mtime, source size
-            if int.from_bytes(header[4:8], "little"):                    # compiled copy is checked by hash instead
-                return False
-            return (int.from_bytes(header[8:12], "little"), int.from_bytes(header[12:16], "little")) != \
-                (int(stats.st_mtime) & 0xFFFFFFFF, stats.st_size & 0xFFFFFFFF)
-        except (AttributeError, OSError, TypeError):
-            return False
+        seen = getattr(module, "_seen_mtime", None)
+        return seen is not None and Path(module.__file__).stat().st_mtime != seen
 
     if not any(changed(sys.modules[name]) for name in MODULES if name in sys.modules):
         return False
@@ -556,12 +545,25 @@ with st.container(key="tour-kpis"):
                     f"{pct(m['Compound growth'])} a year. {n_months} monthly returns, annualised. Before fund costs "
                     "and taxes. Differences are calculated before rounding. Green means better for the investor.")
     st.html(f'<div class="footnote">{escape(footnote)}</div>')
+
+    halves = bt.two_halves(series[["strategy", bench]], run["rf"])
+    gaps, half_rows = [], []
+    for half in ("First half", "Second half"):
+        own, ref = halves.loc[(half, "strategy")], halves.loc[(half, bench)]
+        gaps.append(own["Compound growth"] - ref["Compound growth"])
+        half_rows.append([f'<span class="tn">{half}</span> <span class="tw" style="display:inline">· '
+                          f'{own["first"]:%b %Y} – {own["last"]:%b %Y}</span>',
+                          pct(own["Compound growth"]), pct(ref["Compound growth"]), signed_pp(gaps[-1]),
+                          pct(own["Maximum drawdown"], 1), pct(ref["Maximum drawdown"], 1)])
+    st.html(heading("Does it hold in both halves of the period?", "the period split in the middle",
+                    escape(ex.halves_sentence(gaps[0], gaps[1], in_text[bench])))
+            + table(["Period", "Strategy, growth p.a.", f"{escape(bench_short)}, growth p.a.", "Difference",
+                     "Strategy, max. drawdown", f"{escape(bench_short)}, max. drawdown"], half_rows))
     if not changes:
         st.html('<div class="note"><b>What these figures allow us to say.</b> The strategy is about loss '
-                'protection, not about beating the market. Its lead over MSCI World comes from the first half of '
-                'the period, with the crash of 2008; in the second half it trailed MSCI World. The alpha is one '
-                'test among the variants that were tried, and after allowing for their number the notebook finds '
-                'no reliable alpha.</div>')
+                'protection, not about beating the market: the smaller losses hold in both halves, the lead in '
+                'return does not. The alpha is one test among the variants that were tried, and after allowing '
+                'for their number the notebook finds no reliable alpha.</div>')
 
 
 # ==========================================================================

@@ -120,16 +120,31 @@ def test_default_view_shows_the_notebooks_required_measures(tables):
             f"{ex.percent(market['CAGR'])} a year)") in whole
 
 
-def test_the_prospectus_view_says_what_the_figures_do_not_show(tables):
-    """Below the key figures: loss protection, not outperformance. The halves of the notebook back the sentence."""
-    whole = plain(text(open_page()))
-    assert "The strategy is about loss protection, not about beating the market." in whole
-    assert "in the second half it trailed MSCI World" in whole
+def test_the_two_halves_are_shown_in_every_scenario_with_the_notebooks_figures(tables):
+    """Under the key figures: growth and largest loss in each half, strategy against the chosen benchmark."""
     halves = tables["halves"]
-    own, market = "Gewählte Strategie (10 M, 0,5, 100 %)", "100 % MSCI World TR*"
-    assert halves[f"1. Hälfte|{own}"]["CAGR"] > halves[f"1. Hälfte|{market}"]["CAGR"]
-    assert halves[f"2. Hälfte|{own}"]["CAGR"] < halves[f"2. Hälfte|{market}"]["CAGR"]
-    assert "about loss protection" not in plain(text(open_page(cost=50)))        # a changed scenario gets no verdict
+    names = {"market": "100 % MSCI World TR*", "static": "Statisch 75/25"}
+    own = "Gewählte Strategie (10 M, 0,5, 100 %)"
+    for benchmark, name in names.items():
+        page = open_page(benchmark=benchmark)
+        rows = table_under(page, "Does it hold in both halves of the period?")[1:]
+        assert len(rows) == 2
+        for row, half in zip(rows, ("1. Hälfte", "2. Hälfte")):
+            mine, theirs = halves[f"{half}|{own}"], halves[f"{half}|{name}"]
+            assert row[1:3] == [ex.percent(mine["CAGR"]), ex.percent(theirs["CAGR"])], (benchmark, half)
+            assert row[3] == ex.points(mine["CAGR"] - theirs["CAGR"])
+            assert row[4:] == [ex.percent(mine["MaxDD"], 1), ex.percent(theirs["MaxDD"], 1)]
+    whole = plain(text(open_page()))
+    first = halves[f"1. Hälfte|{own}"]["CAGR"] - halves[f"1. Hälfte|{names['market']}"]["CAGR"]
+    second = halves[f"2. Hälfte|{own}"]["CAGR"] - halves[f"2. Hälfte|{names['market']}"]["CAGR"]
+    assert first > 0 > second
+    assert (f"In the first half of the period the strategy was ahead of MSCI World by "
+            f"{ex.points(first).lstrip('+')} a year, in the second half behind it by "
+            f"{ex.points(-second).lstrip('+')} a year. Its lead comes from the first half.") in whole
+    assert "The strategy is about loss protection, not about beating the market" in whole
+    changed = plain(text(open_page(cost=50, filter=6)))
+    assert "Does it hold in both halves of the period?" in changed          # the table stays in a changed scenario
+    assert "about loss protection" not in changed                           # the verdict is for the prospectus only
 
 
 def test_static_benchmark_shows_the_notebooks_regression(tables):
