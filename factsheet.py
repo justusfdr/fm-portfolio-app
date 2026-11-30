@@ -95,7 +95,7 @@ def glide_path(s: dict) -> list[tuple[float, float]]:
 
 
 def filter_text(s: dict) -> str:
-    return "Off" if s["keep"] >= 100 else f"{s['months']} months · cut to {s['keep']}%"
+    return "Off" if s["keep"] >= 100 else f"{s['months']} months · cut to {s['keep']}% of base"
 
 
 def stage_text(s: dict) -> str:
@@ -371,7 +371,7 @@ def build_factsheet(scenario: dict, *, settings: dict, prospectus: dict, amount:
     pdf.write_at(MARGIN, 6.5, strategy.NAME, 18, "B", "#FFFFFF")
     ident = "Backtest · four building blocks · " + strategy.CURRENCY + " · monthly data"
     pdf.write_at(MARGIN, 15.0, ident, 7.5, "", BRAND_LINE)
-    pdf.write_at(MARGIN, 19.6, strategy.TAGLINE, 8.6, "", "#FFFFFF")
+    pdf.write_at(MARGIN, 19.6, ex.tagline(settings["months"], settings["keep"]), 8.6, "", "#FFFFFF")
     right = PAGE_W - MARGIN - 70
     pdf.set_char_spacing(0.8)
     pdf.write_at(right, 6.8, "FACTSHEET", 7, "B", BRAND_LINE, align="R", width=70)

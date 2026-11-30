@@ -303,7 +303,8 @@ path = glide_path(settings)
 base_share = path[list(STAGES).index(stage)][1]
 risk_off = keep / 100
 scenario_notes.caption(f"Base equity share at this stage: **{base_share:.0%}**"
-                       + (f", cut to {base_share * risk_off:.0%} while the trend is down." if keep < 100 else ".")
+                       + ("." if keep >= 100 else f", cut to {keep}% while the trend is down." if base_share == 1 else
+                          f"; while the trend is down it is cut to {keep}% of that, {base_share * risk_off:.0%}.")
                        + " Alpha, beta and the information ratio are measured against the benchmark chosen here; "
                          "both benchmarks are always shown.")
 
@@ -441,7 +442,7 @@ series_legend = legend_html([(charts.STRATEGY, "Strategy", ""),
 # ==========================================================================
 
 def filter_text(s: dict) -> str:
-    return "Off" if s["keep"] >= 100 else f"{s['months']} months · cut to {s['keep']}%"   # of the base share
+    return "Off" if s["keep"] >= 100 else f"{s['months']} months · cut to {s['keep']}% of base"
 
 
 def stage_text(s: dict) -> str:
@@ -505,7 +506,7 @@ with hero:
     st.html(f'<div class="hero"><img class="hero-bg" src="{charts.hero_line(wealth["strategy"])}" alt="">'
             f'<div class="eyebrow"><span class="tag">Backtest</span><span>{period_text}</span>'
             f'<span>four building blocks</span><span>{strategy.CURRENCY} · monthly data</span></div>'
-            f'<h1>{escape(strategy.NAME)}</h1><p class="promise">{escape(strategy.TAGLINE)}.</p>'
+            f'<h1>{escape(strategy.NAME)}</h1><p class="promise">{escape(ex.tagline(months, keep))}.</p>'
             '<div class="hero-figs">' + "".join(
                 f'<div class="hfig"><div class="hfig-l">{escape(label)}</div>'
                 f'<div class="hfig-v{" accent" if accent else ""}">{value}</div>'

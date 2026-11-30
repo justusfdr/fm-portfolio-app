@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import math
 
+import strategy
+
 MINUS = "−"
 ABOUT_THE_SAME = 0.0025               # differences below a quarter of a percentage point read as "about the same"
 SIGNIFICANT = 0.05                    # two-sided p-value below which an alpha would pass a single test
@@ -74,6 +76,23 @@ def compare(difference: float, more: str, less: str, same: str) -> str:
 def years_text(months: int) -> str:
     years = months / 12
     return count(round(years), "year") if abs(years - round(years)) < 0.05 else f"{years:.1f} years"
+
+
+def tagline(months: int, keep: float) -> str:
+    """The line under the name of the strategy, with the trend filter of the scenario shown."""
+    if keep >= 100:
+        return "Global equities with an equity share that falls with age; the trend filter is switched off"
+    return strategy.TAGLINE.replace(f"{strategy.TREND_MONTHS}-month", f"{months}-month")
+
+
+def below_paid_in(ratio: float) -> str:
+    """The lowest value of a savings plan against the money paid in, as the distance below it."""
+    if ratio is None or math.isnan(ratio):
+        return "–"
+    if ratio >= 1:
+        return "never below"
+    shown = percent(1 - ratio, 0)
+    return "less than 1% below" if shown == "0%" else f"{shown} below"
 
 
 # --------------------------------------------------------------------------
