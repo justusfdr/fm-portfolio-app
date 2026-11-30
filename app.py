@@ -216,6 +216,32 @@ def replay_default_plan(block_inputs: pd.DataFrame, rule: dict, path: list) -> d
             for key, variant in (("strategy", plan.LIFECYCLE), (MARKET, plan.EQUITY), (STATIC, plan.STATIC))}
 
 
+def plan_assumption(kind: str, bond: float, premium: float) -> str:
+    """The return assumption of the savings plan in words (bond: expected bond return, premium: as a decimal)."""
+    if kind == "cautious":
+        return f"cautious returns: bonds {bond:.2%}, equities {bond + premium:.2%} a year before fund costs"
+    return "historical returns of 2006–2026"
+
+
+def default_savings_plan(rule: dict, path: list) -> factsheet.SavingsPlan:
+    """The savings plan with the inputs its tab opens with, for a factsheet downloaded while another tab is open."""
+    start, retire, end = PLAN["p_start"], PLAN["p_retire"], PLAN["p_end"]
+    paid = plan.contributions(int((retire - start) * 12), start, strategy.PLANS[strategy.PLAN])
+    blocks = bt.life_stage_blocks(returns, glide_path=path, **rule)
+    bond, premium = bond_return + PLAN["p_yield"] / 100, PLAN["p_premium"] / 100
+    common = dict(start_age=start, start_capital=float(PLAN["p_capital"]), inflation=PLAN["p_inflation"] / 100,
+                  glide_path=path)
+    results = {variant: plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
+                                           kind=PLAN["p_kind"], bond_return=bond, risk_premium=premium,
+                                           retirement_age=retire, end_age=end, safety=PLAN["p_safety"], **common)
+               for variant in plan.VARIANTS}
+    history = {variant: plan.historical_plan(blocks.returns, blocks.fees, paid=paid[:240], variant=variant, **common)
+               for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
+    return factsheet.SavingsPlan(results, strategy.PLAN, start, retire, end, PLAN["p_safety"],
+                                 start_capital=float(PLAN["p_capital"]), schedule=ex.schedule_text(paid, start),
+                                 assumption=plan_assumption(PLAN["p_kind"], bond, premium), history=history)
+
+
 def request_tour():
     """The "Take the tour" button: the onboarding tour reads this flag."""
     st.session_state["tour_requested"] = True
@@ -509,11 +535,12 @@ with hero:
         st.download_button(
             "Factsheet (PDF)", icon=":material/picture_as_pdf:", key="factsheet_button", on_click="ignore",
             file_name="lifecycle-trend-factsheet.pdf", mime="application/pdf",
-            help="A two-page PDF of the scenario shown: settings, key figures, growth chart and, once the "
-                 "Savings plan tab has been opened, the savings plan.",
+            help="A two-page PDF of the scenario shown: headline figures, charts and key figures, then the "
+                 "savings plan, the rule and the stress periods. The savings plan is the one set in its tab "
+                 "while that tab is open, otherwise the plan of the prospectus.",
             data=lambda: factsheet.build_factsheet(
                 run, settings=settings, prospectus=PROSPECTUS, amount=amount, prospectus_scenario=base,
-                savings_plan=pdf_parts.get("plan"),
+                savings_plan=pdf_parts.get("plan") or default_savings_plan(rule_inputs(settings), path),
                 data_note=f"Market data: the copy saved in the repository on {saved_on}"
                           + (", confirmed by the live sources." if market["status"] == "live" else ".")))
         st.button("Take the tour", icon=":material/explore:", key="tour_button", on_click=request_tour)
@@ -1012,8 +1039,7 @@ def render_plan():
                                              retirement_age=retirement_age, end_age=end_age, safety=safety,
                                              start_capital=float(start_capital))
     st.html(f'<div class="plan-text"><span>{sentence1}</span> <span>{sentence2}</span></div>')
-    assumption = (f"cautious returns: bonds {expected_bond:.2%}, equities {expected_bond + premium / 100:.2%} "
-                  "a year before fund costs" if kind == "cautious" else "historical returns of 2006–2026")
+    assumption = plan_assumption(kind, expected_bond, premium / 100)
     pdf_parts["plan"] = factsheet.SavingsPlan(results, plan_name, start_age, retirement_age, end_age, safety,
                                               start_capital=float(start_capital), schedule=amounts,
                                               assumption=assumption)
@@ -1072,6 +1098,7 @@ def render_plan():
     history = {v: plan.historical_plan(blocks.returns, blocks.fees, paid=paid[:n_history], variant=v, **common)
                for v in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
     own, eq_hist = history[plan.LIFECYCLE], history[plan.EQUITY]
+    pdf_parts["plan"].history = history
     left, right = st.columns([1.25, 1], gap="large")
     with left:
         st.html(heading(f"The last {n_history // 12} years as a savings plan",

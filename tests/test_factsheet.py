@@ -252,3 +252,27 @@ def test_factsheet_and_page_agree(returns, prospectus_run, changes):
                   ex.percent(rel["Alpha"]), ex.number(rel["Information ratio"]), ex.number(rel["Beta"])):
         assert f">{value}<" in page and shown(value) in content, value
     assert ("Custom scenario" in content) == bool(changes)
+
+
+@pytest.mark.usefixtures("offline")
+def test_the_download_always_has_a_savings_plan(monkeypatch):
+    """The page's download: the plan of the prospectus while another tab is open, else the plan set in the tab."""
+    import streamlit as st
+    downloads, original = {}, st.download_button
+
+    def record(*args, **kwargs):
+        if kwargs.get("key") == "factsheet_button":
+            downloads["factsheet"] = kwargs["data"]
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(st, "download_button", record)
+    assert not open_page().exception                                  # the Performance tab is open
+    pages, content = read(downloads["factsheet"]())
+    assert pages == 2 and f"Savings plan: {strategy.PLAN}".upper() in content
+    assert "72,000 € paid in became 203,244 € in the strategy" in content
+    assert "Strategy with glide path 182,742 € 327,131 € 610,663 €" in content
+
+    plan_a = next(name for name in strategy.PLANS if name != strategy.PLAN)
+    assert not open_page("Savings plan", p_plan=plan_a).exception
+    _, content = read(downloads["factsheet"]())
+    assert f"Savings plan: {plan_a}".upper() in content and "The last 20 years as this plan" in content
