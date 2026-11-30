@@ -1292,9 +1292,9 @@ def render_method():
 - **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period, the starting value included, so a loss in the first month counts.
 
 #### Limitations
-- **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds.
-- **One sample.** Twenty years of monthly data with one very large crash; see *Robustness & costs*.
-- **Chosen with hindsight.** The rule was selected after comparing variants on the same data, which flatters the backtest.
+- **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds. The yields are monthly averages, not month-end values, which smooths the bond returns and understates their swings a little.
+- **One sample, and its start matters.** The period is the last twenty years up to the data cut-off, with one very large crash close to its start. With the prospectus settings the lead over MSCI World comes from 2008: in the second half of the period the strategy trailed it; see *Robustness & costs*. As a monthly savings plan over the same years it also ended below MSCI World, because little money was invested in 2008; see *Savings plan*.
+- **Chosen with hindsight.** The rule was selected after comparing variants on the same data, and the building blocks are markets known today to have come through these twenty years: a form of survivorship bias. Both flatter the backtest.
 - **No fund costs, spreads or taxes** in the backtest; the savings plan deducts fund costs.
 - **Month-end data.** Losses within a month are larger than month-end values show.
 """)
