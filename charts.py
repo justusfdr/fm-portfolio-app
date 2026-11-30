@@ -184,7 +184,7 @@ def _line_layers(wide: pd.DataFrame, *, y_format: str, money: bool, area: bool, 
                + [alt.Tooltip(f"{k}:Q", title=labels.get(n, n), format=y_format if not money else ",.0f")
                   for k, n in zip(keys, names)]
                + ([alt.Tooltip("extra:Q", title=extra_title, format=extra_format)] if extra_tooltip is not None else []))
-    layers.append(alt.Chart(tips).mark_rule(color="#0E1525", strokeWidth=1, strokeDash=[3, 3]).encode(
+    layers.append(alt.Chart(tips).mark_rule(color="#223A6B", strokeWidth=1, strokeDash=[3, 3]).encode(
         x=alt.X("month:T", scale=_time_scale(x_domain)),
         opacity=alt.condition(hover, alt.value(0.35), alt.value(0)),
         tooltip=tooltip,
@@ -226,7 +226,7 @@ def _strip_layers(share: pd.Series, *, x_domain, label: str, down: pd.Series | N
         layers.append(_shade_layer(down, x_domain, _time_axis()))
     layers.append(alt.Chart(data).mark_area(interpolate="step-before", color=_gradient(STRATEGY, 0.30, 0.10),
                                             line={"color": STRATEGY, "strokeWidth": 1.5}).encode(x=x, y=y))
-    rule = alt.Chart(data).mark_rule(color="#0E1525", strokeWidth=1, strokeDash=[3, 3]).encode(
+    rule = alt.Chart(data).mark_rule(color="#223A6B", strokeWidth=1, strokeDash=[3, 3]).encode(
         x=alt.X("month:T", scale=_time_scale(x_domain)), opacity=alt.condition(hover, alt.value(0.35), alt.value(0)),
         tooltip=[alt.Tooltip("month:T", title="Month", format="%b %Y"),
                  alt.Tooltip("value:Q", title=label, format=".0%")])
@@ -350,7 +350,7 @@ def age_chart(wide: pd.DataFrame, *, height: int, bands: dict[str, pd.DataFrame]
             x=x, y=y, color=color, strokeDash=dash, strokeWidth=width))
     layers.append(alt.Chart(long).mark_point(size=56, filled=True, stroke="white", strokeWidth=2).encode(
         x=x, y=y, color=color, opacity=alt.condition(hover, alt.value(1), alt.value(0))))
-    layers.append(alt.Chart(data).mark_rule(color="#0E1525", strokeWidth=1, strokeDash=[3, 3]).encode(
+    layers.append(alt.Chart(data).mark_rule(color="#223A6B", strokeWidth=1, strokeDash=[3, 3]).encode(
         x=alt.X("age:Q", scale=alt.Scale(domain=ages, nice=False)),
         opacity=alt.condition(hover, alt.value(0.35), alt.value(0)),
         tooltip=[alt.Tooltip("age:Q", title="Age", format=".0f")]
@@ -449,8 +449,8 @@ def sparkbars(values: pd.Series, *, width: int = 112, height: int = 44, up: str 
 def logo() -> str:
     """The small mark in the page header: a rising line in a rounded square."""
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">'
-           '<defs><linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6D63FF"/>'
-           '<stop offset="1" stop-color="#4338CA"/></linearGradient></defs>'
+           '<defs><linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A68F0"/>'
+           '<stop offset="1" stop-color="#0B1ED2"/></linearGradient></defs>'
            '<rect width="36" height="36" rx="11" fill="url(#l)"/>'
            '<polyline points="9,23 15,17 19,21 27,12" fill="none" stroke="white" stroke-width="2.4" '
            'stroke-linecap="round" stroke-linejoin="round"/>'
@@ -468,9 +468,9 @@ def hero_line(values: pd.Series, *, width: int = 900, height: int = 260) -> str:
     pts = " ".join(f"{i / n * width:.1f},{8 + (1 - (x - low) / span) * (height - 16):.1f}" for i, x in enumerate(v))
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
            'preserveAspectRatio="none"><defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1">'
-           '<stop offset="0" stop-color="#8B85F7" stop-opacity="0.30"/>'
-           '<stop offset="1" stop-color="#8B85F7" stop-opacity="0"/></linearGradient></defs>'
+           '<stop offset="0" stop-color="#7D91EA" stop-opacity="0.30"/>'
+           '<stop offset="1" stop-color="#7D91EA" stop-opacity="0"/></linearGradient></defs>'
            f'<polygon points="0,{height} {pts} {width},{height}" fill="url(#h)"/>'
-           f'<polyline points="{pts}" fill="none" stroke="#A5A0FF" stroke-width="2" stroke-opacity="0.8" '
+           f'<polyline points="{pts}" fill="none" stroke="#B9C2FF" stroke-width="2" stroke-opacity="0.8" '
            'vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>')
     return _data_uri(svg)

@@ -1372,7 +1372,7 @@ def render_tour():
     css = (TOUR_DIR / "tour.css").read_text(encoding="utf-8")
     config = {"steps": TOUR_STEPS, "force": force, "count": st.session_state.get("tour_count", 0), "css": css,
               "storageKey": "ltp-tour-seen-v1",
-              "vars": {"--tour-accent": "#4F46E5", "--tour-font": "'Plus Jakarta Sans', sans-serif"}}
+              "vars": {"--tour-accent": "#2A4BDE", "--tour-font": "'Plus Jakarta Sans', sans-serif"}}
     components.html("""<script>
 (function () {
   var P = window.parent, D = P.document, cfg = %s, engine = %s;

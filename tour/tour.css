@@ -15,7 +15,7 @@
  * top/left/width/height.
  */
 .ltp-tour{
-  --_accent:var(--tour-accent,#2D63F6);
+  --_accent:var(--tour-accent,#2A4BDE);
   --_card-bg:var(--tour-card-bg,#fff);
   --_text:var(--tour-text,#0E1726);
   --_muted:var(--tour-muted,#4A5568);
