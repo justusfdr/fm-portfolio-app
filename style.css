@@ -346,6 +346,12 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   .hero-bg { width: 90%; }
 }
 
+@media (max-width: 960px) {            /* the chart title gets its own line, so it is never cut off */
+  .st-key-chart_head { flex-wrap: wrap; }
+  .st-key-chart_head .stElementContainer:first-child, .st-key-chart_head [data-testid="stElementContainer"]:first-child { flex-basis: 100%; }
+  .ch-title .sub, .ch-title h2 { white-space: normal; }
+}
+
 /* ================================================================ phones */
 @media (max-width: 760px) {
   [data-testid="stMainBlockContainer"] { padding: 0 14px 32px; }
