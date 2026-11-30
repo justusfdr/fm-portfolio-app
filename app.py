@@ -1338,6 +1338,9 @@ TOUR_STEPS = [
     {"title": "Welcome to the Lifecycle Trend Portfolio",
      "body": "A short look around: where the settings are, what the chart shows and where to find the savings "
              "plan. It takes about a minute."},
+    {"target": ".st-key-hero_plan", "title": "Saving every month",
+     "body": "The product is a savings plan from 25 to 65. The figures at the top show a one-off investment; "
+             "<b>Open the savings plan</b> shows what the monthly plan may grow to and pay out in retirement."},
     {"target": ".st-key-tour-badge", "title": "Prospectus settings",
      "body": "The page opens on the settings of the investor prospectus. Change anything and this badge counts "
              "the changes; <b>Reset</b> brings back the prospectus in one click."},
