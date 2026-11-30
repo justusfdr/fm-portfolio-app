@@ -4,7 +4,7 @@ Streamlit app for the 2270 Financial Modeling group assignment (Group BH). It op
 of the investor prospectus. Changing an assumption updates every number, and the page always shows
 how the result compares with the two benchmarks and with the prospectus settings.
 
-- Deployed app: _to be added_
+- Deployed app: https://fm-portfolio-app-7kc3mhtxwxj62mflsghcj5.streamlit.app
 - Notebook: _to be added_
 
 ## The strategy in short
