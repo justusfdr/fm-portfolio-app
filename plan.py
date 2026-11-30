@@ -105,7 +105,8 @@ def expected_returns(shares: dict[str, float], bond_return: float, risk_premium:
 
     Equities are expected to earn the long bond yield plus the risk premium, the defensive part
     90% bonds and 10% gold. A series is weighted with its average equity share in the backtest,
-    so the trend filter gets no credit for timing.
+    so the trend filter gets no extra return for its timing. (Its smaller losses stay in the
+    simulated paths, because calibrate() keeps the ups and downs of history.)
     """
     defensive = 0.9 * bond_return + 0.1 * gold_return
     equity = bond_return + risk_premium

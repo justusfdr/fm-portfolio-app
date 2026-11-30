@@ -1140,11 +1140,15 @@ def render_plan():
                         row_classes=["sel", "rest", "rest"])
                 + '<div class="note">An early crash costs little, because little money is invested yet. Shortly '
                   'before retirement it costs the most, and that is where the filter and the lower equity share '
-                  'count.</div>')
+                  'count. Without crash is higher than the typical outcome of the simulation above: here every '
+                  'month earns the expected return with no ups and downs, and uneven returns pull the middle '
+                  'path below that.</div>')
     st.html(f'<div class="note"><b>How to read the simulation.</b> {strategy.PLAN_PATHS:,} paths are built from '
             f'{strategy.PLAN_BLOCK}-month blocks of the monthly returns of {MONTH_LABELS[0]} to {MONTH_LABELS[-1]}, '
             'drawn at random; all four portfolios see the same draws. The cautious assumption keeps the ups and '
-            'downs of history but lowers the average return; the trend filter gets no credit for timing. '
+            'downs of history but lowers the average return: every portfolio is expected to earn only what its '
+            'average equity share earns, so the trend filter gets no extra return for its timing. The smaller '
+            'losses it had in 2008 stay in the paths, because the ups and downs are those of history. '
             'The result is a range of outcomes under these assumptions, not a forecast.</div>')
 
 

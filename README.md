@@ -165,7 +165,8 @@ pytest
   below 0.05; maximum drawdown at month-ends, measured from the value at the start of the period.
 - **Savings plan.** 5,000 paths built from 12-month blocks of the historical monthly returns
   (block bootstrap, fixed seed). The cautious assumption shifts the returns to today's long bond
-  yield plus a 4% risk premium for equities; the trend filter gets no credit for timing.
+  yield plus a 4% risk premium for equities; the trend filter gets no extra return for its
+  timing, but its smaller losses stay in the paths, because the ups and downs are those of history.
 
 ## Deploy
 
