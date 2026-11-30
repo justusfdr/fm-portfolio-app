@@ -36,7 +36,9 @@ One page, laid out like a fund factsheet.
   dashed line.
 - **Key figures:** one sentence comparing return and risk with the benchmark, and the six required
   measures: average return, volatility, Sharpe ratio, alpha with its t-statistic, information
-  ratio and beta. On the prospectus settings a short note says what the figures do not show.
+  ratio and beta. Below them, growth and largest loss in the first and in the second half of the
+  period, for any scenario; on the prospectus settings a short note says what the figures do not
+  show.
 - **Four tabs:**
   - *All measures*: every measure for the three portfolios with a line on what it means, and the
     strategy against each benchmark.
