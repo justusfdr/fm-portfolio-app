@@ -78,6 +78,21 @@ def years_text(months: int) -> str:
     return count(round(years), "year") if abs(years - round(years)) < 0.05 else f"{years:.1f} years"
 
 
+def benchmark_names(matched_share: float | None = None) -> tuple[dict, dict, dict]:
+    """Full names, short names and the names as they read inside a sentence, by benchmark key.
+
+    The mix with the strategy's average equity share is named after that share ("89/11 mix") once
+    the share is known.
+    """
+    full = {key: names[0] for key, names in strategy.BENCHMARKS.items()}
+    short = {key: names[1] for key, names in strategy.BENCHMARKS.items()}
+    if matched_share is not None:
+        split = f"{matched_share * 100:.0f}/{(1 - matched_share) * 100:.0f}"
+        full["matched"], short["matched"] = f"Static {split} mix", f"{split} mix"
+    in_text = {key: name if key == "market" else f"the {name}" for key, name in short.items()}
+    return full, short, in_text
+
+
 def tagline(months: int, keep: float) -> str:
     """The line under the name of the strategy, with the trend filter of the scenario shown."""
     if keep >= 100:

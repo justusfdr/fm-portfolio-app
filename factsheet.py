@@ -40,7 +40,8 @@ LINE, LINE_2, PANEL = "#D8DEE4", "#C3CAD3", "#EEF1F5"
 SLATE = "#2E4150"                     # table heads, as in the prospectus tables
 POS, NEG = "#13733B", "#B3261E"
 STRATEGY_COLOR = "#2A4BDE"
-SERIES_COLOR = {MARKET: "#F47230", STATIC: "#00B894"}      # orange is MSCI World, green the 75/25 mix
+SERIES_COLOR = {MARKET: "#F47230", STATIC: "#00B894",      # orange is MSCI World, green the 75/25 mix,
+                "matched": "#64748B"}                      # slate the mix with the strategy's equity share
 PLAN_COLOR = {sp.LIFECYCLE: STRATEGY_COLOR, sp.EQUITY: SERIES_COLOR[MARKET], sp.STATIC: SERIES_COLOR[STATIC]}
 
 PAGE_W, PAGE_H, MARGIN = 210.0, 297.0, 14.0
@@ -117,10 +118,10 @@ def changed_settings(settings: dict, prospectus: dict) -> list[str]:
     return [key for key, value in prospectus.items() if norm(key, settings[key]) != norm(key, value)]
 
 
-def scenario_facts(settings: dict, prospectus: dict) -> list[tuple[str, str, bool, str]]:
+def scenario_facts(settings: dict, prospectus: dict, short: dict | None = None) -> list[tuple[str, str, bool, str]]:
     """(label, value, changed, what the prospectus had) for each setting, as in the page header."""
     changes = changed_settings(settings, prospectus)
-    short = {key: names[1] for key, names in strategy.BENCHMARKS.items()}
+    short = short or ex.benchmark_names()[1]
     stage_changed = stage_text(settings) != stage_text(prospectus)
     period, was_period = tuple(settings["period"]), tuple(prospectus["period"])
     return [
@@ -149,8 +150,7 @@ def key_figure_rows(scenario: dict, benchmark: str, prospectus_scenario: dict | 
     shows "–", its beta "1.00"; relative measures of the other benchmark are against the chosen one.
     """
     other = STATIC if benchmark == MARKET else MARKET
-    short = {key: names[1] for key, names in strategy.BENCHMARKS.items()}
-    in_text = {STATIC: f"the {short[STATIC]}", MARKET: short[MARKET]}
+    _, short, in_text = ex.benchmark_names(scenario["matched_share"])
     columns = [(scenario, "strategy", benchmark)]
     if prospectus_scenario is not None:
         columns.append((prospectus_scenario, "strategy", prospectus_benchmark or benchmark))
@@ -460,11 +460,10 @@ def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float =
     """The factsheet as a document that is not yet written out (arguments as build_factsheet)."""
     generated = generated or dt.date.today()
     changes = changed_settings(settings, prospectus)
-    facts = scenario_facts(settings, prospectus)
+    full, short, in_text = ex.benchmark_names(scenario["matched_share"])
+    facts = scenario_facts(settings, prospectus, short)
     bench = settings["benchmark"]
     other = STATIC if bench == MARKET else MARKET
-    short = {key: names[1] for key, names in strategy.BENCHMARKS.items()}
-    in_text = {STATIC: f"the {short[STATIC]}", MARKET: short[MARKET]}
     series, sim = scenario["series"], scenario["run"]
     m, b = scenario["metrics"]["strategy"], scenario["metrics"][bench]
     period_text = f"{settings['period'][0]} – {settings['period'][1]}"
@@ -537,7 +536,7 @@ def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float =
 
     # ---------------------------------------------------------------- key figures
     y = pdf.heading(y, "Key figures", f"{period_text} · {len(sim)} monthly returns · after trading costs · alpha, beta "
-                                      f"and information ratio against {strategy.BENCHMARKS[bench][0]}")
+                                      f"and information ratio against {full[bench]}")
     header = ["Measure", "Strategy"] + (["Prospectus"] if base is not None else []) + [short[bench], short[other],
                                                                                        "What it means"]
     value_w = 21.0 if base is None else 19.0

@@ -74,7 +74,7 @@ def target_equity_share(level: pd.Series, index: pd.DatetimeIndex, base: float =
 
 
 def simulate(equity: pd.Series, defensive: pd.Series, target: pd.Series, band: float = 0.05,
-             cost: float = 0.001) -> pd.DataFrame:
+             cost: float = 0.001, every: int = 1) -> pd.DataFrame:
     """Month-by-month simulation of the two-part portfolio.
 
     equity, defensive   monthly returns of the two parts
@@ -82,6 +82,7 @@ def simulate(equity: pd.Series, defensive: pd.Series, target: pd.Series, band: f
     band                trade only if the held weight is more than `band` away from the target
     cost                cost per euro traded; a reset from weight a to weight b trades |b - a| of the
                         portfolio on each side, so it costs cost x 2 x |b - a|
+    every               the weight is compared with its target only every so many months
 
     Returns one row per month: the return after trading costs ("net") and before them ("gross"),
     the equity weight held during the month ("equity_share"), its target, and the amount traded
@@ -98,7 +99,7 @@ def simulate(equity: pd.Series, defensive: pd.Series, target: pd.Series, band: f
         wanted = float(w[i])
         if current is None:                            # the first purchase is not charged
             current = wanted
-        elif abs(current - wanted) > band + 1e-12:
+        elif i % every == 0 and abs(current - wanted) > band + 1e-12:
             traded[i] = 2 * abs(wanted - current)
             current = wanted
         g = current * e[i] + (1 - current) * d[i]
@@ -128,6 +129,19 @@ def run_static(returns: pd.DataFrame, equity_share: float = strategy.STATIC_EQUI
     index = returns.index[returns.index >= pd.Timestamp(strategy.SIMULATION_START)]
     run = simulate(returns["equity"], defensive_return(returns), pd.Series(equity_share, index=index),
                    band, cost_bps / 1e4)
+    run["trend_down"] = False
+    return run
+
+
+def run_matched(returns: pd.DataFrame, equity_share: float, cost_bps: float = strategy.COST_BPS) -> pd.DataFrame:
+    """Simulate a fixed mix that is put back to `equity_share` every quarter, without a tolerance band.
+
+    With the strategy's average equity share this is the benchmark that holds as many equities as
+    the strategy does on average, but never times them.
+    """
+    index = returns.index[returns.index >= pd.Timestamp(strategy.SIMULATION_START)]
+    run = simulate(returns["equity"], defensive_return(returns), pd.Series(equity_share, index=index),
+                   0.0, cost_bps / 1e4, every=strategy.MATCHED_RESET_MONTHS)
     run["trend_down"] = False
     return run
 
@@ -343,13 +357,17 @@ def evaluate_scenario(returns: pd.DataFrame, *, base: float = 1.0, months: int =
     if len(run) < 12:
         raise ValueError("The period needs at least 12 months.")
     rf = returns["risk_free"].reindex(run.index)
-    series = {"strategy": run["net"], "static": static["net"], "market": returns["equity"].reindex(run.index)}
+    matched_share = round(float(run["equity_share"].mean()), 2)      # the strategy's average equity share
+    matched = window(run_matched(returns, matched_share, cost_bps), first_month, last_month)
+    series = {"strategy": run["net"], "static": static["net"], "market": returns["equity"].reindex(run.index),
+              "matched": matched["net"]}
     return {
         "run": run, "static_run": static, "series": pd.DataFrame(series), "rf": rf,
+        "matched_share": matched_share,
         "metrics": {name: performance(r, rf) for name, r in series.items()},
-        # relative[benchmark][portfolio]: every portfolio measured against each of the two benchmarks
+        # relative[benchmark][portfolio]: every portfolio measured against each of the three benchmarks
         "relative": {bench: {name: relative(r, series[bench], rf) for name, r in series.items()}
-                     for bench in ("static", "market")},
+                     for bench in ("static", "market", "matched")},
         "trading": trading_summary(run, free),
         "simulation": {"start": simulation.index[0], "trades": int((simulation["traded"] > 0).sum()),
                        "turnover_per_year": simulation["traded"].sum() / (len(simulation) / MONTHS_PER_YEAR)},

@@ -36,7 +36,8 @@ st.html(HERE / "style.css")
 BIND = "query-params"                 # settings live in the page address, so a scenario can be shared
 CUR = "€"
 AMOUNT = 10_000                       # the one-off investment the money figures refer to
-STATIC, MARKET = "static", "market"
+STATIC, MARKET, MATCHED = "static", "market", "matched"
+BENCH_LABELS = {MARKET: "100% MSCI World", STATIC: "Static 75/25 mix", MATCHED: "Same equity share"}
 STAGES = {"build": "Up to 50", "sixty": "At 60", "retired": "From 65"}    # life stage -> point of the glide path
 MONTH_LABELS = [f"{m:%b %Y}" for m in pd.period_range(strategy.FIRST_MONTH, strategy.LAST_MONTH, freq="M")]
 FILTERS = sorted({0, 6, 8, 10, 12, strategy.TREND_MONTHS})                # months; 0 switches the filter off
@@ -205,8 +206,9 @@ with st.container(key="tour-scenario"):
         with st.container(key="scn_bench", width="content"):
             benchmark = st.segmented_control(
                 "Compare with", list(strategy.BENCHMARKS), default=CHOICES["benchmark"],
-                format_func=lambda key: strategy.BENCHMARKS[key][0], required=True, key="benchmark", bind=BIND,
-                help=" ".join(f"**{name}:** {text}." for name, _, text in strategy.BENCHMARKS.values()))
+                format_func=BENCH_LABELS.get, required=True, key="benchmark", bind=BIND,
+                help="  \n".join(f"**{BENCH_LABELS[key]}:** {text}."
+                                 for key, (_, _, text) in strategy.BENCHMARKS.items()))
     scenario_notes = st.empty()                        # base share at this stage, filled once it is known
 
 saved_on = f"{market['saved_on']:%d %B %Y}"
@@ -229,12 +231,6 @@ months, keep, band = settings["months"], settings["keep"], settings["band"]
 path = glide_path(settings)
 base_share = path[list(STAGES).index(stage)][1]
 risk_off = keep / 100
-scenario_notes.caption(f"Base equity share at this stage: **{base_share:.0%}**"
-                       + ("; the trend filter is off." if not filter_on else
-                          f", cut to {keep}% while the trend is down." if base_share == 1 else
-                          f"; while the trend is down it is cut to {keep}% of that, {base_share * risk_off:.0%}.")
-                       + " Alpha, beta and the information ratio are measured against the benchmark chosen here; "
-                         "both benchmarks are always shown.")
 
 
 # ==========================================================================
@@ -244,10 +240,18 @@ scenario_notes.caption(f"Base equity share at this stage: **{base_share:.0%}**"
 run = bt.evaluate_scenario(returns, **scenario_inputs(settings))
 base = run if not changes else bt.evaluate_scenario(returns, **scenario_inputs(PROSPECTUS))
 
-bench, other = benchmark, (STATIC if benchmark == MARKET else MARKET)
-short = {key: names[1] for key, names in strategy.BENCHMARKS.items()}
-in_text = {STATIC: f"the {short[STATIC]}", MARKET: short[MARKET]}       # as the names read inside a sentence
+bench, other = benchmark, (STATIC if benchmark == MARKET else MARKET)    # the second line in the charts
+full, short, in_text = ex.benchmark_names(run["matched_share"])        # in_text: as the names read in a sentence
 bench_short, other_short = short[bench], short[other]
+scenario_notes.caption(
+    f"Base equity share at this stage: **{base_share:.0%}**"
+    + ("; the trend filter is off." if not filter_on else
+       f", cut to {keep}% while the trend is down." if base_share == 1 else
+       f"; while the trend is down it is cut to {keep}% of that, {base_share * risk_off:.0%}.")
+    + " Alpha, beta and the information ratio are measured against the benchmark chosen here."
+    + (f" The {short[MATCHED]} always holds {run['matched_share']:.0%} equities, the strategy's average share in "
+       "this scenario, so the comparison shows what the timing of the filter adds and not the effect of simply "
+       "holding fewer equities." if bench == MATCHED else ""))
 series, sim = run["series"], run["run"]
 m, b, rel = run["metrics"]["strategy"], run["metrics"][bench], run["relative"][bench]["strategy"]
 base_m, base_rel = base["metrics"]["strategy"], base["relative"][PROSPECTUS["benchmark"]]["strategy"]
@@ -348,7 +352,7 @@ def heading(title: str, note: str = "", sub: str = "", top: int = 22, level: int
     return html + (f'<div class="sec-sub">{sub}</div>' if sub else "")
 
 
-series_colors = charts.benchmark_colors(bench == MARKET)      # orange is MSCI World, green the 75/25 mix
+series_colors = charts.benchmark_colors(bench, other)         # by what they are: orange is MSCI World
 series_legend = legend_html([(charts.STRATEGY, "Strategy", ""),
                              (series_colors["Benchmark"], escape(bench_short), ""),
                              (series_colors["Second benchmark"], escape(other_short), "")])
@@ -496,7 +500,7 @@ figures = [  # (label, value, delta, reference, picture, what the picture shows)
 ]
 with st.container(key="tour-kpis"):
     st.html(f'<div class="sec-row kpi-head"><h2>Key figures</h2><span class="sec-note">{period_text} · '
-            f'after trading costs · against {escape(strategy.BENCHMARKS[bench][0])}</span></div>'
+            f'after trading costs · against {escape(full[bench])}</span></div>'
             f'<div class="verdict">{escape(headline)}</div><div class="detail">{escape(detail)}</div>')
     st.html('<div class="kf"><div class="kf-grid">' + "".join(
         f'<div class="kf-c"><div class="kf-top"><div class="kf-l">{label}</div><div class="kf-d">{delta}</div></div>'
@@ -553,7 +557,8 @@ def render_measures():
         return show(result["relative"][against][portfolio][key], kind)
 
     header = (["Measure", "Strategy"] + (["Prospectus"] if changes else []) +
-              [escape(short[STATIC]), escape(short[MARKET]), '<span class="wim">What it means</span>'])
+              [escape(short[STATIC]), escape(short[MARKET]), escape(short[MATCHED]),
+               '<span class="wim">What it means</span>'])
     rows, classes = [], []
     for i, (label, source, key, kind) in enumerate(rows_spec):
         value = cell(run, "strategy", source, key, kind, bench)
@@ -563,7 +568,7 @@ def render_measures():
         if changes:
             row.append(cell(base, "strategy", source, key, kind, PROSPECTUS["benchmark"]))
         row += [cell(run, STATIC, source, key, kind, bench), cell(run, MARKET, source, key, kind, bench),
-                f'<span class="wim">{escape(notes[label])}</span>']
+                cell(run, MATCHED, source, key, kind, bench), f'<span class="wim">{escape(notes[label])}</span>']
         rows.append(row)
         classes.append("" if i < 6 else "rest")
     st.html(heading("Performance measures", f"{period_text} · {n_months} monthly returns · alpha, beta and "
@@ -575,15 +580,18 @@ def render_measures():
                    f"{in_text[PROSPECTUS['benchmark']]}.")
 
     both = []
-    for key in (MARKET, STATIC):
+    for key in (MARKET, STATIC, MATCHED):
         r = run["relative"][key]["strategy"]
         both.append([f'<span class="tn">Against {escape(in_text[key])}</span>', signed_pp(r["Active return"]),
                      f'{pct(r["Alpha"])} <span class="tw" style="display:inline">t {num(r["Alpha t-statistic"])}</span>',
                      num(r["Beta"]), num(r["Information ratio"]), num(r["Appraisal ratio"]), pct(r["Tracking error"])])
-    st.html(heading("The strategy against each benchmark", "the relative measures for both, whichever is chosen")
+    st.html(heading("The strategy against each benchmark", "the relative measures for all three, whichever is chosen",
+                    f"The {short[MATCHED]} holds the strategy's average equity share at all times, so the active "
+                    "return against it is what the timing of the trend filter added. Against the other two, a part "
+                    "of the difference comes from holding a different share of equities.")
             + table(["", "Active return p.a.", "Alpha p.a.", "Beta", "Information ratio",
                      "Appraisal ratio", "Tracking error p.a."], both,
-                    row_classes=["sel" if key == bench else "" for key in (MARKET, STATIC)]))
+                    row_classes=["sel" if key == bench else "" for key in (MARKET, STATIC, MATCHED)]))
 
 
 def render_risk():
@@ -850,7 +858,7 @@ def render_method():
         st.markdown(f"""
 #### How the backtest works
 - **Timing.** The trend signal of a month-end sets the equity share held during the following month, so no decision uses information from the month in which the return is earned. The simulation starts in January 2006; results are reported from {MONTH_LABELS[0]}.
-- **Benchmarks.** 100% MSCI World, and a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility.
+- **Benchmarks.** 100% MSCI World; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility; and a static mix at the strategy's average equity share ({run["matched_share"]:.0%} in this scenario), reset every quarter at the same cost, which separates the timing of the filter from the effect of holding fewer equities.
 - **Risk-free rate.** 3-month Euribor (ECB, monthly average) ÷ 12 for each month.
 - **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error, the definition the prospectus uses; the appraisal ratio (alpha ÷ residual risk) is shown next to it.
 - **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period.

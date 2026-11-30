@@ -15,7 +15,7 @@ from pagetools import TABS, key_figures, open_page, plain, small_cells, table_un
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
 CHOICES = {"stage": ["build", "sixty", "retired"], "filter": [0, 6, 8, 10, 12], "cost": [0, 10, 25, 50],
-           "benchmark": ["market", "static"]}                    # the four assumptions and what they offer
+           "benchmark": ["market", "static", "matched"]}         # the four assumptions and what they offer
 
 
 # ------------------------------------------------------------------ the page runs
@@ -145,6 +145,25 @@ def test_static_benchmark_shows_the_notebooks_regression(tables):
     assert active == "+1.65 pp"
     assert f"Active return {active}" in figures and f"▲ {active.lstrip('+')}" in figures
     assert "Your scenario · 1 change" in text(page)
+
+
+def test_the_mix_with_the_same_equity_share_is_named_after_it_and_explained(tables):
+    """89/11 with the prospectus settings, as in the notebook; with another life stage the share follows."""
+    page = open_page("All measures", benchmark="matched")
+    whole = plain(text(page))
+    assert "The 89/11 mix always holds 89% equities, the strategy's average share in this scenario" in whole
+    assert "against Static 89/11 mix" in whole
+    rows = table_under(page, "The strategy against each benchmark")
+    assert [row[0] for row in rows[1:]] == ["Against MSCI World", "Against the 75/25 mix", "Against the 89/11 mix"]
+    assert rows[3][1] == "+0.72 pp" and rows[3][4] == "0.17"           # the notebook prints +0.7% and 0.17
+    assert "Active return +0.72 pp" in key_figures(page)
+    header = table_under(page, "Performance measures")[0]
+    assert header[:6] == ["Measure", "Strategy", "Prospectus", "75/25 mix", "MSCI World", "89/11 mix"]
+    older = plain(text(open_page(benchmark="matched", stage="retired")))
+    share = round(tables["shares"]["T80"] * 100)                 # the notebook's average equity share from 65
+    assert share == 72
+    assert f"The {share}/{100 - share} mix always holds {share}% equities" in older and "89/11" not in older
+    assert "The 89/11 mix always holds" not in plain(text(open_page()))      # explained only when it is chosen
 
 
 @pytest.mark.parametrize("stage, name", [("sixty", "Filter, Basis 90 % (Alter 60)"),

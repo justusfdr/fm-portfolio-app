@@ -50,7 +50,12 @@ STATIC_EQUITY_SHARE = 0.75        # benchmark with similar volatility: 75% equit
 BENCHMARKS = {                    # key: (name, short name, description)
     "market": ("100% MSCI World", "MSCI World", "The global equity market, always fully invested"),
     "static": ("Static 75/25 mix", "75/25 mix", "Same building blocks without the trend filter; similar volatility"),
+    "matched": ("Static mix, same equity share", "same-share mix",
+                "A fixed mix of the same building blocks that always holds the strategy's average equity share "
+                "(89/11 with the prospectus settings), reset every quarter. It shows what the timing of the "
+                "trend filter adds beyond simply holding fewer equities"),
 }
+MATCHED_RESET_MONTHS = 3          # the mix with the strategy's average equity share is reset every quarter
 BENCHMARK = "market"              # alpha, beta and the information ratio are measured against this one by default
 
 # ---------------------------------------------------------------- savings plan (the target client)

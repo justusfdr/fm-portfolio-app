@@ -206,7 +206,7 @@ def test_period_helpers():
 
 def test_scenario_is_consistent(returns):
     result = bt.evaluate_scenario(returns)
-    assert list(result["series"].columns) == ["strategy", "static", "market"]
+    assert list(result["series"].columns) == ["strategy", "static", "market", "matched"]
     assert len(result["run"]) == 241 and result["run"].index[0] == pd.Timestamp("2006-10-31")
     trading = result["trading"]
     assert trading["trades"] == int((result["run"]["traded"] > 0).sum())
@@ -258,3 +258,18 @@ def test_stress_table_skips_periods_outside_the_sample(returns):
     table = bt.stress_table(result["series"], result["run"]["equity_share"],
                             {**strategy.STRESS_PERIODS, **strategy.RECOVERY_PERIODS})
     assert "Financial crisis 2008" not in table.index and "COVID crash 2020" in table.index
+
+
+def test_the_matched_mix_holds_the_strategys_average_equity_share(returns):
+    """Reset every quarter without a band: its weight is the strategy's rounded average at every quarter start."""
+    result = bt.evaluate_scenario(returns, base=0.9)
+    share = result["matched_share"]
+    assert share == round(float(result["run"]["equity_share"].mean()), 2) and 0.7 < share < 0.9
+    mix = bt.run_matched(returns, share)
+    held = mix["equity_share"].to_numpy()
+    assert held[::strategy.MATCHED_RESET_MONTHS] == pytest.approx(share)          # back on target every third month
+    assert (mix["traded"].to_numpy()[1::3] == 0).all() and (mix["traded"].to_numpy()[2::3] == 0).all()
+    assert abs(held - share).max() < 0.06                                          # in between it only drifts
+    off = bt.evaluate_scenario(returns, risk_off=1.0)                              # filter off, base 100%
+    assert off["matched_share"] == 1.0
+    assert off["series"]["matched"].to_numpy() == pytest.approx(off["series"]["market"].to_numpy())

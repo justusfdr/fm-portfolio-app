@@ -209,3 +209,17 @@ def test_building_block_statistics_match_the_notebooks_table(returns, tables):
         assert stats.loc[block, "Compound growth"] == pytest.approx(reference["CAGR"], **EXACT)
         assert bt.period_return(sample[block], "2022-01", "2022-12") == pytest.approx(reference["2022 kumuliert"], **EXACT)
     assert stats.loc["equity", "Correlation with equities"] == pytest.approx(1.0)
+
+
+def test_the_mix_with_the_same_equity_share_matches_the_notebooks_printed_line(scenario):
+    """Section 5 of the notebook prints the static 89/11 mix; the export cell does not hold it, so the
+    printed figures are written out here: "Static 89%/11%: CAGR 8.7%, volatility 12.1%, max drawdown -43.4%"
+    and "active return +0.7% p.a., tracking error 4.2%, information ratio 0.17, drawdown 18.4 pp smaller"."""
+    assert scenario["matched_share"] == 0.89
+    mix, against = scenario["metrics"]["matched"], scenario["relative"]["matched"]["strategy"]
+    assert f"{mix['Compound growth']:.1%}" == "8.7%" and f"{mix['Volatility']:.1%}" == "12.1%"
+    assert mix["Maximum drawdown"] == pytest.approx(-0.4345, abs=6e-4)             # printed as -43.4%
+    assert f"{against['Active return']:+.1%}" == "+0.7%" and f"{against['Tracking error']:.1%}" == "4.2%"
+    assert f"{against['Information ratio']:.2f}" == "0.17"
+    gain = (scenario["metrics"]["strategy"]["Maximum drawdown"] - mix["Maximum drawdown"]) * 100
+    assert f"{gain:.1f}" == "18.4"

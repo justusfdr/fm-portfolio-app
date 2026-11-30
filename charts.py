@@ -21,6 +21,7 @@ STRATEGY = "#2A4BDE"
 STRATEGY_LIGHT = "#B9C2FF"
 MARKET = "#F47230"                                     # 100% MSCI World
 STATIC = "#00B894"                                     # the static 75/25 mix
+MATCHED = "#64748B"                                    # the static mix with the strategy's average equity share
 BENCHMARK, SECOND = MARKET, STATIC                     # the default roles: MSCI World chosen, 75/25 the other
 PAID_IN = "#98A2B3"
 GRID = "#EEF0F5"
@@ -34,10 +35,10 @@ SERIES_COLORS = {"Strategy": STRATEGY, "Benchmark": BENCHMARK, "Second benchmark
 THIN = ("Second benchmark", "Paid in")
 
 
-def benchmark_colors(market_is_chosen: bool) -> dict[str, str]:
-    """Colours of the two benchmark series by what they are, not by which one is chosen."""
-    chosen, second = (MARKET, STATIC) if market_is_chosen else (STATIC, MARKET)
-    return {"Benchmark": chosen, "Second benchmark": second, "Benchmark, no crash": chosen}
+def benchmark_colors(chosen: str, second: str) -> dict[str, str]:
+    """Colours of the two benchmark series shown ("market", "static" or "matched") by what they are."""
+    by_key = {"market": MARKET, "static": STATIC, "matched": MATCHED}
+    return {"Benchmark": by_key[chosen], "Second benchmark": by_key[second], "Benchmark, no crash": by_key[chosen]}
 
 
 def _palette(colors: dict[str, str] | None) -> dict[str, str]:
