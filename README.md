@@ -17,8 +17,10 @@ how the result compares with the two benchmarks and with the prospectus settings
   and 10% gold.
 - **Trading:** the weight is reset only when it is more than 5 percentage points away from its
   target; a reset costs 10 bps per euro traded.
-- **Benchmarks:** 100% MSCI World, and a static 75/25 mix of the same building blocks with a similar
-  volatility.
+- **Benchmarks:** 100% MSCI World; a static 75/25 mix of the same building blocks with a similar
+  volatility; and a static mix at the strategy's average equity share (89/11 with the prospectus
+  settings, reset every quarter), which separates the timing of the filter from the effect of
+  holding fewer equities.
 - **Sample:** monthly data, October 2006 to October 2026, in euros.
 
 ## What the app shows
@@ -49,7 +51,7 @@ One page, laid out like a fund factsheet.
 
 | Where | Assumption |
 |---|---|
-| Top of the page | Investor's life stage (base equity share 100%, 90% or 80%), trend filter (off, or 6, 8, 10 or 12 months), trading cost (0, 10, 25 or 50 bps), benchmark (100% MSCI World or the static 75/25 mix) |
+| Top of the page | Investor's life stage (base equity share 100%, 90% or 80%), trend filter (off, or 6, 8, 10 or 12 months), trading cost (0, 10, 25 or 50 bps), benchmark (100% MSCI World, the static 75/25 mix, or a static mix with the strategy's average equity share) |
 | Savings plan tab | Monthly savings (Plan A, Plan B or your own) and cautious or historical returns |
 
 Everything else is fixed at the values of the prospectus: the equity share kept while the trend is
