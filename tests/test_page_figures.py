@@ -246,8 +246,8 @@ def test_savings_plan_cells_and_tables(tables):
 
 def test_robustness_cells(tables, monthly):
     cells = small_cells(open_page("Robustness & costs"))
-    assert cells["Trades"] == ("31", "33 from January 2006")
-    assert cells["Turnover p.a."] == ("140%", f"{pct(tables['trading']['Umsatz p.a.'], 0)} from January 2006")
+    assert cells["Trades"] == ("31", "33 counted from January 2006")
+    assert cells["Turnover p.a."] == ("140%", f"{pct(tables['trading']['Umsatz p.a.'], 0)} counted from January 2006")
     assert cells["Trading cost p.a."][0] == pct(tables["costs"]["10 bp"]["Kosten p.a. (CAGR-Verlust gegen 0 bp)"])
     assert cells["Breakeven vs MSCI World"][0] == "32 bps"
     assert cells["Fund costs p.a."][0] == pct(tables["fees"]["T100"])

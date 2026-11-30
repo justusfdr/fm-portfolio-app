@@ -153,9 +153,9 @@ def test_trades_and_turnover_are_also_shown_as_the_notebook_counts_them(tables):
     trades, turnover = tables["trading"]["Umschichtungen"], ex.percent(tables["trading"]["Umsatz p.a."], 0)
     assert (trades, turnover) == (33, "144%")
     robustness = text(open_page("Robustness & costs"))
-    assert f">{trades} from January 2006<" in robustness and f">{turnover} from January 2006<" in robustness
+    assert f">{trades} counted from January 2006<" in robustness and f">{turnover} counted from January 2006<" in robustness
     performance = text(open_page("Performance"))
-    assert f"<b>31</b> trades ({trades} from January 2006)" in performance
+    assert f"<b>31</b> trades ({trades} counted from January 2006, when the simulation starts)" in performance
     assert f"Counted from January 2006, when the simulation starts, it is {trades} resets and {turnover} a year." \
         in performance
     shorter = text(open_page("Performance", period=("Jan 2010", "Oct 2026")))

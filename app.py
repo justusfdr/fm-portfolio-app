@@ -594,7 +594,7 @@ with st.container(key="tour-chart"):
             f'</span></h3><span class="stat">average <b>{pct(trading["average_equity_share"], 0)}</b> · trend down in '
             f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> '
             f'trade{"" if trading["trades"] == 1 else "s"}'
-            + (f' ({whole["trades"]} from {whole["start"]})' if whole else '') +
+            + (f' ({whole["trades"]} counted from {whole["start"]}, when the simulation starts)' if whole else '') +
             '</span></div><div class="sec-sub strip-key"><span><i class="key down"></i>Months in which the trend '
             'was down</span><span><i class="key share"></i>Equity share held; the rest is in the defensive part: '
             'Bund 10Y, euro government bonds 2Y and gold</span></div>')
@@ -1167,9 +1167,9 @@ def render_robustness():
                     "sold, as a share of the portfolio", top=0)
             + cells([
                 ("Trades", str(trading["trades"]),
-                 f"{whole['trades']} from {whole['start']}" if whole else f"{trading['trades_per_year']:.1f} a year"),
+                 f"{whole['trades']} counted from {whole['start']}" if whole else f"{trading['trades_per_year']:.1f} a year"),
                 ("Turnover p.a.", pct(trading["turnover_per_year"], 0),
-                 f"{pct(whole['turnover_per_year'], 0)} from {whole['start']}" if whole else "Bought plus sold"),
+                 f"{pct(whole['turnover_per_year'], 0)} counted from {whole['start']}" if whole else "Bought plus sold"),
                 ("Trading cost p.a.", pct(trading["cost_per_year"]), "Growth lost to trading"),
                 (f"Breakeven vs {bench_short}", breakeven_text(breakeven),
                  "Lead gone if both pay it" if bench == STATIC else "Where the lead is gone"),
