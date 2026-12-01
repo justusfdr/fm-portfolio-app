@@ -1,8 +1,10 @@
-# Lifecycle Trend Portfolio: interactive backtest
+# Lifecycle Trend Portfolio: the fund for its saver
 
-Streamlit app for the 2270 Financial Modeling group assignment (Group BH). It opens on the settings
-of the investor prospectus. Changing an assumption updates every number, and the page always shows
-how the result compares with the two benchmarks and with the prospectus settings.
+Streamlit app for the 2270 Financial Modeling group assignment (Group BH). It presents the group's
+fund to the person it is made for: a saver in their mid-20s without investing experience who wants
+to know what the fund does and what their own monthly savings could become. The fund's rule is
+fixed, as in the prospectus; the visitor sets up their own savings plan and can try one what-if on
+the track record.
 
 - Deployed app: https://fm-portfolio-app-7kc3mhtxwxj62mflsghcj5.streamlit.app
 - Notebook: _to be added_
@@ -30,40 +32,45 @@ how the result compares with the two benchmarks and with the prospectus settings
 
 ## What the app shows
 
-One page, laid out like a fund factsheet.
+One page, top to bottom:
 
-- **Header:** what a one-off 10,000 € became, compound growth, maximum drawdown and Sharpe ratio,
-  each next to the chosen benchmark.
-- **Change an assumption:** four choices (see below) and a badge that says whether the prospectus
-  settings or a changed scenario are shown. "Reset" goes back to the prospectus.
-- **Growth of 1 €:** the strategy against both benchmarks, both starting at 1, with the strategy's
-  equity share underneath. When a choice changes the result, the prospectus result appears as a
-  dashed line.
-- **Key figures:** one sentence comparing return and risk with the benchmark, and the six required
-  measures: average return, volatility, Sharpe ratio, alpha with its t-statistic, information
-  ratio and beta. Below them, growth and largest loss in the first and in the second half of the
-  period, for any scenario; on the prospectus settings a short note says what the figures do not
-  show.
+- **Header:** the fund's name and line, and four figures next to MSCI World: the largest loss in 20
+  years, growth a year, what a one-off 10,000 € became, and the ongoing costs (no extra fund fee).
+  The "Factsheet (PDF)" button is here.
+- **What the fund aims for and how it works:** three aims in plain words, one line on what the fund
+  does not promise (taken from the backtest's figures), the rule in four steps, the position at the
+  end of the sample, and the equity share by age as a chart.
 - **Four tabs:**
-  - *All measures*: every measure for the three portfolios with a line on what it means, and the
-    strategy against each benchmark.
-  - *Risk*: drawdowns, stress periods and recoveries, and how large losses got.
-  - *Savings plan*: the monthly savings plan of the prospectus with the glide path, simulated to
-    retirement and through the withdrawal years, and the last 20 years as this plan.
-  - *Method & data*: the rule step by step, the look-ahead check, how the backtest works, its
-    limits, the data sources, and the page's own check against the notebook.
-- **Factsheet (PDF):** the scenario shown as a two-page PDF.
+  - *Savings plan* (opens first): monthly savings (Plan A, Plan B or an own plan), the visitor's age
+    (18 to 60) and what they have already saved, and cautious or historical returns. The plan is
+    simulated to retirement at 65 and through the withdrawal years to 85, in the fund and in three
+    other portfolios, and replayed over the last years as they were (20 at most, fewer if the saving
+    years are fewer). A preset plan started later than 25 pays the amounts its schedule sets from that
+    age on.
+  - *Track record*: the backtest of October 2006 to October 2026. Growth of 1 € for the strategy and
+    its three benchmarks (100% MSCI World, the static 75/25 mix, the static 89/11 mix), the equity
+    share held, the six required measures against MSCI World, a table with every measure of the four
+    portfolios, the two halves of the period, drawdowns, stress periods and how large losses got. One
+    control: the length of the trend filter (off, 6, 8, 10 or 12 months) as a what-if; the fund's rule
+    stays visible as a dashed line and a column. The what-if reaches nothing outside this tab.
+  - *Method & data*: how the backtest works, what a trading cost of 3, 10 or 25 bp would have cost,
+    the look-ahead check, the limitations, the data sources and the page's own check against the
+    notebook.
+  - *Documents*: the investor prospectus, the notebook (on GitHub and in Colab), the factsheet, the
+    monthly returns as CSV and the repository. The prospectus and the notebook are offered as soon as
+    `documents/prospectus.pdf` and `notebook/FM_Submission_Notebook.ipynb` are in the repository.
+- **Factsheet (PDF):** two pages on the fund's rule with the savings plan set up on the page.
 
-## Assumptions you can change
+## What you can change
 
-| Where | Assumption |
+| Where | Input |
 |---|---|
-| Top of the page | Investor's life stage (base equity share 100%, 90% or 80%), trend filter (off, or 6, 8, 10 or 12 months), trading cost (0 as in the base case, or 3, 10 or 25 bps), benchmark (100% MSCI World, the static 75/25 mix, or a static mix with the strategy's average equity share) |
-| Savings plan tab | Monthly savings (Plan A, Plan B or your own) and cautious or historical returns |
+| Savings plan tab | Monthly savings (Plan A, Plan B or your own), your age, what you have already saved, cautious or historical returns |
+| Track record tab | Length of the trend filter as a what-if (off, 6, 8, 10 or 12 months; the fund uses 10) |
 
-Everything else is fixed at the values of the prospectus: the equity share kept while the trend is
-down (50%), the tolerance band (5 percentage points), the glide path, the period and the ages of
-the savings plan. Every choice is kept in the page address, so a link reproduces the exact view.
+Everything else is fixed at the fund's rule: the glide path, the share kept while the trend is down
+(50%), the tolerance band (5 percentage points), no trading cost, and the three benchmarks. The
+inputs are kept in the page address, so a link reproduces the plan and the what-if.
 
 ## Same numbers as the notebook
 
@@ -84,16 +91,19 @@ sources, adjustments and formulas of the group's notebook, and the tests prove i
   retirement and of the withdrawal years (Section 9), the lifecycle comparison, the last 20 years as
   a plan and the crash test. The return series are already net of ongoing costs, so the plan
   deducts no cost a second time; a test checks that too.
-- `tests/test_page_figures.py` runs the page and reads every figure of the prospectus view from its
-  own cell. Each one is compared with the notebook's table, or with a value worked out in the test
+- `tests/test_page_figures.py` runs the page and reads every figure of the fund's rule from its
+  own cell, the four portfolios of the track record and the notebook's trading-cost table included. Each one is compared with the notebook's table, or with a value worked out in the test
   from the notebook's monthly returns.
-- `tests/test_app.py` runs the page with every choice it offers and with live, revised and
-  unreachable data. The filter lengths and trading costs on offer are rows of the notebook's own
-  tables, and the test compares them. `tests/test_data.py` checks the download functions against
-  recorded answers of the three sources. `tests/test_engine.py` and `tests/test_explain.py` check
-  the formulas and the wording against cases worked out by hand.
+- `tests/test_app.py` runs the page with every tab open and with live, revised and unreachable
+  data. It checks that the rule offers no choices, that the top of the page states the aims and the
+  four steps, that ages 18 to 60 and money already saved run with sensible text and charts, that the
+  what-if changes the track record and nothing else (also after a tab switch and from a link), and
+  the documents with and without the final files. `tests/test_factsheet.py` reads the PDF back.
+  `tests/test_data.py` checks the download functions against recorded answers of the three
+  sources. `tests/test_engine.py` and `tests/test_explain.py` check the formulas and the wording
+  against cases worked out by hand.
 
-The page shows the check too: the *Method & data* tab recalculates the prospectus settings on every
+The page shows the check too: the *Method & data* tab recalculates the fund's rule on every
 visit and puts the six required measures next to the values the notebook exported, together with
 the number of monthly returns that are identical.
 
@@ -132,7 +142,7 @@ always deliver the same values as the saved copy in `data/`. If a source cannot 
 delivers other values than the copy, the app uses the copy and says so on the page, so the figures
 stay those of the prospectus. Refresh the copy with `python update_snapshot.py`.
 
-Run the tests:
+Run the tests (186 tests, about 40 seconds):
 
 ```bash
 pip install -r requirements-dev.txt
@@ -168,9 +178,9 @@ pytest
   the data off at several dates and checks that earlier months do not change.
 - **Costs.** Every month the ongoing costs of the building blocks are deducted at the weights
   actually held (0.20% a year for the equity ETF, 0.12% for the gold ETC, nothing for the bonds held
-  directly), for the strategy and for every benchmark. No trading cost in the base case; the choice
-  of 3, 10 or 25 bps charges every euro bought or sold when the weight is reset (the first purchase
-  is free). Taxes are not included. The savings plan uses the same series, net of these costs.
+  directly), for the strategy and for every benchmark. No trading cost in the base case; the
+  *Method & data* tab shows what 3, 10 or 25 bps on every euro bought or sold would have cost (the
+  first purchase is free). Taxes are not included. The savings plan uses the same series, net of these costs.
 - **Performance measures.** Average return = 12 × mean monthly return; volatility = √12 × standard
   deviation; Sharpe ratio = annualised mean return above the risk-free rate (3-month euro rate) ÷
   annualised volatility; beta and alpha from regressing the return above the risk-free rate on the
@@ -189,8 +199,9 @@ pytest
 1. Make the repository public (the graders must reach it without a login).
 2. On https://share.streamlit.io choose **Create app**, select this repository, branch `main` and
    file `app.py`, and set Python 3.12 under *Advanced settings*.
-3. Add the app URL and the repository URL to the prospectus, the notebook and this README, and the
-   notebook link to `NOTEBOOK_URL` in `strategy.py`.
+3. Add the app URL and the repository URL to the prospectus, the notebook and this README.
+4. Put the final notebook at `notebook/FM_Submission_Notebook.ipynb` and the prospectus at
+   `documents/prospectus.pdf`; the *Documents* tab then offers both (paths set in `strategy.py`).
 
 ## Use of AI
 

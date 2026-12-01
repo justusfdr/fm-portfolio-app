@@ -3,8 +3,10 @@
 Run locally:  streamlit run app.py
 
 The page always shows the fund's rule as the prospectus describes it; nothing about the rule can be
-changed. Top to bottom: the dark band with the headline figures, then tabs: the savings plan, the
-track record of the backtest against its three benchmarks, and method and data.
+changed. Top to bottom: the dark band with the headline figures, what the fund aims for and how its
+rule works, then four tabs: the visitor's savings plan, the track record of the backtest against its
+three benchmarks (with the length of the trend filter as the one what-if), method and data, and the
+documents. Only the open tab is calculated.
 data.py loads the market data, backtest.py runs the allocation rule and measures the result, plan.py
 runs the savings plan; the same formulas are used in the group's notebook. The strategy's settings and
 texts live in strategy.py, charts.py draws the charts, explain.py words the results, factsheet.py
