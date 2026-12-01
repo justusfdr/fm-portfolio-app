@@ -1,4 +1,4 @@
-"""Every figure of the prospectus view, read from its own cell and checked against an independent value.
+"""Every figure of the fund's rule on the page, read from its own cell and checked against an independent value.
 
 The expected values come from the notebook's exported tables, or are worked out here with plain
 numpy and pandas from the notebook's monthly returns. None of them is calculated with the app's
@@ -10,11 +10,12 @@ import pandas as pd
 import pytest
 
 import explain as ex
-from pagetools import key_figures, open_page, plain, small_cells, table_under, text
+from pagetools import hero, key_figures, open_page, plain, small_cells, table_under, text
 
 pytestmark = pytest.mark.usefixtures("offline")
 CHOSEN = "Gewählte Strategie (Filter, Basis 100 %)"
 MARKET = "Benchmark: 100 % MSCI World TR*"
+MIXES = ("Statisch 75/25", "Statisch 89/11")
 pct, num, eur = ex.percent, ex.number, ex.euros
 
 
@@ -53,22 +54,27 @@ def worst_twelve_months(returns: pd.Series) -> float:
 # ------------------------------------------------------------------ Performance
 
 def test_measures_table_row_by_row(tables, monthly):
-    rows = {row[0]: row for row in table_under(open_page("All measures"), "Performance measures")[1:]}
-    own, mix, market = tables["measures"][CHOSEN], tables["measures"]["Statisch 75/25"], tables["measures"][MARKET]
+    """All measures of the four portfolios side by side, as the notebook's table of measures prints them."""
+    rows = {row[0]: row for row in table_under(open_page("Track record"), "All measures")[1:]}
+    portfolios = [tables["measures"][name] for name in (CHOSEN, MARKET, *MIXES)]
     alpha = tables["alpha"]["gegen 100 % MSCI World"]
 
     def row(label: str) -> list[str]:
-        return rows[label][1:4]                                    # strategy, static mix, MSCI World
+        return rows[label][1:5]                                    # strategy, MSCI World, 75/25 mix, 89/11 mix
 
-    assert row("Average return p.a.") == [pct(x["Ø Rendite p.a."]) for x in (own, mix, market)]
-    assert row("Volatility p.a.") == [pct(x["Vola p.a."]) for x in (own, mix, market)]
-    assert row("Sharpe ratio") == [num(x["Sharpe"]) for x in (own, mix, market)]
-    assert row("Maximum drawdown") == [pct(x["MaxDD"]) for x in (own, mix, market)]
-    assert row("Worst 12 months") == [pct(x["Worst 12M"]) for x in (own, mix, market)]
-    assert row("Compound growth p.a.") == [pct(x["CAGR"]) for x in (own, mix, market)]
+    assert row("Average return p.a.") == [pct(x["Ø Rendite p.a."]) for x in portfolios]
+    assert row("Volatility p.a.") == [pct(x["Vola p.a."]) for x in portfolios]
+    assert row("Sharpe ratio") == [num(x["Sharpe"]) for x in portfolios]
+    assert row("Maximum drawdown") == [pct(x["MaxDD"]) for x in portfolios]
+    assert row("Worst 12 months") == [pct(x["Worst 12M"]) for x in portfolios]
+    assert row("Compound growth p.a.") == [pct(x["CAGR"]) for x in portfolios]
     assert row("Alpha p.a.")[0] == f"{pct(alpha['Alpha p.a.'])} t {num(alpha['t (Newey-West)'])}"
-    assert row("Beta")[0] == num(alpha["Beta"]) and row("Beta")[2] == "1.00"
-    assert row("Information ratio")[0] == num(own["Information Ratio"]) and row("Information ratio")[2] == "–"
+    assert row("Beta")[0] == num(alpha["Beta"]) and row("Beta")[1] == "1.00"
+    assert row("Information ratio")[0] == num(portfolios[0]["Information Ratio"]) and row("Information ratio")[1] == "–"
+    for i, name in ((2, MIXES[0]), (3, MIXES[1])):                 # the two mixes against MSCI World
+        mix = tables["measures"][name]
+        assert row("Alpha p.a.")[i] == pct(mix["Alpha p.a."]) and row("Beta")[i] == num(mix["Beta (nicht annualisiert)"])
+        assert row("Information ratio")[i] == num(mix["Information Ratio"]), name
 
     active = monthly["strategy"] - monthly["market"]
     assert row("Tracking error p.a.")[0] == pct(active.std() * np.sqrt(12))
@@ -79,14 +85,43 @@ def test_measures_table_row_by_row(tables, monthly):
     assert row("Appraisal ratio")[0] == num(regression_form) == "0.63"
 
 
-def test_relative_measures_against_both_benchmarks(tables):
-    rows = table_under(open_page("All measures"), "The strategy against each benchmark")
+def test_relative_measures_against_each_benchmark(tables):
+    rows = table_under(open_page("Track record"), "The strategy against each benchmark")
     for row, name in ((rows[1], "gegen 100 % MSCI World"), (rows[2], "gegen statisch 75/25")):
         reference = tables["alpha"][name]
         assert row[1] == ex.points(reference["Aktive Rendite p.a."])
         assert row[2] == f"{pct(reference['Alpha p.a.'])} t {num(reference['t (Newey-West)'])}"
         assert row[3] == num(reference["Beta"])
-    assert rows[1][0] == "Against MSCI World" and rows[2][0] == "Against the 75/25 mix"
+    matched = tables["matched"]                                    # the strategy against the 89/11 mix
+    assert rows[3][1] == ex.points(matched["Aktive Rendite p.a."]) == "+0.69 pp"
+    assert rows[3][2].startswith(pct(matched["Alpha p.a."])) and rows[3][3] == num(matched["Beta"])
+    assert rows[3][4] == num(matched["Information Ratio"]) == "0.16"
+    assert [row[0] for row in rows[1:]] == ["Against MSCI World", "Against the 75/25 mix", "Against the 89/11 mix"]
+
+
+def test_the_six_key_figures(tables):
+    figures = key_figures(open_page("Track record"))
+    reference, alpha = tables["measures"][CHOSEN], tables["alpha"]["gegen 100 % MSCI World"]
+    for value in (pct(reference["Ø Rendite p.a."]), pct(reference["Vola p.a."]), num(reference["Sharpe"]),
+                  pct(reference["Alpha p.a."]), num(reference["Information Ratio"]),
+                  num(reference["Beta (nicht annualisiert)"])):
+        assert f'<div class="kf-v">{value}</div>' in figures, value
+    assert f"t {num(alpha['t (Newey-West)'])} · p {num(alpha['p-Wert (zweiseitig)'], 3)}" in figures
+
+
+def test_the_two_halves(tables):
+    halves = tables["halves"]
+    own, market = "Gewählte Strategie (10 M, 0,5, 100 %)", "100 % MSCI World TR*"
+    page = open_page("Track record")
+    rows = table_under(page, "Does it hold in both halves of the period?")[1:]
+    for row, half in zip(rows, ("1. Hälfte", "2. Hälfte")):
+        mine, theirs = halves[f"{half}|{own}"], halves[f"{half}|{market}"]
+        assert row[1:3] == [pct(mine["CAGR"]), pct(theirs["CAGR"])], half
+        assert row[3] == ex.points(mine["CAGR"] - theirs["CAGR"])
+        assert row[4:] == [pct(mine["MaxDD"], 1), pct(theirs["MaxDD"], 1)]
+    second = halves[f"2. Hälfte|{own}"]["CAGR"] - halves[f"2. Hälfte|{market}"]["CAGR"]
+    assert (f"Its lead in return did not hold: ahead of MSCI World in the first half, it was "
+            f"{ex.points(-second).lstrip('+')} a year behind in the second.") in plain(text(page))
 
 
 
@@ -94,7 +129,7 @@ def test_relative_measures_against_both_benchmarks(tables):
 # ------------------------------------------------------------------ Risk
 
 def test_risk_cells(tables, monthly):
-    page = open_page("Risk")
+    page = open_page("Track record")
     cells = small_cells(page)
     own, market = tables["risk"]["Filter, Basis 100 % (bis Alter 50)"], tables["risk"]["100 % MSCI World"]
     assert cells["Maximum drawdown"] == (pct(own["Max. Verlust vom Höchststand"], 1),
@@ -113,7 +148,7 @@ def test_risk_cells(tables, monthly):
 
 
 def test_largest_drawdown_and_its_month(monthly):
-    whole = plain(text(open_page("Risk")))
+    whole = plain(text(open_page("Track record")))
     parts = []
     for column in ("strategy", "market"):
         losses = losses_from_the_high(monthly[column])
@@ -125,15 +160,16 @@ def test_largest_drawdown_and_its_month(monthly):
 
 
 def test_stress_table_row_by_row(tables):
-    page = open_page("Risk")
+    page = open_page("Track record")
     rows = [row for row in table_under(page, "Stress periods")[1:] if len(row) > 1]
     assert len(rows) == len(tables["stress"]) == 8
     gaps = []
     for row, reference in zip(rows, tables["stress"].values()):
         assert f"· {reference['Monate']:.0f} months" in row[0]
-        assert row[1:4] == [pct(reference[name], 1) for name in ("Strategie", "100 % Aktien", "Statisch 75/25")]
-        assert row[4] == ex.points(reference["Strategie minus 100 % Aktien (pp)"] / 100, 1)
-        assert row[5] == pct(reference["Ø Aktienquote Strategie"], 0)
+        assert row[1:5] == [pct(reference[name], 1)
+                            for name in ("Strategie", "100 % Aktien", "Statisch 75/25", "Statisch 89/11")]
+        assert row[5] == ex.points(reference["Strategie minus 100 % Aktien (pp)"] / 100, 1)
+        assert row[6] == pct(reference["Ø Aktienquote Strategie"], 0)
         gaps.append(reference["Strategie minus 100 % Aktien (pp)"])
     crises, recoveries = np.mean(gaps[:6]), np.mean(gaps[6:])
     assert (f"In the 6 stress periods the strategy was on average {crises:.1f} pp ahead of MSCI World; in the "
@@ -192,14 +228,17 @@ def test_savings_plan_cells_and_tables(tables):
 # ------------------------------------------------------------------ the top of the page
 
 def test_money_sentence_and_chart_legend(monthly):
-    page = open_page()
+    page = open_page("Track record")
     whole = text(page)
     ends = {column: 10_000 * float(np.prod(1 + monthly[column])) for column in ("strategy", "static", "market")}
     assert f"10,000 € invested once at the end of September 2006 grew to <b>{eur(ends['strategy'])}</b> by October 2026" in whole
     assert f"grew to {eur(ends['static'])} in the 75/25 mix" in whole
     assert f"grew to {eur(ends['market'])} in MSCI World" in whole
     assert f"average <b>{pct(monthly['equity_share_100'].mean(), 0)}</b>" in whole
-    assert 'class="kf-v">' in key_figures(page)
+    for name, column in (("Lifecycle Trend Portfolio", "strategy"), ("MSCI World", "market")):
+        assert f"{name}<b>{np.prod(1 + monthly[column]):.2f}</b>" in whole, name
+    band = hero(page)                                              # the dark band shows the same money
+    assert f"One-off 10,000 € from end of Sep 2006 {eur(ends['strategy'])} MSCI World {eur(ends['market'])}" in band
 
 
 # ------------------------------------------------------------------ Method & data
@@ -212,14 +251,23 @@ def test_look_ahead_table_and_current_position(tables, notebook):
         assert row[1:] == [pct(reference["CAGR"]), pct(reference["MaxDD"], 1), num(reference["Sharpe"])]
     level = (1 + notebook["equity"].dropna()).cumprod()
     assert level.iloc[-1] > level.iloc[-10:].mean()
-    assert ("End of October 2026: the index is above its 10-month average, so the target for the next month is "
-            "100% equities.") in plain(text(page))
+    assert "End of October 2026: the MSCI World is above its 10-month average" in plain(text(page))
+
+
+def test_trading_cost_sensitivity_as_in_the_notebook(tables):
+    """The trading cost is fixed at zero; the notebook's 0 / 3 / 10 / 25 bp table replaces the old choice."""
+    rows = table_under(open_page("Method & data"), "What if trading cost money?")
+    assert rows[0] == ["Trading cost", "Growth p.a.", "Growth lost a year", "Sharpe ratio", "Max. drawdown"]
+    assert [row[0] for row in rows[1:]] == ["0 bp · base case", "3 bp", "10 bp", "25 bp"]
+    for row, reference in zip(rows[1:], tables["costs"].values()):
+        assert row[1:] == [pct(reference["CAGR"]), pct(reference["Kosten p.a. (CAGR-Verlust gegen 0 bp)"]),
+                           num(reference["Sharpe"]), pct(reference["MaxDD"], 1)]
 
 
 def test_the_page_shows_its_check_against_the_notebook(tables):
-    """The Method tab recalculates the prospectus settings and puts them next to the notebook's exported values."""
+    """The Method tab recalculates the fund's rule and puts it next to the notebook's exported values."""
     own = tables["measures"][CHOSEN]
-    for changes in ({}, {"filter": 6, "cost": 25, "stage": "retired"}):      # the check is always the prospectus
+    for changes in ({}, {"filter": 6}):                     # a what-if left in the session does not reach the check
         page = open_page("Method & data", **changes)
         rows = {row[0]: row[1:] for row in table_under(page, "Checked against the notebook")[1:]}
         assert list(rows) == ["Average return p.a.", "Volatility p.a.", "Sharpe ratio", "Alpha p.a.",
