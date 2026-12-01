@@ -49,7 +49,8 @@ def test_simulation_trades_only_outside_the_band():
     equity = pd.Series([0.20, 0.20, -0.10, 0.0], index=index)
     defensive = pd.Series(0.0, index=index)
     target = pd.Series(0.5, index=index)
-    run = bt.simulate(equity, defensive, target, band=0.05, cost=0.01)
+    run = bt.simulate(equity, defensive, target, band=0.05, cost=0.01, ongoing_equity=0.0, ongoing_defensive=0.0)
+    assert (run["ongoing"] == 0).all()
 
     # month 1: bought at 50%, free of charge
     assert run["traded"].iloc[0] == 0 and run["net"].iloc[0] == pytest.approx(0.10)
@@ -66,13 +67,40 @@ def test_simulation_trades_only_outside_the_band():
     assert run["traded"].iloc[3] == 0
 
 
+def test_ongoing_costs_by_hand():
+    """0.20% a year on the equity part, 0.012% on the defensive part, a twelfth a month at the weights held."""
+    assert bt.defensive_ongoing_cost() == pytest.approx(0.1 * 0.0012)             # 10% gold ETC, bonds held directly
+    assert bt.ongoing_cost(0.75) == pytest.approx(0.75 * 0.0020 + 0.25 * 0.00012)
+    index = months(2)
+    equity, defensive = pd.Series([0.10, 0.0], index=index), pd.Series([0.0, 0.01], index=index)
+    run = bt.simulate(equity, defensive, pd.Series(0.5, index=index), band=0.05)
+    first = (0.5 * 0.0020 + 0.5 * 0.00012) / 12
+    assert run["gross"].iloc[0] == pytest.approx(0.05)
+    assert run["ongoing"].iloc[0] == pytest.approx(first)
+    assert run["net"].iloc[0] == pytest.approx(0.05 - first)
+    weight = 0.5 * 1.10 / 1.05                       # drifts with the return before costs: 52.4%, inside the band
+    assert run["equity_share"].iloc[1] == pytest.approx(weight) and run["traded"].iloc[1] == 0
+    second = (weight * 0.0020 + (1 - weight) * 0.00012) / 12
+    assert run["ongoing"].iloc[1] == pytest.approx(second)
+    assert run["net"].iloc[1] == pytest.approx((1 - weight) * 0.01 - second)
+
+
 def test_a_fully_invested_portfolio_does_not_drift():
     index = months(12)
     rng = np.random.default_rng(1)
     equity = pd.Series(rng.normal(0.01, 0.05, 12), index=index)
     run = bt.simulate(equity, pd.Series(0.001, index=index), pd.Series(1.0, index=index))
     assert (run["equity_share"] == 1.0).all() and (run["traded"] == 0).all()
-    assert run["net"].to_numpy() == pytest.approx(equity.to_numpy())
+    assert run["gross"].to_numpy() == pytest.approx(equity.to_numpy())
+    assert run["net"].to_numpy() == pytest.approx(equity.to_numpy() - 0.0020 / 12)   # the ETF's ongoing cost
+
+
+def test_the_market_is_net_of_the_etf_cost(returns):
+    market = bt.market_return(returns).dropna()
+    gap = returns["equity"].reindex(market.index) - market
+    assert len(market) > 241 and gap.to_numpy() == pytest.approx(np.full(len(market), 0.0020 / 12), rel=1e-9)
+    result = bt.evaluate_scenario(returns)
+    assert result["series"]["market"].equals(market.reindex(result["run"].index))
 
 
 def test_trading_cost_only_lowers_the_months_with_a_trade(returns):
@@ -84,7 +112,7 @@ def test_trading_cost_only_lowers_the_months_with_a_trade(returns):
 def test_a_factor_of_one_switches_the_filter_off(returns):
     run = bt.run_rule(returns, risk_off=1.0)
     assert (run["traded"] == 0).all()
-    assert run["net"].to_numpy() == pytest.approx(returns["equity"].reindex(run.index).to_numpy())
+    assert run["net"].to_numpy() == pytest.approx(bt.market_return(returns).reindex(run.index).to_numpy(), rel=1e-12)
 
 
 # ------------------------------------------------------------------ performance measures
@@ -210,18 +238,20 @@ def test_scenario_is_consistent(returns):
     assert len(result["run"]) == 241 and result["run"].index[0] == pd.Timestamp("2006-10-31")
     trading = result["trading"]
     assert trading["trades"] == int((result["run"]["traded"] > 0).sum())
-    assert 0 < trading["cost_per_year"] < 0.005
+    assert trading["cost_per_year"] == 0                                    # no trading cost in the base case
+    assert 0.0017 < trading["ongoing_cost_per_year"] < 0.0019                # about 0.18% a year
     assert (1 + result["run"]["gross"]).prod() > (1 + result["run"]["net"]).prod()      # costs lower the result
     assert result["relative"]["market"]["market"]["Beta"] == 1.0
-    without_costs = bt.evaluate_scenario(returns, cost_bps=0)
-    assert without_costs["trading"]["cost_per_year"] == 0
+    charged = bt.evaluate_scenario(returns, cost_bps=10)
+    assert 0 < charged["trading"]["cost_per_year"] < 0.005
+    assert charged["trading"]["ongoing_cost_per_year"] == trading["ongoing_cost_per_year"]   # the same weights
 
 
 def test_breakeven_cost_makes_the_final_values_equal(returns):
     result = bt.evaluate_scenario(returns)
     run, market = result["run"], result["series"]["market"]
     bps = bt.breakeven_cost_bps(run, market)
-    at_breakeven = (1 + run["gross"] - bps / 1e4 * run["traded"]).prod()
+    at_breakeven = (1 + run["gross"] - run["ongoing"] - bps / 1e4 * run["traded"]).prod()
     assert 0 < bps < 500 and at_breakeven == pytest.approx((1 + market).prod(), rel=1e-9)
     assert bt.breakeven_cost_bps(run, run["gross"] + 0.001) is None          # behind even without costs
     assert bt.breakeven_cost_bps(run, run["gross"] - 0.01) == np.inf         # ahead at any cost tested
@@ -234,9 +264,9 @@ def test_breakeven_against_the_static_mix_charges_both(returns):
     result = bt.evaluate_scenario(returns)
     run, mix = result["run"], result["static_run"]
     bps = bt.breakeven_cost_bps(run, mix)
-    final = lambda frame: (1 + frame["gross"] - bps / 1e4 * frame["traded"]).prod()
+    final = lambda frame: (1 + frame["gross"] - frame["ongoing"] - bps / 1e4 * frame["traded"]).prod()
     assert final(run) == pytest.approx(final(mix), rel=1e-9)
-    assert bps > bt.breakeven_cost_bps(run, result["series"]["static"])      # than with the mix kept at 10 bps
+    assert bps > bt.breakeven_cost_bps(run, result["series"]["static"])      # than with the mix kept at no cost
     assert bt.breakeven_cost_bps(mix, mix) is None                            # no lead over itself
 
 
@@ -261,15 +291,15 @@ def test_stress_table_skips_periods_outside_the_sample(returns):
 
 
 def test_the_matched_mix_holds_the_strategys_average_equity_share(returns):
-    """Reset every quarter without a band: its weight is the strategy's rounded average at every quarter start."""
+    """A static mix at the strategy's rounded average equity share, with the same 5-point band."""
     result = bt.evaluate_scenario(returns, base=0.9)
     share = result["matched_share"]
     assert share == round(float(result["run"]["equity_share"].mean()), 2) and 0.7 < share < 0.9
-    mix = bt.run_matched(returns, share)
+    mix = result["matched_run"]
     held = mix["equity_share"].to_numpy()
-    assert held[::strategy.MATCHED_RESET_MONTHS] == pytest.approx(share)          # back on target every third month
-    assert (mix["traded"].to_numpy()[1::3] == 0).all() and (mix["traded"].to_numpy()[2::3] == 0).all()
-    assert abs(held - share).max() < 0.06                                          # in between it only drifts
+    assert abs(held - share).max() <= strategy.TOLERANCE_BAND + 1e-12             # never further than the band
+    assert (mix["target"] == share).all() and (mix["traded"] > 0).any()
+    assert mix["net"].equals(result["series"]["matched"])
     off = bt.evaluate_scenario(returns, risk_off=1.0)                              # filter off, base 100%
     assert off["matched_share"] == 1.0
-    assert off["series"]["matched"].to_numpy() == pytest.approx(off["series"]["market"].to_numpy())
+    assert off["series"]["matched"].to_numpy() == pytest.approx(off["series"]["market"].to_numpy(), rel=1e-12)

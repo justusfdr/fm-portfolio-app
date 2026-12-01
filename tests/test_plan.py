@@ -135,18 +135,28 @@ def test_simulation_gives_the_notebooks_savings_plan_tables(blocks, bond_return,
 
 def test_lowest_point_matches_the_notebook(blocks, bond_return, tables):
     """The notebook's lifecycle comparison (Section 9, lc_sim): the lowest value against the money paid in,
-    one per path, and of these the 10th percentile, on 2,000 paths. Its static mix there is another series
-    than the static benchmark (it is built with a tolerance band), so the strategy and 100% equities are compared.
+    one per path, and of these the 10th percentile, on the 5,000 paths of the savings-plan tables.
+
+    lc_sim calibrates the static mix with the equity share it held on average, not with its target of 75%,
+    so the app is run here with blocks.held_shares. The notebook builds the strategy's series with base 90%
+    and 80% a second time for this table, with a trend filter that only starts in January 2006; its median
+    with the glide path therefore differs from the app's by a few euros. The other medians agree exactly.
     """
     settings = tables["lowest_point_defaults"]
+    assert (settings["paths"], settings["seed"]) == (strategy.PLAN_PATHS, strategy.PLAN_SEED)
+    rules = (("F GEWÄHLT", plan.LIFECYCLE), ("Strategie ohne Absenkung", plan.CONSTANT),
+             ("Referenz: 100 % Aktien", plan.EQUITY), ("Referenz: statisch 75/25", plan.STATIC))
     for schedule, name in ((PLAN_A, "Plan A"), (PLAN_B, "Plan B")):
         paid = plan.contributions(480, 25, schedule)
-        for theirs, variant in (("F GEWÄHLT", plan.LIFECYCLE), ("Referenz: 100 % Aktien", plan.EQUITY)):
-            result = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
-                                        bond_return=bond_return, n_paths=settings["paths"], seed=settings["seed"])
+        for theirs, variant in rules:
+            result = plan.simulate_plan(blocks.returns, blocks.held_shares, blocks.held_fees, paid=paid,
+                                        variant=variant, bond_return=bond_return, n_paths=settings["paths"],
+                                        seed=settings["seed"])
             reference = tables["lowest_point"][f"{theirs}|{name}"]
             assert result["lowest_ratio_low"] == pytest.approx(
                 reference["Tiefster Stand/Einzahlungen, schlechte 10 %"], rel=1e-9), (name, variant)
+            median = pytest.approx(reference["Median mit 65 (T€)"], rel=1e-4 if variant == plan.LIFECYCLE else 1e-9)
+            assert result["wealth_median"] / 1e3 == median, (name, variant)
 
 
 def test_lowest_point_of_plan_b_reads_as_in_the_notebook(blocks, bond_return, tables):
@@ -168,11 +178,34 @@ def test_plan_defaults_are_the_notebooks(tables):
     assert (strategy.INFLATION, strategy.EQUITY_RISK_PREMIUM) == (defaults["inflation"], defaults["risk_premium"])
 
 
+def test_the_historical_assumption_uses_the_returns_as_they_are(blocks, bond_return):
+    """The series are already net of ongoing costs, so the historical case deducts nothing more."""
+    historical = plan.calibrate(blocks.returns, blocks.shares, blocks.fees, "historical", bond_return)
+    assert np.array_equal(historical, blocks.returns.to_numpy())
+
+
+def test_the_cautious_assumption_deducts_the_ongoing_costs_once(blocks, bond_return):
+    """Shifted so that each series grows at its cautious expectation less its ongoing cost, a year."""
+    cautious = plan.calibrate(blocks.returns, blocks.shares, blocks.fees, "cautious", bond_return)
+    expected = plan.expected_returns(blocks.shares, bond_return, strategy.EQUITY_RISK_PREMIUM)
+    assert blocks.fees["equity"] == pytest.approx(0.0020) and blocks.fees["static"] == pytest.approx(bt.ongoing_cost(0.75))
+    for k, name in enumerate(blocks.returns.columns):
+        growth = np.prod(1 + cautious[:, k]) ** (12 / len(cautious)) - 1
+        assert growth == pytest.approx(expected[name] - blocks.fees[name], abs=1e-10), name
+
+
+def test_the_historical_plan_by_hand_deducts_no_cost():
+    """Two months at 1% and -2%, 100 € paid in at the start of each: the return is used as it is."""
+    history = pd.DataFrame({"equity": [0.01, -0.02]}, index=pd.date_range("2025-11-30", periods=2, freq="ME"))
+    result = plan.historical_plan(history, paid=np.array([100.0, 100.0]), variant=plan.EQUITY, glide_path=[(50, 1.0)])
+    assert result["end_value"] == pytest.approx((100 * 1.01 + 100) * 0.98)
+
+
 def test_historical_plan_matches_the_notebook(blocks, tables):
     for schedule, name in ((PLAN_A, "A: 200 € konstant"), (PLAN_B, "B: Staffel 200-500 €")):
         paid = plan.contributions(240, 25, schedule)
         for theirs, variant in VARIANTS.items():
-            result = plan.historical_plan(blocks.returns, blocks.fees, paid=paid, variant=variant)
+            result = plan.historical_plan(blocks.returns, paid=paid, variant=variant)
             reference = tables["historical_plan"][f"{name}|{theirs}"]
             assert result["end_value"] / 1e3 == pytest.approx(reference["Endwert nominal (T€)"], rel=1e-9)
             assert result["end_value_real"] / 1e3 == pytest.approx(reference["Endwert real, heutige € (T€)"], rel=1e-9)
@@ -252,13 +285,13 @@ def test_months_without_any_payment_are_left_out_of_the_lowest_point(blocks, bon
     """A plan that starts with 0 euros: no division by zero, and the lowest point counts from the first payment."""
     paid = plan.stepped_contributions(240, first=0.0, step=100.0, step_years=2)
     with np.errstate(all="raise"):
-        history = plan.historical_plan(blocks.returns, blocks.fees, paid=paid)
+        history = plan.historical_plan(blocks.returns, paid=paid)
         simulated = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, bond_return=bond_return,
                                        retirement_age=45, n_paths=200)
     assert 0 < history["lowest_ratio"] < 2 and simulated["wealth_median"] > 0
     assert 0 < simulated["lowest_ratio_low"] < 2
-    nothing_yet = plan.historical_plan(blocks.returns, blocks.fees, paid=np.zeros(12), start_capital=1000.0)
-    assert np.isnan(plan.historical_plan(blocks.returns, blocks.fees, paid=np.full(6, 100.0))["lowest_ratio"])
+    nothing_yet = plan.historical_plan(blocks.returns, paid=np.zeros(12), start_capital=1000.0)
+    assert np.isnan(plan.historical_plan(blocks.returns, paid=np.full(6, 100.0))["lowest_ratio"])
     assert nothing_yet["end_value"] > 0
 
 
