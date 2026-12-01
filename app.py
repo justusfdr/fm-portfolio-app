@@ -71,8 +71,10 @@ GLIDE = strategy.GLIDE_PATH
 BASE = GLIDE[0][1]                    # the equity share of a saver up to 50, the one the backtest runs with
 OWN_PLAN = "Own plan"
 KINDS = {"cautious": "Cautious", "historical": "Historical"}
-PLAN = {"p_plan": strategy.PLAN, "p_first": 200, "p_step": 50, "p_every": 5, "p_kind": "cautious"}
-START_AGE, RETIREMENT_AGE, END_AGE = strategy.PLAN_START_AGE, strategy.RETIREMENT_AGE, strategy.END_AGE
+PLAN = {"p_plan": strategy.PLAN, "p_age": strategy.PLAN_START_AGE, "p_saved": 0, "p_first": 200, "p_step": 50,
+        "p_every": 5, "p_kind": "cautious"}         # the savings plan as the tab opens: the prospectus's Plan B
+YOUNGEST, OLDEST = 18, 60                             # ages a visitor can enter: at least five years of saving
+RETIREMENT_AGE, END_AGE = strategy.RETIREMENT_AGE, strategy.END_AGE
 REFERENCE = HERE / "tests" / "notebook_reference"      # what the notebook exported: monthly returns and tables
 FACTSHEET_SETTINGS = {                # the fund's rule in the form the factsheet reads it
     "stage": "build", "months": FUND_MONTHS, "keep": round(strategy.RISK_OFF_FACTOR * 100),
@@ -243,7 +245,7 @@ def heading(title: str, note: str = "", sub: str = "", top: int = 22, level: int
 
 
 # ==========================================================================
-# The dark band at the top: always the fund's rule, against MSCI World
+# The savings plan: always the fund's rule, with the saver's own age, savings and assumption
 # ==========================================================================
 
 def plan_assumption(kind: str, bond: float) -> str:
@@ -254,22 +256,49 @@ def plan_assumption(kind: str, bond: float) -> str:
     return "historical returns of 2006–2026"
 
 
-def plan_common(path: list) -> dict:
-    return dict(start_age=START_AGE, start_capital=0.0, inflation=strategy.INFLATION, glide_path=path)
+def plan_common(age: int, saved: float) -> dict:
+    return dict(start_age=age, start_capital=float(saved), inflation=strategy.INFLATION, glide_path=GLIDE)
+
+
+def savings_plan(name: str, paid: np.ndarray, age: int, saved: float, kind: str) -> factsheet.SavingsPlan:
+    """The plan simulated in all four portfolios, and replayed over the last years as they were.
+
+    The replay uses the last 240 months of history at most (the sample has 241), fewer if the
+    saving years are fewer: the plan's first months, as far as history reaches.
+    """
+    blocks = plan_blocks(returns)
+    common = plan_common(age, saved)
+    results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, kind, bond_return, common)
+    replayed = paid[:min(len(paid), 240)]
+    history = {variant: plan.historical_plan(blocks.returns, paid=replayed, variant=variant, **common)
+               for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
+    return factsheet.SavingsPlan(results, name, age, RETIREMENT_AGE, END_AGE, strategy.SAFETY_LEVEL,
+                                 start_capital=float(saved), schedule=ex.schedule_text(paid, age),
+                                 assumption=plan_assumption(kind, bond_return), history=history)
 
 
 def default_savings_plan() -> factsheet.SavingsPlan:
     """The savings plan of the prospectus, for a factsheet downloaded while another tab is open."""
-    paid = plan.contributions(int((RETIREMENT_AGE - START_AGE) * 12), START_AGE, strategy.PLANS[strategy.PLAN])
-    blocks = plan_blocks(returns)
-    common = plan_common(GLIDE)
-    results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, PLAN["p_kind"], bond_return, common)
-    history = {variant: plan.historical_plan(blocks.returns, paid=paid[:240], variant=variant, **common)
-               for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
-    return factsheet.SavingsPlan(results, strategy.PLAN, START_AGE, RETIREMENT_AGE, END_AGE, strategy.SAFETY_LEVEL,
-                                 start_capital=0.0, schedule=ex.schedule_text(paid, START_AGE),
-                                 assumption=plan_assumption(PLAN["p_kind"], bond_return), history=history)
+    age = PLAN["p_age"]
+    paid = plan.contributions((RETIREMENT_AGE - age) * 12, age, strategy.PLANS[strategy.PLAN])
+    return savings_plan(strategy.PLAN, paid, age, PLAN["p_saved"], PLAN["p_kind"])
 
+
+def preset_note(name: str, age: int) -> str:
+    """What a preset plan means for a saver who is younger or older than the age its schedule starts at."""
+    schedule = sorted(strategy.PLANS[name])
+    first = schedule[0][0]
+    label = name.split(":")[0]
+    if len(schedule) == 1 or age == first:
+        return ""
+    if age > first:
+        return f" {label} is laid out from age {first:g}; starting at {age}, you pay the amounts it sets from {age} on."
+    return f" {label} is laid out from age {first:g}; until then you pay its first amount."
+
+
+# ==========================================================================
+# The dark band at the top: always the fund's rule, against MSCI World
+# ==========================================================================
 
 pdf_parts: dict = {}     # filled by the Savings plan tab, read when the factsheet is downloaded
 
@@ -399,19 +428,15 @@ elif market["status"] == "revised":
 # ==========================================================================
 
 def render_plan():
-    """The savings plan of the prospectus: simulated to retirement, and the last 20 years as they were."""
-    st.html(heading("A savings plan with this fund",
-                    f"saving every month from {START_AGE} to {RETIREMENT_AGE}, then living off the capital",
-                    "The fund's rule is applied as the saver gets older. All results are net of the ongoing costs "
-                    f"of what the fund holds ({strategy.ONGOING_COST_EQUITY:.2%} a year on the equity ETF, "
-                    f"{strategy.ONGOING_COST_GOLD:.2%} on the gold ETC, none on the bonds held directly), before "
-                    "taxes.", top=0))
+    """The visitor's savings plan: simulated to retirement and through the withdrawal years, and replayed."""
+    st.html(heading("Your savings plan", f"saving every month until {RETIREMENT_AGE}, then living off the capital "
+                    f"until {END_AGE}", "The fund's rule is applied as you get older. All results are net of the "
+                    "fund's ongoing costs and before taxes.", top=0))
+    plans = list(strategy.PLANS) + [OWN_PLAN]
     with st.container(border=True, key="plan_inputs"):
         one, two = st.columns(2, gap="large")
         with one:
-            plan_name = st.selectbox("Monthly savings", list(strategy.PLANS) + [OWN_PLAN],
-                                     (list(strategy.PLANS) + [OWN_PLAN]).index(PLAN["p_plan"]), key="p_plan",
-                                     bind=BIND)
+            plan_name = st.selectbox("Monthly savings", plans, plans.index(PLAN["p_plan"]), key="p_plan", bind=BIND)
             if plan_name == OWN_PLAN:
                 a, b_, c = st.columns(3)
                 first_amount = a.number_input("First amount (€)", 0, 10_000, PLAN["p_first"], step=25,
@@ -421,6 +446,11 @@ def render_plan():
                 step_years = c.number_input("Every (years)", 1, 20, PLAN["p_every"], key="p_every", bind=BIND)
             schedule_note = st.empty()
         with two:
+            a, b_ = st.columns(2)
+            age = a.number_input("Your age", YOUNGEST, OLDEST, PLAN["p_age"], step=1, key="p_age", bind=BIND,
+                                 help=f"Your age today in whole years. You save every month until {RETIREMENT_AGE}.")
+            saved = b_.number_input("Already saved (€)", 0, 5_000_000, PLAN["p_saved"], step=1_000, key="p_saved",
+                                    bind=BIND, help="Money you already have and put into the fund at the start.")
             kind = st.segmented_control("Return assumption", list(KINDS), default=PLAN["p_kind"], required=True,
                                         format_func=KINDS.get, key="p_kind", bind=BIND,
                                         help="Cautious: returns are shifted down to today's bond yield plus a "
@@ -431,37 +461,31 @@ def render_plan():
                        f"{strategy.INFLATION:.0%}; the pension has to last to age {END_AGE} in "
                        f"{strategy.SAFETY_LEVEL}% of the simulated retirements.")
 
-    n_saving = int((RETIREMENT_AGE - START_AGE) * 12)
+    age, saved = int(age), float(saved)
+    n_saving = (RETIREMENT_AGE - age) * 12
+    years = n_saving // 12
     if plan_name == OWN_PLAN:
         paid = plan.stepped_contributions(n_saving, float(first_amount), float(step_amount), step_years)
     else:
-        paid = plan.contributions(n_saving, START_AGE, strategy.PLANS[plan_name])
-    if paid.sum() <= 0:
-        st.warning("Enter a monthly amount.", icon=":material/info:")
+        paid = plan.contributions(n_saving, age, strategy.PLANS[plan_name])
+    if paid.sum() <= 0 and saved <= 0:
+        st.warning("Enter a monthly amount or an amount already saved.", icon=":material/info:")
         return
-    amounts = ex.schedule_text(paid, START_AGE)
-    schedule_note.caption(amounts + " The amounts are not raised with inflation.")
-    blocks = plan_blocks(returns)
-    common = plan_common(GLIDE)
-
-    results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, kind, bond_return, common)
+    schedule_note.caption(ex.schedule_text(paid, age)
+                          + (preset_note(plan_name, age) if plan_name != OWN_PLAN else "")
+                          + " The amounts are not raised with inflation.")
+    pdf_parts["plan"] = savings = savings_plan(plan_name, paid, age, saved, kind)
+    results, history = savings.results, savings.history
     mine, equity_plan = results[plan.LIFECYCLE], results[plan.EQUITY]
-    sentence1, sentence2 = ex.plan_sentences(mine, years=n_saving / 12, start_age=START_AGE,
-                                             retirement_age=RETIREMENT_AGE, end_age=END_AGE,
-                                             safety=strategy.SAFETY_LEVEL, start_capital=0.0)
+    sentence1, sentence2 = ex.plan_sentences(mine, years=years, start_age=age, retirement_age=RETIREMENT_AGE,
+                                             end_age=END_AGE, safety=strategy.SAFETY_LEVEL, start_capital=saved)
     st.html(f'<div class="plan-text"><span>{sentence1}</span> <span>{sentence2}</span></div>')
-    assumption = plan_assumption(kind, bond_return)
-    history = {v: plan.historical_plan(blocks.returns, paid=paid[:240], variant=v, **common)
-               for v in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
-    pdf_parts["plan"] = factsheet.SavingsPlan(results, plan_name, START_AGE, RETIREMENT_AGE, END_AGE,
-                                              strategy.SAFETY_LEVEL, start_capital=0.0, schedule=amounts,
-                                              assumption=assumption, history=history)
     ages = mine["ages"]
     keep_rows = np.unique(np.append(np.arange(2, n_saving, 3), n_saving - 1))      # every third month
     fan_col, outcome_col = st.columns([7, 5], gap="large")
     with fan_col:
-        st.html(heading(f"Wealth in today's euros, age {START_AGE} to {RETIREMENT_AGE}",
-                        f"{strategy.PLAN_PATHS:,} simulated paths · {assumption} · inflation "
+        st.html(heading(f"Wealth in today's euros, age {age} to {RETIREMENT_AGE}",
+                        f"{strategy.PLAN_PATHS:,} simulated paths · {savings.assumption} · inflation "
                         f"{strategy.INFLATION * 100:.1f}%", top=0)
                 + legend_html([(charts.STRATEGY, "The fund: typical outcome", ""),
                                (charts.MARKET, "MSCI World: typical outcome", ""),
@@ -482,7 +506,8 @@ def render_plan():
                     (f"Typical outcome at {RETIREMENT_AGE}", eur(mine["wealth_median"]), "Half the paths end higher"),
                     ("Weak outcome", eur(mine["wealth_low"]), "1 in 10 paths ends lower"),
                     ("Strong outcome", eur(mine["wealth_high"]), "1 in 10 paths ends higher"),
-                    ("Paid in", eur(mine["paid_in"]), f"Over {n_saving // 12} years"),
+                    ("Paid in", eur(mine["paid_in"]),
+                     f"Over {ex.count(years, 'year')}" + (f", {eur(saved)} of it at the start" if saved > 0 else "")),
                     ("Pension a month", eur(mine["pension_median"]), "From the typical outcome"),
                     ("Ends below paid in", pct(mine["probability_below_paid_in"], 1), "Share of simulated paths"),
                 ], highlight=0))
@@ -498,7 +523,7 @@ def render_plan():
     st.html(heading("The same plan in four portfolios", "today's euros · the same simulated paths for all",
                     "Ends below paid in: share of paths that end with less purchasing power than was paid in. "
                     "Lowest point: how far the portfolio stood below the money paid in so far at its worst "
-                    "month-end during the saving years; 1 in 10 paths fell further. "
+                    "month-end while saving; 1 in 10 paths fell further. "
                     f"Withdrawal rate: the first-year share of the capital that lasted to age {END_AGE} in "
                     f"{strategy.SAFETY_LEVEL}% of the simulated retirements; a pension is this rate applied to "
                     "the outcome named in its column.")
@@ -507,20 +532,24 @@ def render_plan():
                     row_classes=["sel", "", "rest", "rest"]))       # nine columns: every header takes two lines
 
     own = history[plan.LIFECYCLE]
+    replayed = len(own["value"])
+    span = f"{own['index'][0]:%b %Y} to {own['index'][-1]:%b %Y}"
     hrows = [[f'<span class="tn">{escape(narrow_names[v])}</span>', eur(h["end_value"]),
               pct(h["money_weighted_return"], 1), below(h["lowest_ratio"])] for v, h in history.items()]
-    st.html(heading(f"The last {len(own['value']) // 12} years as this savings plan",
-                    f"{own['index'][0]:%b %Y} – {own['index'][-1]:%b %Y} · paid in {eur(own['paid_in'][-1])} · "
-                    "euros of each date",
-                    "The first 20 years of the plan, replayed with the returns as they were.")
+    reason = (own["end_value"] < history[plan.EQUITY]["end_value"]
+              and own["index"][0] <= pd.Timestamp("2008-12-31") and saved == 0)   # monthly money only, 2008 inside
+    st.html(heading(f"The last {ex.count(replayed // 12, 'year')} as this savings plan",
+                    f"{span.replace(' to ', ' – ')} · paid in {eur(own['paid_in'][-1])} · euros of each date",
+                    (f"The first {ex.count(replayed // 12, 'year')} of your plan, replayed with the returns of "
+                     f"{span} as they were." if replayed < n_saving else
+                     f"Your whole plan, replayed with the returns of {span} as they were."))
             + table(["Portfolio", "End value", "Return a year", "Lowest point"], hrows,
                     row_classes=["sel", "rest", "rest"])
             + '<div class="note">Return a year is money-weighted: the constant yearly return at which the '
               'payments grow to the end value. Lowest point: how far the portfolio stood below the money '
               'paid in at its worst month-end, after the first year.'
             + (' As a monthly plan the strategy ended below MSCI World over these years, because little money '
-               'was invested when the filter helped most, in 2008.'
-               if own["end_value"] < history[plan.EQUITY]["end_value"] else '') + '</div>')
+               'was invested when the filter helped most, in 2008.' if reason else '') + '</div>')
     st.html(f'<div class="note"><b>How to read the simulation.</b> {strategy.PLAN_PATHS:,} paths are built from '
             f'{strategy.PLAN_BLOCK}-month blocks of the monthly returns of {MONTH_LABELS[0]} to {MONTH_LABELS[-1]}, '
             'drawn at random; all four portfolios see the same draws. The cautious assumption keeps the ups and '
