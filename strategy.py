@@ -9,12 +9,14 @@ from __future__ import annotations
 
 # ---------------------------------------------------------------- how the app presents the strategy
 NAME = "Lifecycle Trend Portfolio"
-TAGLINE = "Global equities with a 10-month trend filter and an equity share that falls with age"
+TAGLINE = ("Global equities for the long run, a trend filter for long downturns, and a steadier mix as "
+           "retirement approaches")
 GROUP_NAME = "Group BH"           # the Moodle group name, shown in the header and footer
 COURSE = "2270 Financial Modeling"
 CURRENCY = "EUR"
 REPO_URL = "https://github.com/justusfdr/fm-portfolio-app"
-NOTEBOOK_URL = ""                 # link to the Colab notebook, once it is final
+PROSPECTUS_FILE = "documents/prospectus.pdf"           # offered on the Documents tab once it is in the repository
+NOTEBOOK_FILE = "notebook/FM_Submission_Notebook.ipynb"  # linked on GitHub and in Colab once it is in the repository
 
 # ---------------------------------------------------------------- sample (set explicitly, as in the notebook)
 DATA_START = "2003-01-01"         # first day of the download
@@ -60,7 +62,7 @@ BENCHMARKS = {                    # key: (name, short name, description)
     "market": ("100% MSCI World", "MSCI World", "The global equity market, always fully invested, held as the "
                "same ETF as the strategy's equities (net of its 0.20% ongoing cost)"),
     "static": ("Static 75/25 mix", "75/25 mix", "Same building blocks without the trend filter; similar volatility"),
-    "matched": ("Static mix, same equity share", "same-share mix",
+    "matched": ("Static mix at the average equity share", "average-share mix",
                 "A fixed mix of the same building blocks that always holds the strategy's average equity share "
                 "(89/11 with the prospectus settings), with the same tolerance band. It shows what the timing "
                 "of the trend filter adds beyond simply holding fewer equities"),

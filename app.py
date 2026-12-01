@@ -1,13 +1,14 @@
-"""Streamlit app: change an assumption and see the strategy against its benchmarks.
+"""Streamlit app: the Lifecycle Trend Portfolio, presented to the saver it is made for.
 
 Run locally:  streamlit run app.py
 
-The page opens on the prospectus settings. Four assumptions can be changed: the
-investor's life stage, the trend filter, the trading cost and the benchmark.
-data.py loads the market data, backtest.py runs the allocation rule and measures
-the result, plan.py runs the savings plan; the same formulas are used in the
-group's notebook. The strategy's settings and texts live in strategy.py, charts.py
-draws the charts, explain.py words the results and style.css gives the page its look.
+The page always shows the fund's rule as the prospectus describes it; nothing about the rule can be
+changed. Top to bottom: the dark band with the headline figures, then tabs: the savings plan, the
+track record of the backtest against its three benchmarks, and method and data.
+data.py loads the market data, backtest.py runs the allocation rule and measures the result, plan.py
+runs the savings plan; the same formulas are used in the group's notebook. The strategy's settings and
+texts live in strategy.py, charts.py draws the charts, explain.py words the results, factsheet.py
+builds the PDF and style.css gives the page its look.
 """
 
 from __future__ import annotations
@@ -57,39 +58,28 @@ import strategy                # noqa: E402
 for _name in MODULES:          # remember which version of each file this run has seen
     sys.modules[_name]._seen_mtime = Path(sys.modules[_name].__file__).stat().st_mtime
 
-st.set_page_config(page_title=f"{strategy.NAME} · Backtest", page_icon=":material/monitoring:",
-                   layout="wide")
+st.set_page_config(page_title=strategy.NAME, page_icon=":material/monitoring:", layout="wide")
 st.html(HERE / "style.css")
 
-BIND = "query-params"                 # settings live in the page address, so a scenario can be shared
-CUR = "€"
+BIND = "query-params"                 # the savings plan lives in the page address, so it can be shared by link
 AMOUNT = 10_000                       # the one-off investment the money figures refer to
 STATIC, MARKET, MATCHED = "static", "market", "matched"
-BENCH_LABELS = {MARKET: "100% MSCI World", STATIC: "Static 75/25 mix", MATCHED: "Same equity share"}
-STAGES = {"build": "Up to 50", "sixty": "At 60", "retired": "From 65"}    # life stage -> point of the glide path
+PORTFOLIOS = ["strategy", MARKET, STATIC, MATCHED]     # the order of the columns and lines on the page
 MONTH_LABELS = [f"{m:%b %Y}" for m in pd.period_range(strategy.FIRST_MONTH, strategy.LAST_MONTH, freq="M")]
-FILTERS = sorted({0, 6, 8, 10, 12, strategy.TREND_MONTHS})                # months; 0 switches the filter off
-COSTS = strategy.COST_SENSITIVITY_BPS                                     # basis points per euro traded
+FUND_MONTHS = strategy.TREND_MONTHS
+GLIDE = strategy.GLIDE_PATH
+BASE = GLIDE[0][1]                    # the equity share of a saver up to 50, the one the backtest runs with
 OWN_PLAN = "Own plan"
 KINDS = {"cautious": "Cautious", "historical": "Historical"}
-SERIES = ["Strategy", "Benchmark", "Second benchmark"]
-REFERENCE = HERE / "tests" / "notebook_reference"      # what the notebook exported: monthly returns and tables
-
-PROSPECTUS = {                        # the settings of the investor prospectus
-    "stage": "build",
-    "months": strategy.TREND_MONTHS,
-    "keep": round(strategy.RISK_OFF_FACTOR * 100),
-    "band": round(strategy.TOLERANCE_BAND * 100),
-    "cost": strategy.COST_BPS,
-    "period": (MONTH_LABELS[0], MONTH_LABELS[-1]),
-    "benchmark": strategy.BENCHMARK,
-    "at60": round(strategy.GLIDE_PATH[1][1] * 100),
-    "at65": round(strategy.GLIDE_PATH[2][1] * 100),
-}
-CHOICES = {"stage": PROSPECTUS["stage"], "filter": PROSPECTUS["months"], "cost": PROSPECTUS["cost"],
-           "benchmark": PROSPECTUS["benchmark"]}       # the four assumptions a visitor can change
 PLAN = {"p_plan": strategy.PLAN, "p_first": 200, "p_step": 50, "p_every": 5, "p_kind": "cautious"}
 START_AGE, RETIREMENT_AGE, END_AGE = strategy.PLAN_START_AGE, strategy.RETIREMENT_AGE, strategy.END_AGE
+REFERENCE = HERE / "tests" / "notebook_reference"      # what the notebook exported: monthly returns and tables
+FACTSHEET_SETTINGS = {                # the fund's rule in the form the factsheet reads it
+    "stage": "build", "months": FUND_MONTHS, "keep": round(strategy.RISK_OFF_FACTOR * 100),
+    "band": round(strategy.TOLERANCE_BAND * 100), "cost": strategy.COST_BPS,
+    "period": (MONTH_LABELS[0], MONTH_LABELS[-1]), "benchmark": MARKET,
+    "at60": round(GLIDE[1][1] * 100), "at65": round(GLIDE[2][1] * 100),
+}
 
 
 # ==========================================================================
@@ -138,6 +128,24 @@ def load_data() -> dict:
             "curve_changed": not same_curve}
 
 
+def rule(months: int) -> dict:
+    """The fund's rule as arguments of the engine. Another `months` is a what-if; 0 switches the filter off."""
+    return dict(months=months or FUND_MONTHS, risk_off=strategy.RISK_OFF_FACTOR if months else 1.0,
+                band=strategy.TOLERANCE_BAND, cost_bps=strategy.COST_BPS)
+
+
+@st.cache_data(show_spinner=False, max_entries=12)
+def backtest(block_returns: pd.DataFrame, months: int) -> dict:
+    """The rule and its three benchmarks over the sample (cached: one run per filter length)."""
+    return bt.evaluate_scenario(block_returns, base=BASE, **rule(months))
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def plan_blocks(block_returns: pd.DataFrame) -> bt.Blocks:
+    """The return series the savings plan mixes by age, always with the fund's rule."""
+    return bt.life_stage_blocks(block_returns, glide_path=GLIDE, **rule(FUND_MONTHS))
+
+
 @st.cache_data(show_spinner="Simulating the savings plan…", max_entries=24)
 def simulate_variants(block_returns: pd.DataFrame, shares: dict, fees: dict, paid: np.ndarray, kind: str,
                       bond: float, common: dict) -> dict:
@@ -152,156 +160,9 @@ def simulate_variants(block_returns: pd.DataFrame, shares: dict, fees: dict, pai
 market = load_data()
 returns = data.building_block_returns(market["inputs"])
 bond_return = data.expected_bond_return(market["curve"])
-
-
-# ==========================================================================
-# Settings: four assumptions in a card, everything else as in the prospectus
-# ==========================================================================
-
-def reset_to_prospectus():
-    for key, value in CHOICES.items():
-        st.session_state[key] = value
-
-
-def glide_path(s: dict) -> list[tuple[float, float]]:
-    """The glide path of a set of settings: (age, base equity share)."""
-    (age0, share0), (age1, _), (age2, _) = strategy.GLIDE_PATH
-    return [(age0, share0), (age1, s["at60"] / 100), (age2, min(s["at65"], s["at60"]) / 100)]
-
-
-def rule_inputs(s: dict) -> dict:
-    """The rule of a set of settings, as arguments of the engine (without the base equity share)."""
-    return dict(months=s["months"], risk_off=s["keep"] / 100, band=s["band"] / 100, cost_bps=s["cost"])
-
-
-def scenario_inputs(s: dict) -> dict:
-    """Turn the settings into the arguments of backtest.evaluate_scenario."""
-    return dict(base=glide_path(s)[list(STAGES).index(s["stage"])][1], **rule_inputs(s))
-
-
-def plan_assumption(kind: str, bond: float) -> str:
-    """The return assumption of the savings plan in words (bond: expected bond return a year)."""
-    if kind == "cautious":
-        return (f"cautious returns: bonds {bond:.2%}, equities {bond + strategy.EQUITY_RISK_PREMIUM:.2%} "
-                "a year before ongoing costs")
-    return "historical returns of 2006–2026"
-
-
-def plan_common(path: list) -> dict:
-    return dict(start_age=START_AGE, start_capital=0.0, inflation=strategy.INFLATION, glide_path=path)
-
-
-def default_savings_plan(rule: dict, path: list) -> factsheet.SavingsPlan:
-    """The savings plan of the prospectus, for a factsheet downloaded while another tab is open."""
-    paid = plan.contributions(int((RETIREMENT_AGE - START_AGE) * 12), START_AGE, strategy.PLANS[strategy.PLAN])
-    blocks = bt.life_stage_blocks(returns, glide_path=path, **rule)
-    common = plan_common(path)
-    results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, PLAN["p_kind"], bond_return, common)
-    history = {variant: plan.historical_plan(blocks.returns, paid=paid[:240], variant=variant, **common)
-               for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
-    return factsheet.SavingsPlan(results, strategy.PLAN, START_AGE, RETIREMENT_AGE, END_AGE, strategy.SAFETY_LEVEL,
-                                 start_capital=0.0, schedule=ex.schedule_text(paid, START_AGE),
-                                 assumption=plan_assumption(PLAN["p_kind"], bond_return), history=history)
-
-
-# The dark band at the top is placed first and filled once the figures are known.
-hero = st.container(key="tour-hero")
-
-with st.container(key="tour-scenario"):
-    with st.container(horizontal=True, key="scn_head", vertical_alignment="center", gap="small"):
-        st.html('<div class="scn-title"><h2>Change an assumption</h2><span>Four choices; every figure on this '
-                'page follows them. The page opens on the settings of the prospectus.</span></div>')
-        badge_slot = st.container(horizontal=True, key="tour-badge", vertical_alignment="center", gap="small",
-                                  width="content")         # the prospectus badge and Reset, filled below
-    with st.container(horizontal=True, key="scn_row", vertical_alignment="bottom", gap="medium"):
-        with st.container(key="scn_stage", width="content"):
-            stage = st.segmented_control("Investor's life stage", list(STAGES), default=CHOICES["stage"],
-                                         format_func=STAGES.get, required=True, key="stage", bind=BIND,
-                                         help="Sets the base equity share from the glide path: 100% up to 50, "
-                                              "90% at 60, 80% from 65.")
-        with st.container(key="scn_filter", width="content"):
-            trend = st.segmented_control("Trend filter, months", FILTERS, default=CHOICES["filter"],
-                                         format_func=lambda n: "Off" if n == 0 else str(n), required=True,
-                                         key="filter", bind=BIND,
-                                         help="At each month-end the equity index is compared with its own "
-                                              "average over this many month-ends. While it is below, the equity "
-                                              "share is halved. Off keeps the base share at all times.")
-        with st.container(key="scn_cost", width="content"):
-            cost = st.segmented_control("Trading cost, bps", COSTS, default=CHOICES["cost"], required=True,
-                                        key="cost", bind=BIND,
-                                        help="Charged on every euro bought or sold when the weight is reset. None in the "
-                                             "base case; 3, 10 and 25 bps are the notebook's sensitivity. "
-                                             "100 bps = 1%.")
-        with st.container(key="scn_bench", width="content"):
-            benchmark = st.segmented_control(
-                "Compare with", list(strategy.BENCHMARKS), default=CHOICES["benchmark"],
-                format_func=BENCH_LABELS.get, required=True, key="benchmark", bind=BIND,
-                help="  \n".join(f"**{BENCH_LABELS[key]}:** {text}."
-                                 for key, (_, _, text) in strategy.BENCHMARKS.items()))
-    scenario_notes = st.empty()                        # base share at this stage, filled once it is known
-
+fund = backtest(returns, FUND_MONTHS)                  # the fund's rule: the hero, the intro, the factsheet
 saved_on = f"{market['saved_on']:%d %B %Y}"
-if market["status"] == "unreachable":
-    st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
-            "The live sources are tried again within 15 minutes.", icon=":material/cloud_off:")
-elif market["status"] == "revised":
-    what = ([f"up to {market['difference'] * 100:.3f} percentage points in one monthly return"]
-            if market["difference"] else []) + (["another 30-year rate of the ECB curve"]
-                                                 if market["curve_changed"] else [])
-    st.info(f"A data source now delivers other values than on {saved_on} ({' and '.join(what)}). The page uses "
-            "the copy saved on that day, so its figures stay those of the prospectus.", icon=":material/info:")
-
-filter_on = trend != 0
-settings = {**PROSPECTUS, "stage": stage, "months": trend if filter_on else PROSPECTUS["months"],
-            "keep": PROSPECTUS["keep"] if filter_on else 100, "cost": cost, "benchmark": benchmark}
-chosen = {"stage": stage, "filter": trend, "cost": cost, "benchmark": benchmark}
-changes = [key for key, value in CHOICES.items() if chosen[key] != value]
-months, keep, band = settings["months"], settings["keep"], settings["band"]
-path = glide_path(settings)
-base_share = path[list(STAGES).index(stage)][1]
-risk_off = keep / 100
-
-
-# ==========================================================================
-# Backtest
-# ==========================================================================
-
-run = bt.evaluate_scenario(returns, **scenario_inputs(settings))
-base = run if not changes else bt.evaluate_scenario(returns, **scenario_inputs(PROSPECTUS))
-
-bench, other = benchmark, (STATIC if benchmark == MARKET else MARKET)    # the second line in the charts
-full, short, in_text = ex.benchmark_names(run["matched_share"])        # in_text: as the names read in a sentence
-bench_short, other_short = short[bench], short[other]
-scenario_notes.caption(
-    f"Base equity share at this stage: **{base_share:.0%}**"
-    + ("; the trend filter is off." if not filter_on else
-       f", cut to {keep}% while the trend is down." if base_share == 1 else
-       f"; while the trend is down it is cut to {keep}% of that, {base_share * risk_off:.0%}.")
-    + " Alpha, beta and the information ratio are measured against the benchmark chosen here."
-    + (f" The {short[MATCHED]} always holds {run['matched_share']:.0%} equities, the strategy's average share in "
-       "this scenario, so the comparison shows what the timing of the filter adds and not the effect of simply "
-       "holding fewer equities." if bench == MATCHED else ""))
-series, sim = run["series"], run["run"]
-m, b, rel = run["metrics"]["strategy"], run["metrics"][bench], run["relative"][bench]["strategy"]
-base_m, base_rel = base["metrics"]["strategy"], base["relative"][PROSPECTUS["benchmark"]]["strategy"]
-trading = run["trading"]
-# The simulation starts in January 2006, before the first month shown. The notebook counts trades and
-# turnover from there, so both counts are shown.
-whole = None
-if run["simulation"]["trades"] != trading["trades"]:
-    whole = {**run["simulation"], "start": f"{run['simulation']['start']:%B %Y}"}
-n_months = len(sim)
 period_text = f"{MONTH_LABELS[0]} – {MONTH_LABELS[-1]}"
-start_label = f"{sim.index[0] - pd.offsets.MonthEnd(1):%B %Y}"
-show_prospectus_line = bool(changes) and not np.allclose(base["run"]["net"], sim["net"])
-episode = bt.drawdown_episode(series["strategy"])
-labels = {"Strategy": strategy.NAME, "Benchmark": bench_short, "Second benchmark": other_short,
-          "Prospectus settings": "Prospectus settings", "Paid in": "Paid in"}
-
-
-def as_chart(frame: pd.DataFrame) -> pd.DataFrame:
-    """Columns strategy / chosen benchmark / other benchmark, named as the charts expect them."""
-    return frame[["strategy", bench, other]].set_axis(SERIES, axis=1)
 
 
 # ==========================================================================
@@ -381,36 +242,59 @@ def heading(title: str, note: str = "", sub: str = "", top: int = 22, level: int
     return html + (f'<div class="sec-sub">{sub}</div>' if sub else "")
 
 
-series_colors = charts.benchmark_colors(bench, other)         # by what they are: orange is MSCI World
-series_legend = legend_html([(charts.STRATEGY, "Strategy", ""),
-                             (series_colors["Benchmark"], escape(bench_short), ""),
-                             (series_colors["Second benchmark"], escape(other_short), "")])
-
-
 # ==========================================================================
-# Scenario badge and the dark band at the top
+# The dark band at the top: always the fund's rule, against MSCI World
 # ==========================================================================
 
-with badge_slot:
-    if changes:
-        label = f"Your scenario · {len(changes)} change{'s' if len(changes) > 1 else ''}"
-        st.html(f'<div class="scn chg"><span class="dot"></span>{label}</div>', width="content")
-    else:
-        st.html('<div class="scn ok"><span class="dot"></span>Prospectus settings</div>', width="content")
-    st.button("Reset", icon=":material/restart_alt:", type="tertiary", disabled=not changes,
-              on_click=reset_to_prospectus, key="reset", help="Back to the settings of the prospectus")
+def plan_assumption(kind: str, bond: float) -> str:
+    """The return assumption of the savings plan in words (bond: expected bond return a year)."""
+    if kind == "cautious":
+        return (f"cautious returns: bonds {bond:.2%}, equities {bond + strategy.EQUITY_RISK_PREMIUM:.2%} "
+                "a year before ongoing costs")
+    return "historical returns of 2006–2026"
+
+
+def plan_common(path: list) -> dict:
+    return dict(start_age=START_AGE, start_capital=0.0, inflation=strategy.INFLATION, glide_path=path)
+
+
+def default_savings_plan() -> factsheet.SavingsPlan:
+    """The savings plan of the prospectus, for a factsheet downloaded while another tab is open."""
+    paid = plan.contributions(int((RETIREMENT_AGE - START_AGE) * 12), START_AGE, strategy.PLANS[strategy.PLAN])
+    blocks = plan_blocks(returns)
+    common = plan_common(GLIDE)
+    results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, PLAN["p_kind"], bond_return, common)
+    history = {variant: plan.historical_plan(blocks.returns, paid=paid[:240], variant=variant, **common)
+               for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
+    return factsheet.SavingsPlan(results, strategy.PLAN, START_AGE, RETIREMENT_AGE, END_AGE, strategy.SAFETY_LEVEL,
+                                 start_capital=0.0, schedule=ex.schedule_text(paid, START_AGE),
+                                 assumption=plan_assumption(PLAN["p_kind"], bond_return), history=history)
+
 
 pdf_parts: dict = {}     # filled by the Savings plan tab, read when the factsheet is downloaded
-wealth = bt.growth_of_one(series)
-growth = {key: run["metrics"][key]["Compound growth"] for key in series}
-hero_figures = [  # (label, strategy, chosen benchmark, accent?)
-    (f"One-off {eur(AMOUNT)} from end of {sim.index[0] - pd.offsets.MonthEnd(1):%b %Y}",
-     eur(AMOUNT * wealth["strategy"].iloc[-1]), eur(AMOUNT * wealth[bench].iloc[-1]), True),
-    ("Compound growth a year", pct(growth["strategy"]), pct(growth[bench]), False),
-    ("Maximum drawdown", pct(m["Maximum drawdown"], 1), pct(b["Maximum drawdown"], 1), False),
-    ("Sharpe ratio", num(m["Sharpe ratio"]), num(b["Sharpe ratio"]), False),
+
+
+def factsheet_pdf() -> bytes:
+    return factsheet.build_factsheet(
+        fund, settings=FACTSHEET_SETTINGS, prospectus=FACTSHEET_SETTINGS, amount=AMOUNT, prospectus_scenario=fund,
+        savings_plan=pdf_parts.get("plan") or default_savings_plan(),
+        data_note=f"Market data: the copy saved in the repository on {saved_on}"
+                  + (", confirmed by the live sources." if market["status"] == "live" else "."))
+
+
+fund_wealth = bt.growth_of_one(fund["series"])
+fund_m, fund_b = fund["metrics"]["strategy"], fund["metrics"][MARKET]
+hero_figures = [  # (label, strategy, comparison, accent?)
+    ("Largest loss in 20 years", pct(fund_m["Maximum drawdown"], 1),
+     f'MSCI World <b>{pct(fund_b["Maximum drawdown"], 1)}</b>', True),
+    ("Growth a year, compounded", pct(fund_m["Compound growth"]),
+     f'MSCI World <b>{pct(fund_b["Compound growth"])}</b>', False),
+    (f"One-off {eur(AMOUNT)} from end of {fund['run'].index[0] - pd.offsets.MonthEnd(1):%b %Y}",
+     eur(AMOUNT * fund_wealth["strategy"].iloc[-1]), f'MSCI World <b>{eur(AMOUNT * fund_wealth[MARKET].iloc[-1])}</b>',
+     False),
+    ("Ongoing costs a year", pct(fund["trading"]["ongoing_cost_per_year"]), "No extra fund fee", False),
 ]
-with hero:
+with st.container(key="tour-hero"):
     with st.container(horizontal=True, key="hero_top", vertical_alignment="center", gap="small"):
         st.html(f'<div class="brand"><img src="{charts.logo()}" alt=""><div>'
                 f'<div class="brand-t">{escape(strategy.GROUP_NAME or strategy.NAME)}</div>'
@@ -418,291 +302,41 @@ with hero:
         st.download_button(
             "Factsheet (PDF)", icon=":material/picture_as_pdf:", key="factsheet_button", on_click="ignore",
             file_name="lifecycle-trend-factsheet.pdf", mime="application/pdf",
-            help="A two-page PDF of the scenario shown: headline figures, charts and key figures, then the "
-                 "savings plan, the rule and the stress periods.",
-            data=lambda: factsheet.build_factsheet(
-                run, settings=settings, prospectus=PROSPECTUS, amount=AMOUNT, prospectus_scenario=base,
-                savings_plan=pdf_parts.get("plan") or default_savings_plan(rule_inputs(settings), path),
-                data_note=f"Market data: the copy saved in the repository on {saved_on}"
-                          + (", confirmed by the live sources." if market["status"] == "live" else ".")))
-    st.html(f'<div class="hero"><img class="hero-bg" src="{charts.hero_line(wealth["strategy"])}" alt="">'
-            f'<div class="eyebrow"><span class="tag">Backtest</span><span>{period_text}</span>'
-            f'<span>four building blocks</span><span>{strategy.CURRENCY} · monthly data</span></div>'
-            f'<h1>{escape(strategy.NAME)}</h1><p class="promise">{escape(ex.tagline(months, keep))}.</p>'
+            help="Two pages: the headline figures, the track record against MSCI World, the savings plan, "
+                 "the rule and the stress periods.", data=factsheet_pdf)
+    st.html(f'<div class="hero"><img class="hero-bg" src="{charts.hero_line(fund_wealth["strategy"])}" alt="">'
+            f'<div class="eyebrow"><span>A fund for long-term savers</span><span>Backtest {period_text}</span>'
+            f'<span>{strategy.CURRENCY}</span></div>'
+            f'<h1>{escape(strategy.NAME)}</h1><p class="promise">{escape(strategy.TAGLINE)}.</p>'
             '<div class="hero-figs">' + "".join(
                 f'<div class="hfig"><div class="hfig-l">{escape(label)}</div>'
                 f'<div class="hfig-v{" accent" if accent else ""}">{value}</div>'
-                f'<div class="hfig-c">{escape(bench_short)} <b>{versus}</b></div></div>'
+                f'<div class="hfig-c">{versus}</div></div>'
                 for label, value, versus, accent in hero_figures) + "</div></div>")
 
-
-# ==========================================================================
-# Main chart: growth of 1 € against both benchmarks, and the equity share
-# ==========================================================================
-
-headline, detail = ex.verdict(m, b, in_text[bench])
-line1, line2 = ex.money_sentences(amount=AMOUNT, start=start_label, end=f"{sim.index[-1]:%B %Y}",
-                                  values={key: AMOUNT * wealth[key].iloc[-1] for key in series}, growth=growth,
-                                  names={STATIC: short[STATIC], MARKET: short[MARKET]})
-
-with st.container(key="tour-chart"):
-    st.html(f'<div class="ch-title"><div class="sub">Net of ongoing and trading costs, before taxes · '
-            f'{period_text}</div><h2>Growth of 1 €</h2></div>'
-            f'<div class="money"><span>{line1}</span> <span>{escape(line2)}</span></div>')
-    lines = as_chart(wealth)
-    if show_prospectus_line:
-        lines["Prospectus settings"] = bt.growth_of_one(base["series"]["strategy"])
-    items = [(charts.STRATEGY, f"{escape(strategy.NAME)}<b>{lines['Strategy'].iloc[-1]:.2f}</b>", ""),
-             (series_colors["Benchmark"], f"{escape(bench_short)}<b>{lines['Benchmark'].iloc[-1]:.2f}</b>", ""),
-             (series_colors["Second benchmark"],
-              f"{escape(other_short)}<b>{lines['Second benchmark'].iloc[-1]:.2f}</b>", "")]
-    if show_prospectus_line:
-        items.append((charts.STRATEGY, f"Prospectus settings<b>{lines['Prospectus settings'].iloc[-1]:.2f}</b>",
-                      "dash"))
-    with st.container(key="main_legend"):
-        st.html(legend_html(items))
-    st.altair_chart(charts.growth_chart(lines, sim["equity_share"], y_format=".1~f", money=False, height=300,
-                                        dashed=("Prospectus settings",), labels=labels,
-                                        x_domain=(lines.index[0], lines.index[-1]), down=sim["trend_down"],
-                                        colors=series_colors), width="stretch")
-    st.html(f'<div class="sec-row strip-head"><h3>Equity share of the strategy <span class="where">lower panel'
-            f'</span></h3><span class="stat">average <b>{pct(trading["average_equity_share"], 0)}</b> · trend down in '
-            f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> '
-            f'trade{"" if trading["trades"] == 1 else "s"}'
-            + (f' ({whole["trades"]} counted from {whole["start"]}, when the simulation starts)' if whole else '') +
-            '</span></div><div class="sec-sub strip-key"><span><i class="key down"></i>Months in which the trend '
-            'was down</span><span><i class="key share"></i>Equity share held; the rest is in the defensive part: '
-            'Bund 10Y, euro government bonds 2Y and gold</span></div>')
+if market["status"] == "unreachable":
+    st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
+            "The live sources are tried again within 15 minutes.", icon=":material/cloud_off:")
+elif market["status"] == "revised":
+    what = ([f"up to {market['difference'] * 100:.3f} percentage points in one monthly return"]
+            if market["difference"] else []) + (["another 30-year rate of the ECB curve"]
+                                                 if market["curve_changed"] else [])
+    st.info(f"A data source now delivers other values than on {saved_on} ({' and '.join(what)}). The page uses "
+            "the copy saved on that day, so its figures stay those of the prospectus.", icon=":material/info:")
 
 
 # ==========================================================================
-# The answer: two sentences and the six required measures
+# Savings plan
 # ==========================================================================
-
-def diff_pp(key: str) -> float:
-    """Strategy minus benchmark in percentage points, from the unrounded values (as the notebook reports it)."""
-    return round((m[key] - b[key]) * 100, 2) + 0.0
-
-
-def bars(value: float, reference: float) -> str:
-    """Two thin bars, the strategy above its benchmark, scaled to the larger of the two."""
-    top = max(abs(value), abs(reference), 1e-12)
-    return ('<div class="kf-bars">' + "".join(
-        f'<i class="{cls}{" neg" if x < 0 else ""}" style="width:{abs(x) / top * 100:.0f}%"></i>'
-        for cls, x in (("s", value), ("b", reference))) + "</div>")
-
-
-def spark(uri: str) -> str:
-    return f'<img class="kf-spark" src="{uri}" alt="">'
-
-
-ret_gap, vol_gap = diff_pp("Average return"), diff_pp("Volatility")
-sharpe_gap = round(m["Sharpe ratio"] - b["Sharpe ratio"], 2) + 0.0
-beta_gap = round(rel["Beta"] - 1.0, 2) + 0.0
-t_alpha, p_alpha = rel["Alpha t-statistic"], rel["Alpha p-value"]
-both_negative = round(m["Sharpe ratio"], 2) < 0 and round(b["Sharpe ratio"], 2) < 0   # such ratios cannot be ranked
-rolling_volatility = series[["strategy", bench]].rolling(12).std() * np.sqrt(12)        # drawn only, not reported
-gauge = (f'<div class="kf-gauge"><i style="width:{min(abs(t_alpha) / 3, 1) * 100:.0f}%"></i>'
-         f'<b style="left:{1.96 / 3 * 100:.1f}%"></b></div>')
-figures = [  # (label, value, delta, reference, picture, what the picture shows)
-    ("Average return p.a.", pct(m["Average return"]), pill(ret_gap, f"{abs(ret_gap):.2f} pp"),
-     f"{bench_short} {pct(b['Average return'])}", spark(charts.sparkbars(bt.calendar_year_returns(series)["strategy"])),
-     "Bars: the strategy in each calendar year"),
-    ("Volatility p.a.", pct(m["Volatility"]), pill(vol_gap, f"{abs(vol_gap):.2f} pp", good_when_up=False),
-     f"{bench_short} {pct(b['Volatility'])}",
-     spark(charts.sparkline([rolling_volatility["strategy"], rolling_volatility[bench]],
-                            [charts.STRATEGY, series_colors["Benchmark"]], area_first=False)),
-     "Lines: rolling 12-month volatility"),
-    ("Sharpe ratio", num(m["Sharpe ratio"]),
-     pill(sharpe_gap, f"{abs(sharpe_gap):.2f}", good_when_up=None if both_negative else True),
-     f"{bench_short} {num(b['Sharpe ratio'])}", bars(m["Sharpe ratio"], b["Sharpe ratio"]),
-     f"Bars: strategy and {bench_short}"),
-    ("Alpha p.a.", pct(rel["Alpha"]), f"t {num(t_alpha)} · p {num(p_alpha, 3)}",
-     "One test of several" if ex.significant(p_alpha) else "Not significant", gauge,
-     "Bar: t-statistic; the mark is t = 1.96"),
-    ("Information ratio", num(rel["Information ratio"]), f"Tracking error {pct(rel['Tracking error'])}",
-     f"Active return {ex.points(ret_gap / 100)}",
-     spark(charts.sparkline([wealth["strategy"] / wealth[bench]], [charts.STRATEGY])),
-     f"Line: value of the strategy ÷ value of {bench_short}"),
-    ("Beta", num(rel["Beta"]), pill(beta_gap, f"{abs(beta_gap):.2f}", good_when_up=None), f"{bench_short} 1.00",
-     bars(rel["Beta"], 1.0), f"Bars: strategy and {bench_short}"),
-]
-with st.container(key="tour-kpis"):
-    st.html(f'<div class="sec-row kpi-head"><h2>Key figures</h2><span class="sec-note">{period_text} · '
-            f'net of costs · against {escape(full[bench])}</span></div>'
-            f'<div class="verdict">{escape(headline)}</div><div class="detail">{escape(detail)}</div>')
-    st.html('<div class="kf"><div class="kf-grid">' + "".join(
-        f'<div class="kf-c"><div class="kf-top"><div class="kf-l">{label}</div><div class="kf-d">{delta}</div></div>'
-        f'<div class="kf-mid"><div class="kf-v">{value}</div>{picture}</div>'
-        f'<div class="kf-r">{escape(ref)}</div><div class="kf-n">{escape(note)}</div></div>'
-        for label, value, delta, ref, picture, note in figures) + "</div></div>")
-    if changes:
-        footnote = (f"With the prospectus settings: average return {pct(base_m['Average return'])} · volatility "
-                    f"{pct(base_m['Volatility'])} · Sharpe {num(base_m['Sharpe ratio'])} · alpha "
-                    f"{pct(base_rel['Alpha'])} · information ratio {num(base_rel['Information ratio'])} · beta "
-                    f"{num(base_rel['Beta'])} (against {short[PROSPECTUS['benchmark']]}).")
-    else:
-        footnote = (f"Average return is arithmetic (12 × the mean monthly return); compounded, the strategy grew "
-                    f"{pct(m['Compound growth'])} a year. {n_months} monthly returns, annualised. Net of ongoing "
-                    "costs, before taxes. Differences are calculated before rounding. Green means better for the investor.")
-    st.html(f'<div class="footnote">{escape(footnote)}</div>')
-
-    halves = bt.two_halves(series[["strategy", bench]], run["rf"])
-    gaps, half_rows = [], []
-    for half in ("First half", "Second half"):
-        own, ref = halves.loc[(half, "strategy")], halves.loc[(half, bench)]
-        gaps.append(own["Compound growth"] - ref["Compound growth"])
-        half_rows.append([f'<span class="tn">{half}</span> <span class="tw" style="display:inline">· '
-                          f'{own["first"]:%b %Y} – {own["last"]:%b %Y}</span>',
-                          pct(own["Compound growth"]), pct(ref["Compound growth"]), signed_pp(gaps[-1]),
-                          pct(own["Maximum drawdown"], 1), pct(ref["Maximum drawdown"], 1)])
-    st.html(heading("Does it hold in both halves of the period?", "the period split in the middle",
-                    escape(ex.halves_sentence(gaps[0], gaps[1], in_text[bench])))
-            + table(["Period", "Strategy, growth p.a.", f"{escape(bench_short)}, growth p.a.", "Difference",
-                     "Strategy, max. drawdown", f"{escape(bench_short)}, max. drawdown"], half_rows))
-    if not changes:
-        st.html('<div class="note"><b>What these figures allow us to say.</b> The strategy is about loss '
-                'protection, not about beating the market: the smaller losses hold in both halves, the lead in '
-                'return does not. The alpha is one test among the variants that were tried, and after allowing '
-                'for their number the notebook finds no reliable alpha.</div>')
-
-
-# ==========================================================================
-# Detail tabs: one function per tab (only the open tab is calculated)
-# ==========================================================================
-
-def render_measures():
-    """All measures of the three portfolios, and the strategy against each benchmark."""
-    notes = ex.measure_notes(m, rel, in_text[bench], f"{episode['trough']:%b %Y}")
-    rows_spec = [  # (label, source, key, kind)
-        ("Average return p.a.", "metric", "Average return", "pct"),
-        ("Volatility p.a.", "metric", "Volatility", "pct"),
-        ("Sharpe ratio", "metric", "Sharpe ratio", "num"),
-        ("Alpha p.a.", "relative", "Alpha", "pct"),
-        ("Information ratio", "relative", "Information ratio", "num"),
-        ("Beta", "relative", "Beta", "num"),
-        ("Appraisal ratio", "relative", "Appraisal ratio", "num"),
-        ("Tracking error p.a.", "relative", "Tracking error", "pct"),
-        ("Maximum drawdown", "metric", "Maximum drawdown", "pct"),
-        ("Worst 12 months", "metric", "Worst 12 months", "pct"),
-        ("Compound growth p.a.", "metric", "Compound growth", "pct"),
-    ]
-
-    def show(value: float, kind: str) -> str:
-        return pct(value) if kind == "pct" else num(value)
-
-    def cell(result: dict, portfolio: str, source: str, key: str, kind: str, against: str) -> str:
-        if source == "metric":
-            return show(result["metrics"][portfolio][key], kind)
-        if portfolio == against:                   # a benchmark measured against itself
-            return "1.00" if key == "Beta" else "–"
-        return show(result["relative"][against][portfolio][key], kind)
-
-    header = (["Measure", "Strategy"] + (["Prospectus"] if changes else []) +
-              [escape(short[STATIC]), escape(short[MARKET]), escape(short[MATCHED]),
-               '<span class="wim">What it means</span>'])
-    rows, classes = [], []
-    for i, (label, source, key, kind) in enumerate(rows_spec):
-        value = cell(run, "strategy", source, key, kind, bench)
-        if key == "Alpha":
-            value += f' <span class="tw" style="display:inline">t {num(t_alpha)}</span>'
-        row = [f'<span class="tn">{label}</span>', f'<span class="v1">{value}</span>']
-        if changes:
-            row.append(cell(base, "strategy", source, key, kind, PROSPECTUS["benchmark"]))
-        row += [cell(run, STATIC, source, key, kind, bench), cell(run, MARKET, source, key, kind, bench),
-                cell(run, MATCHED, source, key, kind, bench), f'<span class="wim">{escape(notes[label])}</span>']
-        rows.append(row)
-        classes.append("" if i < 6 else "rest")
-    st.html(heading("Performance measures", f"{period_text} · {n_months} monthly returns · alpha, beta and "
-                    f"information ratio against {escape(bench_short)} · risk-free rate: 3-month euro rate, "
-                    f"{pct(run['rf_average'])} a year on average", top=0)
-            + table(header, rows, text_last=True, row_classes=classes))
-    if changes:
-        st.caption("The prospectus column shows the prospectus settings, measured against "
-                   f"{in_text[PROSPECTUS['benchmark']]}.")
-
-    both = []
-    for key in (MARKET, STATIC, MATCHED):
-        r = run["relative"][key]["strategy"]
-        both.append([f'<span class="tn">Against {escape(in_text[key])}</span>', signed_pp(r["Active return"]),
-                     f'{pct(r["Alpha"])} <span class="tw" style="display:inline">t {num(r["Alpha t-statistic"])}</span>',
-                     num(r["Beta"]), num(r["Information ratio"]), num(r["Appraisal ratio"]), pct(r["Tracking error"])])
-    st.html(heading("The strategy against each benchmark", "the relative measures for all three, whichever is chosen",
-                    f"The {short[MATCHED]} holds the strategy's average equity share at all times, so the active "
-                    "return against it is what the timing of the trend filter added. Against the other two, a part "
-                    "of the difference comes from holding a different share of equities.")
-            + table(["", "Active return p.a.", "Alpha p.a.", "Beta", "Information ratio",
-                     "Appraisal ratio", "Tracking error p.a."], both,
-                    row_classes=["sel" if key == bench else "" for key in (MARKET, STATIC, MATCHED)]))
-
-
-def render_risk():
-    """Drawdowns, stress periods and the size of possible losses."""
-    bench_episode = bt.drawdown_episode(series[bench])
-    st.html('<div class="sec-row"><h3>Drawdown</h3><span class="stat">Largest: strategy '
-            f'<b>{pct(episode["depth"], 1)}</b> ({episode["trough"]:%b %Y}), {escape(bench_short)} '
-            f'<b>{pct(bench_episode["depth"], 1)}</b> ({bench_episode["trough"]:%b %Y})</span></div>'
-            '<div class="sec-sub">Loss from the previous high, at month-ends.</div>' + series_legend)
-    st.altair_chart(charts.line_chart(as_chart(bt.drawdown(series)), y_format=".0%", height=240,
-                                      end_points=False, zero_based=False, area=True, area_base=0.0,
-                                      labels=labels, colors=series_colors), width="stretch")
-
-    crises = bt.stress_table(series, sim["equity_share"], strategy.STRESS_PERIODS)
-    recoveries = bt.stress_table(series, sim["equity_share"], strategy.RECOVERY_PERIODS)
-
-    def stress_rows(frame: pd.DataFrame) -> list[list[str]]:
-        out = []
-        for name, row in frame.iterrows():
-            start, end = pd.Period(row["first"], "M"), pd.Period(row["last"], "M")
-            span = f"{start:%b}–{end:%b %Y}" if start.year == end.year else f"{start:%b %Y} – {end:%b %Y}"
-            out.append([f'<span class="tn">{escape(name)}</span> <span class="tw" style="display:inline">· {span}'
-                        f' · {int(row["months"])} months</span>',
-                        pct(row["strategy"], 1), pct(row[bench], 1), pct(row[other], 1),
-                        signed_pp(row["strategy"] - row[bench], 1), pct(row["equity_share"], 0)])
-        return out
-
-    srows, sclasses = stress_rows(crises), [""] * len(crises)
-    if len(recoveries):
-        srows += [["Recoveries: what the protection costs"]] + stress_rows(recoveries)
-        sclasses += ["group"] + [""] * len(recoveries)
-    gap = lambda frame: float((frame["strategy"] - frame[bench]).mean()) if len(frame) else None
-    st.html(heading("Stress periods", "compound return over each period",
-                    escape(ex.stress_sentence(gap(crises), gap(recoveries), len(crises), len(recoveries),
-                                              in_text[bench])))
-            + (table(["Period", "Strategy", escape(bench_short), escape(other_short),
-                      f"vs {escape(bench_short)}", "Equity share"], srows,
-                     row_classes=sclasses) if srows else ""))
-
-    yearly = bt.calendar_year_returns(series)
-    full_years = yearly[[len(g) == 12 for _, g in series.groupby(series.index.year)]]
-    worst_year, bench_worst_year = full_years["strategy"].idxmin(), full_years[bench].idxmin()
-    volatility = m["Volatility"]
-    st.html(heading("How large can losses get?", "measured values from the backtest, not a promise")
-            + cells([
-                ("Maximum drawdown", pct(m["Maximum drawdown"], 1),
-                 f"{bench_short} {pct(b['Maximum drawdown'], 1)}"),
-                ("Worst 12 months", pct(m["Worst 12 months"], 1), f"{bench_short} {pct(b['Worst 12 months'], 1)}"),
-                (f"Worst calendar year ({worst_year})", pct(full_years.loc[worst_year, "strategy"], 1),
-                 f"{bench_short} {pct(full_years.loc[bench_worst_year, bench], 1)} ({bench_worst_year})"),
-                ("Worst month", pct(m["Worst month"], 1), f"{bench_short} {pct(b['Worst month'], 1)}"),
-                ("Longest time below a high", f"{bt.longest_time_below_high(series['strategy'])} months",
-                 f"{bench_short} {bt.longest_time_below_high(series[bench])} months"),
-                ("Risk class", f"{bt.risk_class(volatility)} of 7", f"Volatility {pct(volatility, 1)}"),
-            ]))
-    st.html('<div class="note">The filter reacts to a falling trend, so it cannot help in a sudden drop within '
-            'one month, and it does not help when bonds fall together with equities, as in 2022. After a crash it '
-            'returns to equities only once the index is back above its average.</div>')
-
 
 def render_plan():
     """The savings plan of the prospectus: simulated to retirement, and the last 20 years as they were."""
-    st.html(heading("A savings plan with this strategy",
+    st.html(heading("A savings plan with this fund",
                     f"saving every month from {START_AGE} to {RETIREMENT_AGE}, then living off the capital",
-                    "The glide path is applied as the saver gets older. All results net of the ongoing costs "
-                    f"of the building blocks ({strategy.ONGOING_COST_EQUITY:.2%} a year on the equity ETF, "
+                    "The fund's rule is applied as the saver gets older. All results are net of the ongoing costs "
+                    f"of what the fund holds ({strategy.ONGOING_COST_EQUITY:.2%} a year on the equity ETF, "
                     f"{strategy.ONGOING_COST_GOLD:.2%} on the gold ETC, none on the bonds held directly), before "
-                    "taxes. Trend filter and trading cost are those chosen above; life "
-                    "stage and benchmark do not apply here.", top=0))
+                    "taxes.", top=0))
     with st.container(border=True, key="plan_inputs"):
         one, two = st.columns(2, gap="large")
         with one:
@@ -738,8 +372,8 @@ def render_plan():
         return
     amounts = ex.schedule_text(paid, START_AGE)
     schedule_note.caption(amounts + " The amounts are not raised with inflation.")
-    blocks = bt.life_stage_blocks(returns, glide_path=path, **rule_inputs(settings))
-    common = plan_common(path)
+    blocks = plan_blocks(returns)
+    common = plan_common(GLIDE)
 
     results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, kind, bond_return, common)
     mine, equity_plan = results[plan.LIFECYCLE], results[plan.EQUITY]
@@ -760,22 +394,21 @@ def render_plan():
         st.html(heading(f"Wealth in today's euros, age {START_AGE} to {RETIREMENT_AGE}",
                         f"{strategy.PLAN_PATHS:,} simulated paths · {assumption} · inflation "
                         f"{strategy.INFLATION * 100:.1f}%", top=0)
-                + legend_html([(charts.STRATEGY, "Strategy with glide path: typical outcome", ""),
-                               (charts.BENCHMARK, f"{escape(short[MARKET])}: typical outcome", ""),
+                + legend_html([(charts.STRATEGY, "The fund: typical outcome", ""),
+                               (charts.MARKET, "MSCI World: typical outcome", ""),
                                (charts.PAID_IN, "Paid in, in today's euros", "dash")])
                 + '<div class="sec-sub">Each shaded band holds 8 of 10 simulated paths. The dashed line is the '
                   'money paid in, also in today\'s purchasing power.</div>')
-        fan = pd.DataFrame({"Strategy": mine["bands"][:, 1], "Benchmark": equity_plan["bands"][:, 1],
-                            "Paid in": mine["paid_real_path"]}, index=ages).iloc[keep_rows]
+        fan = pd.DataFrame({"strategy": mine["bands"][:, 1], MARKET: equity_plan["bands"][:, 1],
+                            "paid": mine["paid_real_path"]}, index=ages).iloc[keep_rows]
         bands = {name: pd.DataFrame({"low": result["bands"][:, 0], "high": result["bands"][:, 2]},
                                     index=ages).iloc[keep_rows]
-                 for name, result in (("Benchmark", equity_plan), ("Strategy", mine))}
-        st.altair_chart(charts.age_chart(fan, height=300, bands=bands, dashed=("Paid in",),
-                                         labels={"Strategy": "Strategy, typical",
-                                                 "Benchmark": f"{short[MARKET]}, typical",
-                                                 "Paid in": "Paid in (today's euros)"}), width="stretch")
+                 for name, result in ((MARKET, equity_plan), ("strategy", mine))}
+        st.altair_chart(charts.age_chart(fan, height=300, bands=bands, dashed=("paid",),
+                                         labels={"strategy": "The fund, typical", MARKET: "MSCI World, typical",
+                                                 "paid": "Paid in (today's euros)"}), width="stretch")
     with outcome_col:
-        st.html(heading(f"The strategy at {RETIREMENT_AGE}", "today's euros", top=0)
+        st.html(heading(f"The fund at {RETIREMENT_AGE}", "today's euros", top=0)
                 + cells([
                     (f"Typical outcome at {RETIREMENT_AGE}", eur(mine["wealth_median"]), "Half the paths end higher"),
                     ("Weak outcome", eur(mine["wealth_low"]), "1 in 10 paths ends lower"),
@@ -786,6 +419,7 @@ def render_plan():
                 ], highlight=0))
 
     below = ex.below_paid_in
+    short = ex.benchmark_names()[1]
     variant_names = {plan.LIFECYCLE: plan.VARIANTS[plan.LIFECYCLE], plan.CONSTANT: plan.VARIANTS[plan.CONSTANT],
                      plan.STATIC: strategy.BENCHMARKS[STATIC][0], plan.EQUITY: strategy.BENCHMARKS[MARKET][0]}
     narrow_names = {plan.LIFECYCLE: "Strategy", plan.STATIC: short[STATIC], plan.EQUITY: short[MARKET]}
@@ -817,7 +451,7 @@ def render_plan():
               'paid in at its worst month-end, after the first year.'
             + (' As a monthly plan the strategy ended below MSCI World over these years, because little money '
                'was invested when the filter helped most, in 2008.'
-               if filter_on and own["end_value"] < history[plan.EQUITY]["end_value"] else '') + '</div>')
+               if own["end_value"] < history[plan.EQUITY]["end_value"] else '') + '</div>')
     st.html(f'<div class="note"><b>How to read the simulation.</b> {strategy.PLAN_PATHS:,} paths are built from '
             f'{strategy.PLAN_BLOCK}-month blocks of the monthly returns of {MONTH_LABELS[0]} to {MONTH_LABELS[-1]}, '
             'drawn at random; all four portfolios see the same draws. The cautious assumption keeps the ups and '
@@ -826,8 +460,257 @@ def render_plan():
             'a range of outcomes under these assumptions, not a forecast.</div>')
 
 
+# ==========================================================================
+# Track record: the backtest of 2006 to 2026 against the three benchmarks
+# ==========================================================================
+
+def bars(value: float, reference: float) -> str:
+    """Two thin bars, the strategy above its benchmark, scaled to the larger of the two."""
+    top = max(abs(value), abs(reference), 1e-12)
+    return ('<div class="kf-bars">' + "".join(
+        f'<i class="{cls}{" neg" if x < 0 else ""}" style="width:{abs(x) / top * 100:.0f}%"></i>'
+        for cls, x in (("s", value), ("b", reference))) + "</div>")
+
+
+def spark(uri: str) -> str:
+    return f'<img class="kf-spark" src="{uri}" alt="">'
+
+
+def render_track_record(months: int = FUND_MONTHS):
+    """Growth, the six required measures, all measures of the four portfolios, losses and stress periods."""
+    view = backtest(returns, months)
+    whatif = months != FUND_MONTHS
+    series, sim, trading = view["series"], view["run"], view["trading"]
+    full, short, in_text = ex.benchmark_names(view["matched_share"])
+    m, b, rel = view["metrics"]["strategy"], view["metrics"][MARKET], view["relative"][MARKET]["strategy"]
+    wealth = bt.growth_of_one(series)
+    growth = {key: view["metrics"][key]["Compound growth"] for key in series}
+    show_fund = whatif and not np.allclose(fund["run"]["net"], sim["net"])
+    own_name = strategy.NAME if not whatif else ("Without the trend filter" if months == 0
+                                                 else f"With a {months}-month filter")
+    labels = {"strategy": own_name, MARKET: short[MARKET], STATIC: short[STATIC], MATCHED: short[MATCHED],
+              "fund": "The fund's rule"}
+    n_months = len(sim)
+    start_label = f"{sim.index[0] - pd.offsets.MonthEnd(1):%B %Y}"
+    # The simulation starts in January 2006, before the first month shown. The notebook counts trades
+    # from there, so both counts are shown.
+    whole = None
+    if view["simulation"]["trades"] != trading["trades"]:
+        whole = {**view["simulation"], "start": f"{view['simulation']['start']:%B %Y}"}
+    episode = bt.drawdown_episode(series["strategy"])
+    legend = legend_html([(charts.SERIES_COLORS[key], escape(labels[key]), "") for key in PORTFOLIOS])
+
+    # ---------------------------------------------------------------- growth of 1 €
+    line1, line2 = ex.money_sentences(amount=AMOUNT, start=start_label, end=f"{sim.index[-1]:%B %Y}",
+                                      values={key: AMOUNT * wealth[key].iloc[-1] for key in series}, growth=growth,
+                                      names={STATIC: short[STATIC], MARKET: short[MARKET]})
+    st.html(f'<div class="ch-title"><div class="sub">Net of ongoing costs, no trading cost, before taxes · '
+            f'{period_text}</div><h2>Growth of 1 €</h2></div>'
+            f'<div class="money"><span>{line1}</span> <span>{escape(line2)}</span></div>')
+    lines = wealth[PORTFOLIOS].copy()
+    if show_fund:
+        lines["fund"] = bt.growth_of_one(fund["series"]["strategy"])
+    items = [(charts.SERIES_COLORS[key], f"{escape(labels[key])}<b>{lines[key].iloc[-1]:.2f}</b>",
+              "dash" if key == "fund" else "") for key in lines]
+    with st.container(key="main_legend"):
+        st.html(legend_html(items))
+    st.altair_chart(charts.growth_chart(lines, sim["equity_share"], y_format=".1~f", money=False, height=300,
+                                        dashed=("fund",), labels=labels, x_domain=(lines.index[0], lines.index[-1]),
+                                        down=sim["trend_down"]), width="stretch")
+    st.html(f'<div class="sec-row strip-head"><h3>Equity share of the strategy <span class="where">lower panel'
+            f'</span></h3><span class="stat">average <b>{pct(trading["average_equity_share"], 0)}</b> · trend down in '
+            f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> '
+            f'trade{"" if trading["trades"] == 1 else "s"}'
+            + (f' ({whole["trades"]} counted from {whole["start"]}, when the simulation starts)' if whole else '') +
+            '</span></div><div class="sec-sub strip-key"><span><i class="key down"></i>Months in which the trend '
+            'was down</span><span><i class="key share"></i>Equity share held; the rest is in the defensive part: '
+            'Bund 10Y, euro government bonds 2Y and gold</span></div>')
+
+    # ---------------------------------------------------------------- the six required measures
+    def diff_pp(key: str) -> float:
+        """Strategy minus MSCI World in percentage points, from the unrounded values (as the notebook reports it)."""
+        return round((m[key] - b[key]) * 100, 2) + 0.0
+
+    ret_gap, vol_gap = diff_pp("Average return"), diff_pp("Volatility")
+    sharpe_gap = round(m["Sharpe ratio"] - b["Sharpe ratio"], 2) + 0.0
+    beta_gap = round(rel["Beta"] - 1.0, 2) + 0.0
+    t_alpha, p_alpha = rel["Alpha t-statistic"], rel["Alpha p-value"]
+    both_negative = round(m["Sharpe ratio"], 2) < 0 and round(b["Sharpe ratio"], 2) < 0   # cannot be ranked
+    rolling_volatility = series[["strategy", MARKET]].rolling(12).std() * np.sqrt(12)       # drawn only
+    gauge = (f'<div class="kf-gauge"><i style="width:{min(abs(t_alpha) / 3, 1) * 100:.0f}%"></i>'
+             f'<b style="left:{1.96 / 3 * 100:.1f}%"></b></div>')
+    msci = short[MARKET]
+    figures = [  # (label, value, delta, reference, picture, what the picture shows)
+        ("Average return p.a.", pct(m["Average return"]), pill(ret_gap, f"{abs(ret_gap):.2f} pp"),
+         f"{msci} {pct(b['Average return'])}", spark(charts.sparkbars(bt.calendar_year_returns(series)["strategy"])),
+         "Bars: the strategy in each calendar year"),
+        ("Volatility p.a.", pct(m["Volatility"]), pill(vol_gap, f"{abs(vol_gap):.2f} pp", good_when_up=False),
+         f"{msci} {pct(b['Volatility'])}",
+         spark(charts.sparkline([rolling_volatility["strategy"], rolling_volatility[MARKET]],
+                                [charts.STRATEGY, charts.MARKET], area_first=False)),
+         "Lines: rolling 12-month volatility"),
+        ("Sharpe ratio", num(m["Sharpe ratio"]),
+         pill(sharpe_gap, f"{abs(sharpe_gap):.2f}", good_when_up=None if both_negative else True),
+         f"{msci} {num(b['Sharpe ratio'])}", bars(m["Sharpe ratio"], b["Sharpe ratio"]), f"Bars: strategy and {msci}"),
+        ("Alpha p.a.", pct(rel["Alpha"]), f"t {num(t_alpha)} · p {num(p_alpha, 3)}",
+         "One test of several" if ex.significant(p_alpha) else "Not significant", gauge,
+         "Bar: t-statistic; the mark is t = 1.96"),
+        ("Information ratio", num(rel["Information ratio"]), f"Tracking error {pct(rel['Tracking error'])}",
+         f"Active return {ex.points(ret_gap / 100)}",
+         spark(charts.sparkline([wealth["strategy"] / wealth[MARKET]], [charts.STRATEGY])),
+         f"Line: value of the strategy ÷ value of {msci}"),
+        ("Beta", num(rel["Beta"]), pill(beta_gap, f"{abs(beta_gap):.2f}", good_when_up=None), f"{msci} 1.00",
+         bars(rel["Beta"], 1.0), f"Bars: strategy and {msci}"),
+    ]
+    headline, detail = ex.verdict(m, b, in_text[MARKET])
+    st.html(f'<div class="sec-row kpi-head" style="margin-top:26px"><h2>Key figures</h2><span class="sec-note">'
+            f'{period_text} · net of costs · against {escape(full[MARKET])}</span></div>'
+            f'<div class="verdict">{escape(headline)}</div><div class="detail">{escape(detail)}</div>')
+    with st.container(key="kpis"):
+        st.html('<div class="kf"><div class="kf-grid">' + "".join(
+            f'<div class="kf-c"><div class="kf-top"><div class="kf-l">{label}</div><div class="kf-d">{delta}</div></div>'
+            f'<div class="kf-mid"><div class="kf-v">{value}</div>{picture}</div>'
+            f'<div class="kf-r">{escape(ref)}</div><div class="kf-n">{escape(note)}</div></div>'
+            for label, value, delta, ref, picture, note in figures) + "</div></div>")
+    footnote = (f"Average return is arithmetic (12 × the mean monthly return); compounded, the strategy grew "
+                f"{pct(m['Compound growth'])} a year. {n_months} monthly returns, annualised. Differences are "
+                "calculated before rounding. Green means better for the investor.")
+    st.html(f'<div class="footnote">{escape(footnote)}</div>')
+
+    # ---------------------------------------------------------------- every measure of the four portfolios
+    notes = ex.measure_notes(m, rel, in_text[MARKET], f"{episode['trough']:%b %Y}")
+    rows_spec = [  # (label, source, key, kind)
+        ("Average return p.a.", "metric", "Average return", "pct"),
+        ("Volatility p.a.", "metric", "Volatility", "pct"),
+        ("Sharpe ratio", "metric", "Sharpe ratio", "num"),
+        ("Alpha p.a.", "relative", "Alpha", "pct"),
+        ("Information ratio", "relative", "Information ratio", "num"),
+        ("Beta", "relative", "Beta", "num"),
+        ("Appraisal ratio", "relative", "Appraisal ratio", "num"),
+        ("Tracking error p.a.", "relative", "Tracking error", "pct"),
+        ("Maximum drawdown", "metric", "Maximum drawdown", "pct"),
+        ("Worst 12 months", "metric", "Worst 12 months", "pct"),
+        ("Compound growth p.a.", "metric", "Compound growth", "pct"),
+    ]
+
+    def cell(result: dict, portfolio: str, source: str, key: str, kind: str) -> str:
+        show = pct if kind == "pct" else num
+        if source == "metric":
+            return show(result["metrics"][portfolio][key])
+        if portfolio == MARKET:                        # MSCI World measured against itself
+            return "1.00" if key == "Beta" else "–"
+        return show(result["relative"][MARKET][portfolio][key])
+
+    header = (["Measure", "Strategy"] + (["The fund's rule"] if whatif else [])
+              + [escape(short[key]) for key in (MARKET, STATIC, MATCHED)] + ['<span class="wim">What it means</span>'])
+    rows, classes = [], []
+    for i, (label, source, key, kind) in enumerate(rows_spec):
+        value = cell(view, "strategy", source, key, kind)
+        if key == "Alpha":
+            value += f' <span class="tw" style="display:inline">t {num(t_alpha)}</span>'
+        row = [f'<span class="tn">{label}</span>', f'<span class="v1">{value}</span>']
+        if whatif:
+            row.append(cell(fund, "strategy", source, key, kind))
+        row += [cell(view, name, source, key, kind) for name in (MARKET, STATIC, MATCHED)]
+        rows.append(row + [f'<span class="wim">{escape(notes[label])}</span>'])
+        classes.append("" if i < 6 else "rest")
+    st.html(heading("All measures", f"{n_months} monthly returns · alpha, beta and information ratio against "
+                    f"{escape(msci)} · risk-free rate: 3-month euro rate, {pct(view['rf_average'])} a year on average")
+            + table(header, rows, text_last=True, row_classes=classes))
+
+    against = []
+    for key in (MARKET, STATIC, MATCHED):
+        r = view["relative"][key]["strategy"]
+        against.append([f'<span class="tn">Against {escape(in_text[key])}</span>', signed_pp(r["Active return"]),
+                        f'{pct(r["Alpha"])} <span class="tw" style="display:inline">t {num(r["Alpha t-statistic"])}</span>',
+                        num(r["Beta"]), num(r["Information ratio"]), num(r["Appraisal ratio"]),
+                        pct(r["Tracking error"])])
+    st.html(heading("The strategy against each benchmark", "relative measures",
+                    f"The {escape(full[MATCHED])} is there to separate the timing from the amount of equities: it "
+                    f"always holds {view['matched_share']:.0%} equities, the strategy's average, with the same band "
+                    "and costs. The active return against it is what the timing of the trend filter added; against "
+                    "the other two, part of the difference comes from holding a different share of equities.")
+            + table(["", "Active return p.a.", "Alpha p.a.", "Beta", "Information ratio", "Appraisal ratio",
+                     "Tracking error p.a."], against))
+
+    halves = bt.two_halves(series[["strategy", MARKET]], view["rf"])
+    gaps, half_rows = [], []
+    for half in ("First half", "Second half"):
+        own, ref = halves.loc[(half, "strategy")], halves.loc[(half, MARKET)]
+        gaps.append(own["Compound growth"] - ref["Compound growth"])
+        half_rows.append([f'<span class="tn">{half}</span> <span class="tw" style="display:inline">· '
+                          f'{own["first"]:%b %Y} – {own["last"]:%b %Y}</span>',
+                          pct(own["Compound growth"]), pct(ref["Compound growth"]), signed_pp(gaps[-1]),
+                          pct(own["Maximum drawdown"], 1), pct(ref["Maximum drawdown"], 1)])
+    st.html(heading("Does it hold in both halves of the period?", "the period split in the middle",
+                    escape(ex.halves_sentence(gaps[0], gaps[1], in_text[MARKET])))
+            + table(["Period", "Strategy, growth p.a.", f"{escape(msci)}, growth p.a.", "Difference",
+                     "Strategy, largest loss", f"{escape(msci)}, largest loss"], half_rows))
+
+    # ---------------------------------------------------------------- losses
+    market_episode = bt.drawdown_episode(series[MARKET])
+    st.html(heading("Loss from the previous high", f'Largest: strategy <b>{pct(episode["depth"], 1)}</b> '
+                    f'({episode["trough"]:%b %Y}), {escape(msci)} <b>{pct(market_episode["depth"], 1)}</b> '
+                    f'({market_episode["trough"]:%b %Y})', "Measured at month-ends.", top=26) + legend)
+    st.altair_chart(charts.line_chart(bt.drawdown(series)[PORTFOLIOS], y_format=".0%", height=240, end_points=False,
+                                      zero_based=False, area=True, area_base=0.0, labels=labels), width="stretch")
+
+    crises = bt.stress_table(series, sim["equity_share"], strategy.STRESS_PERIODS)
+    recoveries = bt.stress_table(series, sim["equity_share"], strategy.RECOVERY_PERIODS)
+
+    def stress_rows(frame: pd.DataFrame) -> list[list[str]]:
+        out = []
+        for name, row in frame.iterrows():
+            start, end = pd.Period(row["first"], "M"), pd.Period(row["last"], "M")
+            span = f"{start:%b}–{end:%b %Y}" if start.year == end.year else f"{start:%b %Y} – {end:%b %Y}"
+            out.append([f'<span class="tn">{escape(name)}</span> <span class="tw" style="display:inline">· {span}'
+                        f' · {int(row["months"])} months</span>']
+                       + [pct(row[key], 1) for key in PORTFOLIOS]
+                       + [signed_pp(row["strategy"] - row[MARKET], 1), pct(row["equity_share"], 0)])
+        return out
+
+    srows, sclasses = stress_rows(crises), [""] * len(crises)
+    if len(recoveries):
+        srows += [["Recoveries: what the protection costs"]] + stress_rows(recoveries)
+        sclasses += ["group"] + [""] * len(recoveries)
+    gap = lambda frame: float((frame["strategy"] - frame[MARKET]).mean()) if len(frame) else None
+    st.html(heading("Stress periods", "compound return over each period",
+                    escape(ex.stress_sentence(gap(crises), gap(recoveries), len(crises), len(recoveries),
+                                              in_text[MARKET])))
+            + (table(["Period", "Strategy"] + [escape(short[key]) for key in (MARKET, STATIC, MATCHED)]
+                     + [f"vs {escape(msci)}", "Equity share"], srows, row_classes=sclasses) if srows else ""))
+
+    yearly = bt.calendar_year_returns(series)
+    full_years = yearly[[len(g) == 12 for _, g in series.groupby(series.index.year)]]
+    worst_year, market_worst_year = full_years["strategy"].idxmin(), full_years[MARKET].idxmin()
+    volatility = m["Volatility"]
+    st.html(heading("How large can losses get?", "measured values from the backtest, not a promise")
+            + cells([
+                ("Maximum drawdown", pct(m["Maximum drawdown"], 1), f"{msci} {pct(b['Maximum drawdown'], 1)}"),
+                ("Worst 12 months", pct(m["Worst 12 months"], 1), f"{msci} {pct(b['Worst 12 months'], 1)}"),
+                (f"Worst calendar year ({worst_year})", pct(full_years.loc[worst_year, "strategy"], 1),
+                 f"{msci} {pct(full_years.loc[market_worst_year, MARKET], 1)} ({market_worst_year})"),
+                ("Worst month", pct(m["Worst month"], 1), f"{msci} {pct(b['Worst month'], 1)}"),
+                ("Longest time below a high", f"{bt.longest_time_below_high(series['strategy'])} months",
+                 f"{msci} {bt.longest_time_below_high(series[MARKET])} months"),
+                ("Risk class", f"{bt.risk_class(volatility)} of 7", f"Volatility {pct(volatility, 1)}"),
+            ]))
+    if not whatif:
+        st.html('<div class="note"><b>What these figures allow us to say.</b> The strategy is about loss '
+                'protection, not about beating the market: the smaller losses hold in both halves, the lead in '
+                'return does not. The alpha is one test among the variants that were tried, and after allowing '
+                'for their number the notebook finds no reliable alpha.</div>')
+    st.html('<div class="note">The filter reacts to a falling trend, so it cannot help in a sudden drop within '
+            'one month, and it does not help when bonds fall together with equities, as in 2022. After a crash it '
+            'returns to equities only once the index is back above its average.</div>')
+
+
+# ==========================================================================
+# Method & data
+# ==========================================================================
+
 def notebook_check() -> tuple[list[list[str]], int, int] | None:
-    """The prospectus settings as the notebook exported them, against what this page calculates.
+    """The fund's rule as the notebook exported it, against what this page calculates.
 
     Returns the rows of the comparison table, the number of monthly returns compared and how many
     of them are identical; None if the reference files are not there.
@@ -838,7 +721,7 @@ def notebook_check() -> tuple[list[list[str]], int, int] | None:
         theirs = tables["measures"]["Gewählte Strategie (Filter, Basis 100 %)"]
     except (OSError, KeyError, ValueError):
         return None
-    own, own_rel = base["metrics"]["strategy"], base["relative"][MARKET]["strategy"]
+    own, own_rel = fund["metrics"]["strategy"], fund["relative"][MARKET]["strategy"]
     pairs = [("Average return p.a.", theirs["Ø Rendite p.a."], own["Average return"], True),
              ("Volatility p.a.", theirs["Vola p.a."], own["Volatility"], True),
              ("Sharpe ratio", theirs["Sharpe"], own["Sharpe ratio"], False),
@@ -848,7 +731,7 @@ def notebook_check() -> tuple[list[list[str]], int, int] | None:
     rows = [[f'<span class="tn">{label}</span>', pct(a, 4) if percent else num(a, 4),
              pct(b_, 4) if percent else num(b_, 4), "identical" if abs(a - b_) < 1e-9 else "differs"]
             for label, a, b_, percent in pairs]
-    mine, theirs_monthly = base["run"]["net"].align(monthly["rule_100"].dropna(), join="inner")
+    mine, theirs_monthly = fund["run"]["net"].align(monthly["rule_100"].dropna(), join="inner")
     return rows, len(mine), int((abs(mine - theirs_monthly) < 1e-9).sum())
 
 
@@ -862,37 +745,33 @@ def check_sentence(rows: list[list[str]], n_compared: int, n_same: int) -> str:
 
 def render_method():
     """The rule, how the backtest works, its limits, the data and the check against the notebook."""
+    sim, series = fund["run"], fund["series"]
     defensive = bt.defensive_weights()
     level = bt.equity_level(returns["equity"]).loc[:sim.index[-1]]
-    signal_down = bool(bt.trend_is_down(level, months, lag=0).iloc[-1])
-    next_share = base_share * (risk_off if signal_down else 1.0)
+    signal_down = bool(bt.trend_is_down(level, FUND_MONTHS, lag=0).iloc[-1])
+    next_share = BASE * (strategy.RISK_OFF_FACTOR if signal_down else 1.0)
     window = dict(first_month=strategy.FIRST_MONTH, last_month=strategy.LAST_MONTH)
     left, right = st.columns([5, 4], gap="large")
     with left:
         st.html(heading("The rule", "decided at each month-end, held during the next month", top=0)
                 + '<ol class="rule">'
-                f'<li><b>Base equity share by age.</b> 100% up to age 50, then in a straight line to '
-                f'{path[1][1]:.0%} at 60 and {path[2][1]:.0%} from 65. Life stage shown: '
-                f'{STAGES[stage].lower()}, base <b>{base_share:.0%}</b>.</li>'
-                + (f'<li><b>Trend filter.</b> If the MSCI World (in euros, with dividends) ends a month below '
-                   f'its average of the last {months} month-ends, the equity share for the next month is cut to '
-                   f'{keep}% of the base, here <b>{base_share * risk_off:.0%}</b>. Above the average it returns '
-                   'to the base.</li>' if filter_on else
-                   '<li><b>Trend filter.</b> Switched off in this scenario: the equity share stays at the base.</li>')
-                + f'<li><b>Defensive part.</b> Whatever is not in equities: {defensive["bund_10y"]:.0%} Bund 10Y, '
+                f'<li><b>Equity share by age.</b> 100% up to age 50, then in a straight line to '
+                f'{GLIDE[1][1]:.0%} at 60 and {GLIDE[2][1]:.0%} from 65.</li>'
+                f'<li><b>Trend filter.</b> If the MSCI World (in euros, with dividends) ends a month below '
+                f'its average of the last {FUND_MONTHS} month-ends, the equity share for the next month is halved. '
+                'Above the average it returns to the full share.</li>'
+                f'<li><b>Defensive part.</b> Whatever is not in equities: {defensive["bund_10y"]:.0%} Bund 10Y, '
                 f'{defensive["euro_2y"]:.0%} euro government bonds 2Y, both held directly, and '
                 f'{defensive["gold"]:.0%} gold, held as a physically backed gold ETC, all in euros.</li>'
                 f'<li><b>Trading.</b> The equity weight drifts with prices and is reset only when it is more than '
-                f'{band} percentage points from its target. '
-                + ('There is no trading cost in the base case.' if cost == 0 else
-                   f'A reset costs {cost} bps per euro traded.')
-                + f' Every month the ongoing costs are deducted at the weights held: {trading["ongoing_cost_per_year"]:.2%} '
-                'a year on average.</li></ol>'
-                + (f'<div class="now">End of {sim.index[-1]:%B %Y}: the index is <b>'
-                   f'{"below" if signal_down else "above"}</b> its {months}-month average, so the target for the '
-                   f'next month is <b>{next_share:.0%}</b> equities.</div>' if filter_on else ''))
+                f'{strategy.TOLERANCE_BAND * 100:.0f} percentage points from its target. There is no trading cost in '
+                f'the base case. Every month the ongoing costs are deducted at the weights held: '
+                f'{fund["trading"]["ongoing_cost_per_year"]:.2%} a year on average.</li></ol>'
+                + f'<div class="now">End of {sim.index[-1]:%B %Y}: the index is <b>'
+                f'{"below" if signal_down else "above"}</b> its {FUND_MONTHS}-month average, so the target for the '
+                f'next month is <b>{next_share:.0%}</b> equities.</div>')
 
-        lags = bt.variation(returns, "lag", [0, 1, 2], base=base_share, **rule_inputs(settings), **window)
+        lags = bt.variation(returns, "lag", [0, 1, 2], base=BASE, **rule(FUND_MONTHS), **window)
         lag_names = {0: "Same month-end (looks ahead)", 1: "Previous month-end (the rule)", 2: "One month older"}
         lrow = [[f'<div class="tn">{lag_names[lag]}</div>', pct(row["Compound growth"]),
                  pct(row["Maximum drawdown"], 1), num(row["Sharpe ratio"])] for lag, row in lags.iterrows()]
@@ -905,29 +784,29 @@ def render_method():
         st.markdown(f"""
 #### How the backtest works
 - **Timing.** The trend signal of a month-end sets the equity share held during the following month, so no decision uses information from the month in which the return is earned. The simulation starts in January 2006; results are reported from {MONTH_LABELS[0]}.
-- **Benchmarks.** 100% MSCI World; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility; and a static mix at the strategy's average equity share ({run["matched_share"]:.0%} in this scenario), with the same band and costs, which separates the timing of the filter from the effect of holding fewer equities.
+- **Benchmarks.** 100% MSCI World; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility; and a static mix at the strategy's average equity share ({fund["matched_share"]:.0%}), with the same band and costs, which separates the timing of the filter from the effect of holding fewer equities.
 - **Risk-free rate.** 3-month Euribor (ECB, monthly average) ÷ 12 for each month.
 - **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error, the definition the prospectus uses; the appraisal ratio (alpha ÷ residual risk) is shown next to it.
 - **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period.
 
 #### Limitations
 - **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds, and the yields are monthly averages, which understates their swings a little.
-- **One sample, and its start matters.** Twenty years with one very large crash close to the start. With the prospectus settings the lead over MSCI World comes from 2008; in the second half of the period the strategy trailed it.
+- **One sample, and its start matters.** Twenty years with one very large crash close to the start. The lead over MSCI World comes from 2008; in the second half of the period the strategy trailed it.
 - **Chosen with hindsight.** The rule was selected after comparing variants on the same data, and the building blocks are markets known today to have come through these twenty years: a form of survivorship bias. Both flatter the backtest.
-- **Costs.** Every return is net of the ongoing costs of its building blocks at the weights held: {strategy.ONGOING_COST_EQUITY:.2%} a year for the MSCI World ETF, {strategy.ONGOING_COST_GOLD:.2%} for the gold ETC, nothing for the bonds held directly; about {base["trading"]["ongoing_cost_per_year"]:.2%} a year for the strategy and {strategy.ONGOING_COST_EQUITY:.2%} for 100% MSCI World. No fund margin; the base case has no trading cost. Spreads and taxes are not included.
+- **Costs.** Every return is net of the ongoing costs of its building blocks at the weights held: {strategy.ONGOING_COST_EQUITY:.2%} a year for the MSCI World ETF, {strategy.ONGOING_COST_GOLD:.2%} for the gold ETC, nothing for the bonds held directly; about {fund["trading"]["ongoing_cost_per_year"]:.2%} a year for the strategy and {strategy.ONGOING_COST_EQUITY:.2%} for 100% MSCI World. No fund margin; the base case has no trading cost. Spreads and taxes are not included.
 - **Month-end data.** Losses within a month are larger than month-end values show.
 """)
     with right:
         check = notebook_check()
         if check:
             rows, n_compared, n_same = check
-            st.html(heading("Checked against the notebook", "the prospectus settings, recalculated on this page",
+            st.html(heading("Checked against the notebook", "the fund's rule, recalculated on this page",
                             check_sentence(rows, n_compared, n_same), top=0)
                     + table(["Measure", "Notebook", "This page", ""], rows, text_last=True))
         last_rate = market["inputs"]["euribor_3m"].last_valid_index()
         st.markdown(f"""
 #### Data
-All series are downloaded through free APIs, from {strategy.DATA_START} to {strategy.DATA_END}, and turned into monthly euro returns. Sample shown: **{period_text}**, {n_months} monthly returns.
+All series are downloaded through free APIs, from {strategy.DATA_START} to {strategy.DATA_END}, and turned into monthly euro returns. Sample shown: **{period_text}**, {len(sim)} monthly returns.
 """)
         source_rows = [
             ["MSCI World price index, USD", "Yahoo Finance <code>^990100-USD-STRD</code>", "monthly bar, close"],
@@ -951,21 +830,21 @@ All series are downloaded through free APIs, from {strategy.DATA_START} to {stra
         st.caption(status)
         export = pd.DataFrame({"strategy_net_of_costs": sim["net"], "strategy_before_costs": sim["gross"],
                                "equity_share": sim["equity_share"], "static_mix": series[STATIC],
-                               "msci_world": series[MARKET], "risk_free": run["rf"]}).rename_axis("month")
+                               "msci_world": series[MARKET], "risk_free": fund["rf"]}).rename_axis("month")
         st.download_button("Monthly returns (CSV)", export.to_csv().encode(), file_name="monthly_returns.csv",
                            mime="text/csv", icon=":material/download:", on_click="ignore")
-        links = f"[GitHub repository]({strategy.REPO_URL})" + (
-            f" · [Notebook]({strategy.NOTEBOOK_URL})" if strategy.NOTEBOOK_URL else "")
-        st.markdown(f"#### Source code\n{links}")
+        st.markdown(f"#### Source code\n[GitHub repository]({strategy.REPO_URL})")
         st.caption("The app was built with AI coding assistance (Claude Code). Its calculations are checked by "
                    "the tests in the repository: against numbers worked out by hand and against the monthly "
                    "returns and tables of the group's notebook.")
 
 
-TABS = {"All measures": render_measures, "Risk": render_risk, "Savings plan": render_plan,
-        "Method & data": render_method}
-PANELS = {"All measures": "panel-performance", "Risk": "panel-risk", "Savings plan": "tour-plan",
-          "Method & data": "panel-method"}
+# ==========================================================================
+# Tabs: one function per tab (only the open tab is calculated)
+# ==========================================================================
+
+TABS = {"Savings plan": render_plan, "Track record": render_track_record, "Method & data": render_method}
+PANELS = {"Savings plan": "tour-plan", "Track record": "panel-track", "Method & data": "panel-method"}
 with st.container(key="tour-nav"):
     for name, tab, render in zip(TABS, st.tabs(list(TABS), key="tab", on_change="rerun", bind=BIND), TABS.values()):
         with tab:
@@ -974,6 +853,6 @@ with st.container(key="tour-nav"):
                     render()
 
 st.html(f'<div class="foot">Backtest on historical data, net of ongoing costs and before taxes; the savings plan '
-        f'too. Past performance does not '
-        f'predict future returns. This page is a university project, not investment advice.'
+        f'too. Past performance does not predict future returns. This page is a university project, not '
+        f'investment advice.'
         + (f' · {escape(strategy.GROUP_NAME)}' if strategy.GROUP_NAME else '') + f' · {escape(strategy.COURSE)}</div>')

@@ -485,7 +485,7 @@ def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float =
     pdf.set_char_spacing(0.7)
     pdf.write_at(MARGIN, 6.6, f"FACTSHEET · BACKTEST · {strategy.CURRENCY} · MONTHLY DATA", 6.4, "B", BRAND_LINE)
     pdf.set_char_spacing(0)
-    pdf.write_at(MARGIN, 21.4, ex.tagline(settings["months"], settings["keep"]), 8.6, "", "#FFFFFF")
+    pdf.write_at(MARGIN, 21.4, strategy.TAGLINE, 8.6, "", "#FFFFFF")
     right = PAGE_W - MARGIN - 70
     pdf.write_at(right, 15.6, f"{strategy.GROUP_NAME} · {strategy.COURSE}", 8, "B", "#FFFFFF", align="R", width=70)
     pdf.write_at(right, 20.2, f"Generated {generated:%d %B %Y}", 7.2, "", BRAND_LINE, align="R", width=70)
