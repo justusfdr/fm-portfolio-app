@@ -13,7 +13,9 @@ are extended in two ways, both taken from the group's notebook:
 With the glide path, the return of a month is a mix of the rule run with the
 base equity shares of the neighbouring glide-path points, weighted by age.
 Contributions are fixed in euros; wealth and pensions are stated in today's
-purchasing power. Fund costs are deducted, taxes are not.
+purchasing power. The return series are already net of the ongoing costs of
+their building blocks (see backtest.py), so no cost is deducted here a second
+time. Taxes are not deducted.
 
 This module has no Streamlit code.
 """
@@ -101,7 +103,7 @@ def shift_to_growth(returns: np.ndarray, target: float) -> np.ndarray:
 
 def expected_returns(shares: dict[str, float], bond_return: float, risk_premium: float,
                      gold_return: float = strategy.GOLD_RETURN) -> dict[str, float]:
-    """Cautious expected return a year of each series, before fund costs.
+    """Cautious expected return a year of each series, before ongoing costs.
 
     Equities are expected to earn the long bond yield plus the risk premium, the defensive part
     90% bonds and 10% gold. A series is weighted with its average equity share in the backtest,
@@ -115,21 +117,16 @@ def expected_returns(shares: dict[str, float], bond_return: float, risk_premium:
 
 def calibrate(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str, float], kind: str,
               bond_return: float, risk_premium: float = strategy.EQUITY_RISK_PREMIUM) -> np.ndarray:
-    """Monthly returns after fund costs, one column per series of `blocks`.
+    """Monthly returns net of ongoing costs, one column per series of `blocks`.
 
-    kind "historical": the returns as they were, less the monthly fund cost.
-    kind "cautious":   the returns shifted to the cautious expectation less the fund cost;
-                       the ups and downs stay those of history.
+    kind "historical": the returns as they were; they are already net of ongoing costs.
+    kind "cautious":   the returns shifted so that their compound growth is the cautious expectation
+                       less the yearly ongoing cost in `fees`; the ups and downs stay those of history.
     """
+    if kind == "historical":
+        return blocks.to_numpy()
     expected = expected_returns(shares, bond_return, risk_premium)
-    columns = []
-    for name in blocks:
-        raw = blocks[name].to_numpy()
-        if kind == "historical":
-            columns.append(raw - fees[name] / 12)
-        else:
-            columns.append(shift_to_growth(raw, expected[name] - fees[name]))
-    return np.column_stack(columns)
+    return np.column_stack([shift_to_growth(blocks[name].to_numpy(), expected[name] - fees[name]) for name in blocks])
 
 
 def draw_months(n_months: int, n_history: int, n_paths: int, seed: int,
@@ -229,11 +226,11 @@ def simulate_plan(blocks: pd.DataFrame, shares: dict[str, float], fees: dict[str
 # The last 20 years as a savings plan
 # --------------------------------------------------------------------------
 
-def historical_plan(blocks: pd.DataFrame, fees: dict[str, float], *, paid: np.ndarray, variant: str = LIFECYCLE,
+def historical_plan(blocks: pd.DataFrame, *, paid: np.ndarray, variant: str = LIFECYCLE,
                     start_age: float = strategy.PLAN_START_AGE, start_capital: float = 0.0,
                     inflation: float = strategy.INFLATION,
                     glide_path: list[tuple[float, float]] | None = None) -> dict:
-    """Replay the last len(paid) months of history as a savings plan, after fund costs.
+    """Replay the last len(paid) months of history as a savings plan, net of ongoing costs.
 
     The contribution is paid at the start of each month and earns that month's return.
     """
@@ -241,8 +238,7 @@ def historical_plan(blocks: pd.DataFrame, fees: dict[str, float], *, paid: np.nd
     n = len(paid)
     history = blocks.iloc[-n:]
     weights = weight_matrix(list(blocks.columns), variant, n, start_age, path)
-    monthly_fee = np.array([fees[name] / 12 for name in blocks.columns])
-    returns = ((history.to_numpy() - monthly_fee[None, :]) * weights).sum(axis=1)
+    returns = (history.to_numpy() * weights).sum(axis=1)
 
     value, values = float(start_capital), np.zeros(n)
     for t in range(n):
