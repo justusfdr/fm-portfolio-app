@@ -83,15 +83,12 @@ def benchmark_names(matched_share: float | None = None) -> tuple[dict, dict, dic
     return full, short, in_text
 
 
-def who_for(keep: float) -> str:
-    """Who the product is for and what it does, in two sentences (keep: equity kept while the trend is down, %)."""
-    saver = (f"A saver who pays in every month from {strategy.PLAN_START_AGE} until retirement at "
-             f"{strategy.RETIREMENT_AGE} and wants to take part in the equity market with smaller losses on the way.")
-    if keep >= 100:
-        return saver + " The portfolio holds global equities, and less of them as the saver gets older."
-    kept = {0: "none of them", 50: "half of them"}.get(round(keep), f"{keep:.0f}% of them")
-    return (saver + f" The portfolio holds global equities while the trend is up, {kept} while it is down, and "
-            "less equity as the saver gets older.")
+def who_for() -> str:
+    """Who the fund is for and what it does, in two sentences."""
+    return (f"A saver who pays in every month until retirement at {strategy.RETIREMENT_AGE} and wants to take part "
+            "in the equity market with smaller losses on the way. The fund holds global equities while the trend "
+            "is up, half of them while it is down, and less equity from age "
+            f"{strategy.GLIDE_PATH[0][0]:.0f} on; it does all the trading.")
 
 
 def below_paid_in(ratio: float) -> str:

@@ -1,8 +1,9 @@
-"""PDF factsheet of the scenario shown on the page: two A4 pages, drawn with fpdf2.
+"""PDF factsheet of the fund: two A4 pages, drawn with fpdf2. It always describes the fund's rule.
 
-Page 1: who the product is for, the settings, four headline figures, the verdict, the growth chart,
-the drawdown chart and the key figures. Page 2: the savings plan, the rule with the glide path, the
-stress periods, and data and method.
+Page 1: who the fund is for, its rule in one line, four headline figures, the verdict, the growth
+chart, the drawdown chart and the key figures against the three benchmarks. Page 2: the savings plan
+the visitor set up (or the prospectus's Plan B), the rule with the glide path, the stress periods,
+and data and method.
 
 Nothing is calculated differently here. The figures come from the results the page already has
 (backtest.evaluate_scenario, plan.simulate_plan) and are worded and formatted with explain.py,
@@ -30,8 +31,8 @@ import explain as ex
 import plan as sp
 import strategy
 
-STATIC, MARKET = "static", "market"
-STAGES = {"build": "Up to 50", "sixty": "At 60", "retired": "From 65"}    # as on the page (app.STAGES)
+STATIC, MARKET, MATCHED = "static", "market", "matched"
+PORTFOLIOS = ["strategy", MARKET, STATIC, MATCHED]     # the order of the columns and lines, as on the page
 
 # Colours of the prospectus, as in style.css and charts.py
 BRAND, BRAND_TINT, BRAND_LINE = "#223A6B", "#E3E7FB", "#B9C2FF"
@@ -40,8 +41,8 @@ LINE, LINE_2, PANEL = "#D8DEE4", "#C3CAD3", "#EEF1F5"
 SLATE = "#2E4150"                     # table heads, as in the prospectus tables
 POS, NEG = "#13733B", "#B3261E"
 STRATEGY_COLOR = "#2A4BDE"
-SERIES_COLOR = {MARKET: "#F47230", STATIC: "#00B894",      # orange is MSCI World, green the 75/25 mix,
-                "matched": "#64748B"}                      # slate the mix with the strategy's equity share
+SERIES_COLOR = {"strategy": STRATEGY_COLOR, MARKET: "#F47230",   # orange is MSCI World, green the 75/25 mix,
+                STATIC: "#00B894", MATCHED: "#8E6BBF"}           # purple the mix with the strategy's equity share
 PLAN_COLOR = {sp.LIFECYCLE: STRATEGY_COLOR, sp.EQUITY: SERIES_COLOR[MARKET], sp.STATIC: SERIES_COLOR[STATIC]}
 
 PAGE_W, PAGE_H, MARGIN = 210.0, 297.0, 14.0
@@ -98,74 +99,28 @@ def pdf_text(text: str) -> str:
     return text.encode("cp1252", errors="replace").decode("cp1252")
 
 
-def glide_path(s: dict) -> list[tuple[float, float]]:
-    """The glide path of a set of settings; the share from 65 never exceeds the share at 60 (as app.glide_path)."""
-    (age0, share0), (age1, _), (age2, _) = strategy.GLIDE_PATH
-    return [(age0, share0), (age1, s["at60"] / 100), (age2, min(s["at65"], s["at60"]) / 100)]
-
-
-def filter_text(s: dict) -> str:
-    return "Off" if s["keep"] >= 100 else f"{s['months']} months · cut to {s['keep']}% of base"
-
-
-def stage_text(s: dict) -> str:
-    return f"{STAGES[s['stage']]} · base {glide_path(s)[list(STAGES).index(s['stage'])][1]:.0%}"
-
-
-def changed_settings(settings: dict, prospectus: dict) -> list[str]:
-    """Keys of the settings that differ from the prospectus (as app.changes)."""
-    norm = lambda key, value: tuple(value) if key == "period" else value
-    return [key for key, value in prospectus.items() if norm(key, settings[key]) != norm(key, value)]
-
-
-def scenario_facts(settings: dict, prospectus: dict, short: dict | None = None) -> list[tuple[str, str, bool, str]]:
-    """(label, value, changed, what the prospectus had) for each setting, as in the page header."""
-    changes = changed_settings(settings, prospectus)
-    short = short or ex.benchmark_names()[1]
-    stage_changed = stage_text(settings) != stage_text(prospectus)
-    period, was_period = tuple(settings["period"]), tuple(prospectus["period"])
-    return [
-        ("Period", f"{period[0]} – {period[1]}", "period" in changes, f"was {was_period[0]} – {was_period[1]}"),
-        ("Life stage", stage_text(settings), stage_changed or "at60" in changes or "at65" in changes,
-         f"was {stage_text(prospectus)}" if stage_changed else
-         f"glide path was 100 / {prospectus['at60']} / {prospectus['at65']}%"),
-        ("Trend filter", filter_text(settings), filter_text(settings) != filter_text(prospectus),
-         f"was {filter_text(prospectus)}"),
-        ("Tolerance band", f"{settings['band']} pp", "band" in changes, f"was {prospectus['band']} pp"),
-        ("Cost per trade", f"{settings['cost']} bps", "cost" in changes, f"was {prospectus['cost']} bps"),
-        ("Benchmark", short[settings["benchmark"]], "benchmark" in changes, f"was {short[prospectus['benchmark']]}"),
-    ]
-
-
 def lowest_point(ratio: float) -> str:
     """The lowest value against the money paid in, as the distance below it (as on the Savings plan tab)."""
     return ex.below_paid_in(ratio)
 
 
-def key_figure_rows(scenario: dict, benchmark: str, prospectus_scenario: dict | None = None,
-                    prospectus_benchmark: str | None = None) -> list[tuple[str, list[str], str]]:
-    """(measure, [strategy, (prospectus,) chosen benchmark, other benchmark], note) as printed.
+def key_figure_rows(scenario: dict) -> list[tuple[str, list[str], str]]:
+    """(measure, [strategy, MSCI World, 75/25 mix, 89/11 mix], note) as printed.
 
-    Cells are formatted as in the page's Performance table: a benchmark measured against itself
-    shows "–", its beta "1.00"; relative measures of the other benchmark are against the chosen one.
+    Cells are formatted as in the page's table of all measures: relative measures are against MSCI
+    World, so MSCI World itself shows "–" and a beta of "1.00".
     """
-    other = STATIC if benchmark == MARKET else MARKET
-    _, short, in_text = ex.benchmark_names(scenario["matched_share"])
-    columns = [(scenario, "strategy", benchmark)]
-    if prospectus_scenario is not None:
-        columns.append((prospectus_scenario, "strategy", prospectus_benchmark or benchmark))
-    columns += [(scenario, benchmark, benchmark), (scenario, other, benchmark)]
+    _, _, in_text = ex.benchmark_names(scenario["matched_share"])
 
     def metric(key: str, fmt):
-        return [fmt(result["metrics"][name][key]) for result, name, _ in columns]
+        return [fmt(scenario["metrics"][name][key]) for name in PORTFOLIOS]
 
     def relative(key: str, fmt, itself: str = "–"):
-        return [itself if name == against else fmt(result["relative"][against][name][key])
-                for result, name, against in columns]
+        return [itself if name == MARKET else fmt(scenario["relative"][MARKET][name][key]) for name in PORTFOLIOS]
 
-    m, rel = scenario["metrics"]["strategy"], scenario["relative"][benchmark]["strategy"]
+    m, rel = scenario["metrics"]["strategy"], scenario["relative"][MARKET]["strategy"]
     episode = bt.drawdown_episode(scenario["series"]["strategy"])
-    notes = ex.measure_notes(m, rel, in_text[benchmark], f"{episode['trough']:%b %Y}")
+    notes = ex.measure_notes(m, rel, in_text[MARKET], f"{episode['trough']:%b %Y}")
     pct, num = ex.percent, ex.number
     alpha_note = (notes["Alpha p.a."].rstrip(".") +
                   f" (t {num(rel['Alpha t-statistic'])}, p {num(rel['Alpha p-value'], 3)}).")
@@ -432,43 +387,29 @@ class _Document(FPDF):
         return y + height
 
 
-def build_factsheet(scenario: dict, *, settings: dict, prospectus: dict, amount: float = 10_000,
-                    prospectus_scenario: dict | None = None, savings_plan: SavingsPlan | None = None,
+def build_factsheet(scenario: dict, *, amount: float = 10_000, savings_plan: SavingsPlan | None = None,
                     generated: dt.date | None = None, app_url: str = "", data_note: str = "") -> bytes:
-    """The factsheet of one scenario as PDF bytes (A4, two pages).
+    """The factsheet of the fund as PDF bytes (A4, two pages).
 
-    scenario             backtest.evaluate_scenario(...) for the settings shown (the page's `run`)
-    settings             the page's settings: stage, months, keep, band, cost, period (pair of month labels
-                         such as "Oct 2006"), benchmark, at60, at65 (the page's `settings`)
-    prospectus           the same keys with the prospectus values (the page's `PROSPECTUS`)
-    amount               the one-off amount invested at the start, for the headline figure and the growth chart
-    prospectus_scenario  evaluate_scenario for the prospectus settings (the page's `base`); with a changed
-                         scenario it adds a "Prospectus" column and, over the same period, a dashed line
-    savings_plan         the savings plan as the Savings plan tab shows it, or None to leave it out
-    generated            date printed as "generated" (default: today)
-    app_url              link to the deployed app, printed in the footer if given
-    data_note            one line on the market data used, e.g. which saved copy
+    scenario      backtest.evaluate_scenario(...) with the fund's rule (the page's `fund`)
+    amount        the one-off amount invested at the start, for the headline figure and the growth chart
+    savings_plan  the savings plan as the Savings plan tab shows it, or None to leave it out
+    generated     date printed as "generated" (default: today)
+    app_url       link to the deployed app, printed in the footer if given
+    data_note     one line on the market data used, e.g. which saved copy
     """
-    return bytes(compose(scenario, settings=settings, prospectus=prospectus, amount=amount,
-                         prospectus_scenario=prospectus_scenario, savings_plan=savings_plan, generated=generated,
-                         app_url=app_url, data_note=data_note).output())
+    return bytes(compose(scenario, amount=amount, savings_plan=savings_plan, generated=generated, app_url=app_url,
+                         data_note=data_note).output())
 
 
-def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float = 10_000,
-            prospectus_scenario: dict | None = None, savings_plan: SavingsPlan | None = None,
+def compose(scenario: dict, *, amount: float = 10_000, savings_plan: SavingsPlan | None = None,
             generated: dt.date | None = None, app_url: str = "", data_note: str = "") -> _Document:
     """The factsheet as a document that is not yet written out (arguments as build_factsheet)."""
     generated = generated or dt.date.today()
-    changes = changed_settings(settings, prospectus)
     full, short, in_text = ex.benchmark_names(scenario["matched_share"])
-    facts = scenario_facts(settings, prospectus, short)
-    bench = settings["benchmark"]
-    other = STATIC if bench == MARKET else MARKET
-    series, sim = scenario["series"], scenario["run"]
-    m, b = scenario["metrics"]["strategy"], scenario["metrics"][bench]
-    period_text = f"{settings['period'][0]} – {settings['period'][1]}"
-    base = prospectus_scenario if changes else None
-    scenario_name = "Custom scenario" if changes else "Prospectus settings"
+    series, sim, trading = scenario["series"], scenario["run"], scenario["trading"]
+    m, b = scenario["metrics"]["strategy"], scenario["metrics"][MARKET]
+    period_text = f"{sim.index[0]:%b %Y} – {sim.index[-1]:%b %Y}"
 
     footer_note = f"{strategy.GROUP_NAME} · {strategy.COURSE}" + (f" · App: {app_url}" if app_url else "")
     pdf = _Document(footer_note)
@@ -485,87 +426,86 @@ def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float =
     pdf.set_char_spacing(0.7)
     pdf.write_at(MARGIN, 6.6, f"FACTSHEET · BACKTEST · {strategy.CURRENCY} · MONTHLY DATA", 6.4, "B", BRAND_LINE)
     pdf.set_char_spacing(0)
-    pdf.write_at(MARGIN, 21.4, strategy.TAGLINE, 8.6, "", "#FFFFFF")
-    right = PAGE_W - MARGIN - 70
-    pdf.write_at(right, 15.6, f"{strategy.GROUP_NAME} · {strategy.COURSE}", 8, "B", "#FFFFFF", align="R", width=70)
-    pdf.write_at(right, 20.2, f"Generated {generated:%d %B %Y}", 7.2, "", BRAND_LINE, align="R", width=70)
+    right = PAGE_W - MARGIN - 62
+    pdf.fitted(MARGIN, 21.4, strategy.TAGLINE + ".", 8.6, right - MARGIN - 4, "", "#FFFFFF")
+    pdf.write_at(right, 15.6, f"{strategy.GROUP_NAME} · {strategy.COURSE}", 8, "B", "#FFFFFF", align="R", width=62)
+    pdf.write_at(right, 20.2, f"Generated {generated:%d %B %Y}", 7.2, "", BRAND_LINE, align="R", width=62)
 
-    # ---------------------------------------------------------------- who it is for, settings, headline figures
-    y = pdf.paragraph(MARGIN, BAND_H + 5.0, WIDTH, [("Who it is for.", "B", BRAND), (ex.who_for(settings["keep"]), "", INK)],
+    # ---------------------------------------------------------------- who it is for, the rule, headline figures
+    y = pdf.paragraph(MARGIN, BAND_H + 5.0, WIDTH, [("Who it is for.", "B", BRAND), (ex.who_for(), "", INK)],
                       8.6, line=4.2)
-    y = _settings_line(pdf, y + 2.2, facts, changes)
+    (_, share0), (age1, share1), (age2, share2) = strategy.GLIDE_PATH
+    y = pdf.paragraph(MARGIN, y + 1.6, WIDTH, [
+        ("The rule.", "B", BRAND),
+        (f"Trend filter of {strategy.TREND_MONTHS} months · equity share {share0:.0%} up to 50, {share1:.0%} at "
+         f"{age1:.0f}, {share2:.0%} from {age2:.0f}, halved while the trend is down · trades only beyond a "
+         f"{strategy.TOLERANCE_BAND * 100:.0f}-point band · ongoing costs {ex.percent(trading['ongoing_cost_per_year'])} "
+         "a year, no fund fee, no trading cost assumed.", "", INK_2)], 7.6, line=3.7)
     wealth = bt.growth_of_one(series)
     start = sim.index[0] - pd.offsets.MonthEnd(1)
-    y = pdf.tiles(y + 2.4, [
+    y = pdf.tiles(y + 2.6, [
+        ("Largest loss in 20 years", ex.percent(m["Maximum drawdown"], 1),
+         f"{short[MARKET]} {ex.percent(b['Maximum drawdown'], 1)}"),
+        ("Growth a year, compounded", ex.percent(m["Compound growth"]),
+         f"{short[MARKET]} {ex.percent(b['Compound growth'])}"),
         (f"One-off {ex.euros(amount)} from end of {start:%b %Y}", ex.euros(amount * wealth["strategy"].iloc[-1]),
-         f"{short[bench]} {ex.euros(amount * wealth[bench].iloc[-1])}"),
-        ("Compound growth a year", ex.percent(m["Compound growth"]), f"{short[bench]} {ex.percent(b['Compound growth'])}"),
-        ("Maximum drawdown", ex.percent(m["Maximum drawdown"], 1), f"{short[bench]} {ex.percent(b['Maximum drawdown'], 1)}"),
-        ("Sharpe ratio", ex.number(m["Sharpe ratio"]), f"{short[bench]} {ex.number(b['Sharpe ratio'])}"),
+         f"{short[MARKET]} {ex.euros(amount * wealth[MARKET].iloc[-1])}"),
+        ("Ongoing costs a year", ex.percent(trading["ongoing_cost_per_year"]), "No extra fund fee"),
     ])
 
     # ---------------------------------------------------------------- the answer
-    headline, detail = ex.verdict(m, b, in_text[bench])
+    headline, detail = ex.verdict(m, b, in_text[MARKET])
     y = pdf.paragraph(MARGIN, y + 4.2, WIDTH, headline, 11, "B", BRAND, line=5.2)
     y = pdf.paragraph(MARGIN, y + 0.8, WIDTH, detail, 8, "", INK_2, line=3.9)
 
     # ---------------------------------------------------------------- growth and drawdown charts
-    rows = key_figure_rows(scenario, bench, base, prospectus["benchmark"])
+    rows = key_figure_rows(scenario)
     row_h = 4.9
     table_h = 6.6 + 6.0 + row_h * len(rows) + 5.5      # heading, table head, rows, footnote
     room = FOOTER_TOP - 3.0 - table_h - 4.0 - (y + 4.5)    # what is left for the two charts with their headings
     growth_h = max(38.0, (room - 2 * 6.6 - 4.5 - 4.0) * 0.62)
     drawdown_h = max(22.0, room - 2 * 6.6 - 4.5 - 4.0 - growth_h)
+    names = {"strategy": strategy.NAME, MARKET: short[MARKET], STATIC: short[STATIC], MATCHED: short[MATCHED]}
+    widths = {"strategy": 0.55, MARKET: 0.4, STATIC: 0.32, MATCHED: 0.32}
 
     y += 4.5
-    y = pdf.heading(y, f"Growth of a one-off {ex.euros(amount)}", "net of ongoing and trading costs, before taxes")
-    lines = {strategy.NAME: (wealth["strategy"] * amount, STRATEGY_COLOR, 0.55, False),
-             short[bench]: (wealth[bench] * amount, SERIES_COLOR[bench], 0.4, False),
-             short[other]: (wealth[other] * amount, SERIES_COLOR[other], 0.35, False)}
-    if base is not None and base["run"].index.equals(sim.index) and not base["run"]["net"].equals(sim["net"]):
-        lines["Prospectus settings"] = (bt.growth_of_one(base["series"]["strategy"]) * amount, STRATEGY_COLOR, 0.4, True)
+    y = pdf.heading(y, f"Growth of a one-off {ex.euros(amount)}", "net of ongoing costs, no trading cost, before taxes")
+    lines = {names[key]: (wealth[key] * amount, SERIES_COLOR[key], widths[key], False) for key in PORTFOLIOS}
     y = _legend(pdf, y, lines)
     _growth_chart(pdf, MARGIN, y, WIDTH, growth_h, lines)
     y += growth_h + 4.0
     y = pdf.heading(y, "Loss from the previous high", "at month-ends")
     falls = bt.drawdown(series)
     _drawdown_chart(pdf, MARGIN, y - 1.0, WIDTH, drawdown_h,
-                    {strategy.NAME: (falls["strategy"], STRATEGY_COLOR, 0.5), short[bench]: (falls[bench], SERIES_COLOR[bench], 0.38),
-                     short[other]: (falls[other], SERIES_COLOR[other], 0.32)})
+                    {names[key]: (falls[key], SERIES_COLOR[key], widths[key]) for key in PORTFOLIOS})
     y += drawdown_h + 3.0
 
     # ---------------------------------------------------------------- key figures
     y = pdf.heading(y, "Key figures", f"{period_text} · {len(sim)} monthly returns · net of costs · alpha, beta "
-                                      f"and information ratio against {full[bench]}")
-    header = ["Measure", "Strategy"] + (["Prospectus"] if base is not None else []) + [short[bench], short[other],
-                                                                                       "What it means"]
-    value_w = 21.0 if base is None else 19.0
-    widths = [36.0] + [value_w] * (len(header) - 2)
-    widths.append(WIDTH - sum(widths))
-    y = pdf.table(y, widths, header, [[label, *values, note] for label, values, note in rows],
+                                      f"and information ratio against {full[MARKET]}")
+    header = ["Measure", "Strategy", short[MARKET], short[STATIC], short[MATCHED], "What it means"]
+    column_widths = [36.0] + [19.0] * 4
+    column_widths.append(WIDTH - sum(column_widths))
+    y = pdf.table(y, column_widths, header, [[label, *values, note] for label, values, note in rows],
                   left=(0, len(header) - 1), strong_col=1, row_h=row_h, size=7.2,
                   colors=lambda n, i: INK_3 if i == len(header) - 1 else None)
-    if base is not None:
-        same = base["run"].index.equals(sim.index)
-        foot = ("The prospectus column shows the prospectus settings" + ("" if same else " over the prospectus period")
-                + f", measured against {in_text[prospectus['benchmark']]}.")
-    else:
-        foot = (f"Average return is arithmetic (12 × the mean monthly return). Risk-free rate: 3-month Euribor, "
-                f"{ex.percent(scenario['rf_average'])} a year on average. Differences are calculated before rounding.")
+    foot = (f"Average return is arithmetic (12 × the mean monthly return). Risk-free rate: 3-month Euribor, "
+            f"{ex.percent(scenario['rf_average'])} a year on average. The {short[MATCHED]} always holds the "
+            "strategy's average equity share. Differences are calculated before rounding.")
     pdf.mark(pdf.paragraph(MARGIN, y + 1.4, WIDTH, foot, 6.3, "", INK_3, line=3.0))
 
     # ---------------------------------------------------------------- page 2: savings plan, rule, stress, data
     pdf.add_page()
     y = MARGIN
     pdf.write_at(MARGIN, y, strategy.NAME, 8, "B", BRAND)
-    pdf.write_at(MARGIN, y, f"{scenario_name} · {period_text}", 7, "", INK_3, align="R", width=WIDTH)
+    pdf.write_at(MARGIN, y, f"The fund's rule · {period_text}", 7, "", INK_3, align="R", width=WIDTH)
     y += 7.0
     if savings_plan is not None:
         y = _plan_section(pdf, y, savings_plan) + 5.0
-    y = _rule_section(pdf, y, settings, scenario["trading"]) + 5.0
+    y = _rule_section(pdf, y, trading) + 5.0
     stress = bt.stress_table(series, sim["equity_share"], strategy.STRESS_PERIODS)
     if len(stress):
-        y = _stress_section(pdf, y, stress, bench, other, short) + 5.0
+        y = _stress_section(pdf, y, stress, short) + 5.0
     pdf.mark(_data_section(pdf, y, data_note, scenario["rf_average"]))
     return pdf
 
@@ -573,40 +513,6 @@ def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float =
 # --------------------------------------------------------------------------
 # Parts of the document
 # --------------------------------------------------------------------------
-
-def _settings_line(pdf: _Document, y: float, facts: list, changes: list) -> float:
-    """The badge and the settings on one or two lines; a changed setting is blue and names the prospectus value."""
-    if changes:
-        badge = f"Custom scenario · {ex.count(len(changes), 'change')}"
-        fill, border, dot, ink = BRAND_TINT, BRAND_LINE, BRAND, BRAND
-    else:
-        badge, fill, border, dot, ink = "Prospectus settings", "#FFFFFF", LINE_2, POS, INK
-    size, line = 7.2, 5.6
-    pdf.font(size, "B")
-    badge_w = pdf.width(badge) + 8.5
-    pdf.color(fill=fill, draw=border)
-    pdf.set_line_width(0.25)
-    pdf.rect(MARGIN, y, badge_w, 5.0, style="DF", round_corners=True, corner_radius=2.4)
-    pdf.color(fill=dot)
-    pdf.circle(MARGIN + 3.0, y + 2.5, 0.9, style="F")
-    pdf.write_at(MARGIN + 5.2, y + 1.15, badge, size, "B", ink)
-    x, right = MARGIN + badge_w + 3.5, PAGE_W - MARGIN
-    for n, (label, value, changed, was) in enumerate(facts):
-        pieces = [(f"{label} ", "", INK_3), (value, "B", BRAND if changed else INK)]
-        if changed:
-            pieces.append((f" ({was})", "", BRAND))
-        needed = 0.0
-        for piece, style, _ in pieces:
-            pdf.font(size, style)
-            needed += pdf.width(piece)
-        if n and x + 4.0 + needed > right:
-            x, y = MARGIN, y + line
-        elif n:
-            x = pdf.write_at(x + 1.6, y + 1.15, "·", size, "", LINE_2) + 1.6
-        for piece, style, color in pieces:
-            x = pdf.write_at(x, y + 1.15, piece, size, style, color)
-    return y + 5.0
-
 
 def _legend(pdf: _Document, y: float, lines: dict) -> float:
     x = MARGIN
@@ -716,7 +622,9 @@ def _plan_section(pdf: _Document, y: float, savings: SavingsPlan) -> float:
     _, second = ex.plan_sentences(mine, years=years, start_age=savings.start_age,
                                   retirement_age=savings.retirement_age, end_age=savings.end_age,
                                   safety=savings.safety, start_capital=savings.start_capital)
-    y = pdf.paragraph(MARGIN, y, WIDTH, " ".join(part for part in (savings.schedule, second) if part), 7.8, "",
+    saved = (f"{ex.euros(savings.start_capital)} already saved, invested at the start."
+             if savings.start_capital > 0 else "")
+    y = pdf.paragraph(MARGIN, y, WIDTH, " ".join(part for part in (savings.schedule, saved, second) if part), 7.8, "",
                       INK_2, line=3.7) + 2.0
     only_capital = mine["paid_in"] <= savings.start_capital
     y = pdf.tiles(y, [
@@ -815,35 +723,31 @@ def _range_chart(pdf: _Document, y0: float, rows: dict, paid_in: float) -> float
     return bottom + 4.6
 
 
-def _rule_section(pdf: _Document, y: float, settings: dict, trading: dict) -> float:
+def _rule_section(pdf: _Document, y: float, trading: dict) -> float:
     """The rule in four steps at the left, the equity share by age at the right."""
-    path = glide_path(settings)
-    base_share = path[list(STAGES).index(settings["stage"])][1]
-    keep = settings["keep"] / 100
+    path = strategy.GLIDE_PATH
+    keep = strategy.RISK_OFF_FACTOR
     defensive = bt.defensive_weights()
     gap, chart_w = 8.0, 74.0
     text_w = WIDTH - gap - chart_w
     chart_x = MARGIN + text_w + gap
     top = y
-    y = pdf.heading(y, "The rule", "decided at each month-end", width=text_w)
+    y = pdf.heading(y, "How it works", "the fund decides at each month-end", width=text_w)
     pdf.heading(top, "Equity share by age", "the glide path", x=chart_x, width=chart_w)
-    if keep < 1:
-        trend = (f"If the MSCI World ends a month below its average of the last {settings['months']} month-ends, "
-                 f"the equity share for the next month is cut to {settings['keep']}% of the base, here "
-                 f"{base_share * keep:.0%}.")
-    else:
-        trend = "Switched off in this scenario: the equity share stays at the base."
     items = [
-        ("Base equity share by age.", f"100% up to {path[0][0]:.0f}, then in a straight line to {path[1][1]:.0%} at "
-                                      f"{path[1][0]:.0f} and {path[2][1]:.0%} from {path[2][0]:.0f}. Shown here: "
-                                      f"{STAGES[settings['stage']].lower()}, base {base_share:.0%}."),
-        ("Trend filter.", trend),
-        ("Defensive part.", f"The rest: {defensive['bund_10y']:.0%} Bund 10Y, {defensive['euro_2y']:.0%} euro "
-                            f"government bonds 2Y, both held directly, {defensive['gold']:.0%} gold as a physical ETC."),
-        ("Trading.", f"Reset only when more than {settings['band']} points from target; {settings['cost']} bps per "
-                     f"euro traded. In the period: {ex.count(trading['trades'], 'trade')}, average equity share "
-                     f"{ex.percent(trading['average_equity_share'], 0)}, trend down in "
-                     f"{ex.percent(trading['share_of_months_trend_down'], 0)} of the months."),
+        ("Mostly equities while retirement is far away.",
+         f"{path[0][1]:.0%} global equities up to {path[0][0]:.0f}, {path[1][1]:.0%} at {path[1][0]:.0f} and "
+         f"{path[2][1]:.0%} from {path[2][0]:.0f}, in a straight line in between."),
+        ("A trend filter for long downturns.",
+         f"If the MSCI World ends a month below its average of the last {strategy.TREND_MONTHS} month-ends, the fund "
+         "halves the equity share for the next month; once the index is back above, the full share returns."),
+        ("A defensive part.", f"The rest: {defensive['bund_10y']:.0%} Bund 10Y, {defensive['euro_2y']:.0%} euro "
+                              f"government bonds 2Y, both held directly, {defensive['gold']:.0%} gold as a physical ETC."),
+        ("The fund does the trading.",
+         f"Only when the equity share is more than {strategy.TOLERANCE_BAND * 100:.0f} points from its target: "
+         f"{ex.count(trading['trades'], 'trade')} in the period, average equity share "
+         f"{ex.percent(trading['average_equity_share'], 0)}, trend down in "
+         f"{ex.percent(trading['share_of_months_trend_down'], 0)} of the months. No trading cost assumed."),
     ]
     y += 0.6
     for number, (title, text) in enumerate(items, start=1):
@@ -861,7 +765,7 @@ def _glide_chart(pdf: _Document, x0: float, y0: float, width: float, height: flo
     axis_w = 9.0
     left, right = x0 + axis_w, x0 + width - 2.0
     top, bottom = y0 + 6.5, y0 + height - 4.5
-    first, last = float(strategy.PLAN_START_AGE), float(strategy.END_AGE)
+    first, last = 20.0, float(strategy.END_AGE)
     x = left                                           # legend: solid while the trend is up, dashed while it is down
     for label, dashed in (("while the trend is up", False), ("while the trend is down", True))[:2 if keep < 1 else 1]:
         pdf.color(draw=STRATEGY_COLOR)
@@ -898,19 +802,18 @@ def _glide_chart(pdf: _Document, x0: float, y0: float, width: float, height: flo
         pdf.circle(to_x(age), to_y(share), 0.9, style="DF")
 
 
-def _stress_section(pdf: _Document, y: float, stress: pd.DataFrame, bench: str, other: str, short: dict) -> float:
+def _stress_section(pdf: _Document, y: float, stress: pd.DataFrame, short: dict) -> float:
     y = pdf.heading(y, "Stress periods", "compound return over each period, net of costs")
     rows, gaps = [], []
     for name, row in stress.iterrows():
-        gap = ex.difference(row["strategy"], row[bench], 3)
+        gap = ex.difference(row["strategy"], row[MARKET], 3)
         gaps.append(gap)
-        rows.append([(name, period_label(row["first"], row["last"])), ex.percent(row["strategy"], 1),
-                     ex.percent(row[bench], 1), ex.percent(row[other], 1), ex.points(gap, 1),
-                     ex.percent(row["equity_share"], 0)])
-    widths = [70.0, 22.0, 22.0, 22.0, 24.0, 22.0]
-    return pdf.table(y, widths, ["Period", "Strategy", short[bench], short[other], f"vs {short[bench]}",
-                                 "Equity share"], rows, strong_col=1, row_h=4.5,
-                     colors=lambda n, i: (POS if gaps[n] > 0 else NEG if gaps[n] < 0 else None) if i == 4 else None)
+        rows.append([(name, period_label(row["first"], row["last"]))] + [ex.percent(row[key], 1) for key in PORTFOLIOS]
+                    + [ex.points(gap, 1), ex.percent(row["equity_share"], 0)])
+    widths = [64.0, 19.0, 19.0, 19.0, 19.0, 23.0, 19.0]
+    return pdf.table(y, widths, ["Period", "Strategy", short[MARKET], short[STATIC], short[MATCHED],
+                                 f"vs {short[MARKET]}", "Equity share"], rows, strong_col=1, row_h=4.5,
+                     colors=lambda n, i: (POS if gaps[n] > 0 else NEG if gaps[n] < 0 else None) if i == 5 else None)
 
 
 def _data_section(pdf: _Document, y: float, data_note: str, rf_average: float) -> float:

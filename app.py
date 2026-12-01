@@ -77,12 +77,6 @@ PLAN = {"p_plan": strategy.PLAN, "p_age": strategy.PLAN_START_AGE, "p_saved": 0,
 YOUNGEST, OLDEST = 18, 60                             # ages a visitor can enter: at least five years of saving
 RETIREMENT_AGE, END_AGE = strategy.RETIREMENT_AGE, strategy.END_AGE
 REFERENCE = HERE / "tests" / "notebook_reference"      # what the notebook exported: monthly returns and tables
-FACTSHEET_SETTINGS = {                # the fund's rule in the form the factsheet reads it
-    "stage": "build", "months": FUND_MONTHS, "keep": round(strategy.RISK_OFF_FACTOR * 100),
-    "band": round(strategy.TOLERANCE_BAND * 100), "cost": strategy.COST_BPS,
-    "period": (MONTH_LABELS[0], MONTH_LABELS[-1]), "benchmark": MARKET,
-    "at60": round(GLIDE[1][1] * 100), "at65": round(GLIDE[2][1] * 100),
-}
 
 
 # ==========================================================================
@@ -306,8 +300,7 @@ pdf_parts: dict = {}     # filled by the Savings plan tab, read when the factshe
 
 def factsheet_pdf() -> bytes:
     return factsheet.build_factsheet(
-        fund, settings=FACTSHEET_SETTINGS, prospectus=FACTSHEET_SETTINGS, amount=AMOUNT, prospectus_scenario=fund,
-        savings_plan=pdf_parts.get("plan") or default_savings_plan(),
+        fund, amount=AMOUNT, savings_plan=pdf_parts.get("plan") or default_savings_plan(),
         data_note=f"Market data: the copy saved in the repository on {saved_on}"
                   + (", confirmed by the live sources." if market["status"] == "live" else "."))
 

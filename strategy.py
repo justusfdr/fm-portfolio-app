@@ -67,7 +67,6 @@ BENCHMARKS = {                    # key: (name, short name, description)
                 "(89/11 with the prospectus settings), with the same tolerance band. It shows what the timing "
                 "of the trend filter adds beyond simply holding fewer equities"),
 }
-BENCHMARK = "market"              # alpha, beta and the information ratio are measured against this one by default
 
 # ---------------------------------------------------------------- savings plan (the target client)
 PLAN_START_AGE, RETIREMENT_AGE, END_AGE = 25, 65, 85
