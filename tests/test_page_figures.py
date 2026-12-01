@@ -22,7 +22,7 @@ pct, num, eur = ex.percent, ex.number, ex.euros
 def monthly(notebook) -> pd.DataFrame:
     """The notebook's monthly returns over the prospectus period."""
     frame = notebook.loc["2006-10-31":"2026-10-31"]
-    return frame.rename(columns={"rule_100": "strategy", "equity": "market"})
+    return frame.rename(columns={"rule_100": "strategy"})          # "market": MSCI World net of the ETF cost
 
 
 # ------------------------------------------------------------------ plain formulas, written out again here
@@ -76,7 +76,7 @@ def test_measures_table_row_by_row(tables, monthly):
     slope, intercept = np.polyfit(x, y, 1)
     residual = y - intercept - slope * x
     regression_form = intercept * 12 / (np.sqrt((residual ** 2).sum() / (len(y) - 2)) * np.sqrt(12))
-    assert row("Appraisal ratio")[0] == num(regression_form) == "0.60"
+    assert row("Appraisal ratio")[0] == num(regression_form) == "0.63"
 
 
 def test_relative_measures_against_both_benchmarks(tables):
@@ -119,7 +119,7 @@ def test_largest_drawdown_and_its_month(monthly):
         losses = losses_from_the_high(monthly[column])
         parts.append(f"{pct(losses.min(), 1)} ({losses.idxmin():%b %Y})")
     assert f"Largest: strategy {parts[0]}, MSCI World {parts[1]}" in whole
-    assert parts[0] == "−25.0% (Feb 2009)"
+    assert parts[0] == "−25.1% (Feb 2009)"
 
 
 
@@ -219,7 +219,7 @@ def test_look_ahead_table_and_current_position(tables, notebook):
 def test_the_page_shows_its_check_against_the_notebook(tables):
     """The Method tab recalculates the prospectus settings and puts them next to the notebook's exported values."""
     own = tables["measures"][CHOSEN]
-    for changes in ({}, {"filter": 6, "cost": 50, "stage": "retired"}):      # the check is always the prospectus
+    for changes in ({}, {"filter": 6, "cost": 25, "stage": "retired"}):      # the check is always the prospectus
         page = open_page("Method & data", **changes)
         rows = {row[0]: row[1:] for row in table_under(page, "Checked against the notebook")[1:]}
         assert list(rows) == ["Average return p.a.", "Volatility p.a.", "Sharpe ratio", "Alpha p.a.",

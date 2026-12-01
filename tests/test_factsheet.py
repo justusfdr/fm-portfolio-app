@@ -54,7 +54,7 @@ def savings_plan(returns, curve, settings: dict) -> fs.SavingsPlan:
     results = {variant: plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, variant=variant,
                                            kind="cautious", bond_return=data.expected_bond_return(curve), glide_path=path)
                for variant in plan.VARIANTS}
-    history = {variant: plan.historical_plan(blocks.returns, blocks.fees, paid=paid[:240], variant=variant,
+    history = {variant: plan.historical_plan(blocks.returns, paid=paid[:240], variant=variant,
                                              glide_path=path)
                for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
     return fs.SavingsPlan(results, strategy.PLAN, strategy.PLAN_START_AGE, strategy.RETIREMENT_AGE,
@@ -172,11 +172,11 @@ def test_key_figures_row_by_row(prospectus_pdf, prospectus_run):
 def test_prospectus_figures_written_out(prospectus_pdf):
     """The figures the prospectus quotes, as the page prints them (the minus printed as an en dash)."""
     _, content = prospectus_pdf
-    for row in ("Average return p.a. 9.81%", "Volatility p.a. 10.66%", "Sharpe ratio 0.81", "Alpha p.a. 2.27%",
-                "(t 2.05, p 0.040)", "Beta 0.73", "Information ratio –0.01", "Maximum drawdown –25.04%",
-                "Compound growth p.a. 9.64%",
-                "One-off 10,000 € from end of Sep 2006 63,521 € MSCI World 59,762 €",
-                "Maximum drawdown –25.0% MSCI World –48.9%", "Sharpe ratio 0.81 MSCI World 0.64"):
+    for row in ("Average return p.a. 9.77%", "Volatility p.a. 10.65%", "Sharpe ratio 0.81", "Alpha p.a. 2.38%",
+                "(t 2.18, p 0.029)", "Beta 0.73", "Information ratio 0.02", "Maximum drawdown –25.12%",
+                "Compound growth p.a. 9.60%",
+                "One-off 10,000 € from end of Sep 2006 63,034 € MSCI World 57,425 €",
+                "Maximum drawdown –25.1% MSCI World –49.1%", "Sharpe ratio 0.81 MSCI World 0.62"):
         assert row in content, row
     assert "About the same average yearly return as MSCI World, with smaller swings" in content
     assert "31 trades, average equity share 89%, trend down in 22% of the months" in content
@@ -190,7 +190,7 @@ def test_stress_periods_as_on_the_risk_tab(prospectus_pdf, prospectus_run):
         assert shown(f"{name} {fs.period_label(row['first'], row['last'])} {ex.percent(row['strategy'], 1)} "
                      f"{ex.percent(row['market'], 1)} {ex.percent(row['static'], 1)} {gap} "
                      f"{ex.percent(row['equity_share'], 0)}") in content, name
-    assert "Financial crisis 2008 Jan – Dec 2008 –15.6% –38.2% –27.2% +22.6 pp 49%" in content
+    assert "Financial crisis 2008 Jan – Dec 2008 –15.7% –38.3% –27.3% +22.6 pp 49%" in content
 
 
 def test_verdict_and_money_sentences(prospectus_pdf, prospectus_run):
@@ -210,10 +210,10 @@ def test_savings_plan_summary(prospectus_pdf, returns, curve):
                   ex.euros(mine["pension_low"]), ex.euros(mine["pension_median"])):
         assert value in content, value
     # the row of the strategy in the table of four portfolios, with the notebook's lowest point (0.82)
-    assert "Strategy with glide path 182,742 € 327,131 € 610,663 € 1.3% 18% below 5.4% 825 € 1,476 €" in content
+    assert "Strategy with glide path 184,728 € 329,139 € 611,704 € 1.3% 18% below 5.4% 839 € 1,495 €" in content
     assert "Paid in over 40 years 186,000 € 121k in today's euros" in content
     # the last 20 years as this plan: the figures of "How it went" on the Savings plan tab and in the band
-    assert ("72,000 € paid in became 203,244 € in the strategy, 243,890 € in MSCI World and 185,973 € in the "
+    assert ("72,000 € paid in became 207,592 € in the strategy, 243,890 € in MSCI World and 186,710 € in the "
             "75/25 mix") in content
     assert "strategy 16% below, MSCI World 38% below, 75/25 mix 27% below." in content
 
@@ -269,8 +269,8 @@ def test_the_download_always_has_a_savings_plan(monkeypatch):
     assert not open_page().exception                                  # the Performance tab is open
     pages, content = read(downloads["factsheet"]())
     assert pages == 2 and f"Savings plan: {strategy.PLAN}".upper() in content
-    assert "72,000 € paid in became 203,244 € in the strategy" in content
-    assert "Strategy with glide path 182,742 € 327,131 € 610,663 €" in content
+    assert "72,000 € paid in became 207,592 € in the strategy" in content
+    assert "Strategy with glide path 184,728 € 329,139 € 611,704 €" in content
 
     plan_a = next(name for name in strategy.PLANS if name != strategy.PLAN)
     assert not open_page("Savings plan", p_plan=plan_a).exception

@@ -14,7 +14,7 @@ from pagetools import TABS, key_figures, open_page, plain, small_cells, table_un
 
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
-CHOICES = {"stage": ["build", "sixty", "retired"], "filter": [0, 6, 8, 10, 12], "cost": [0, 10, 25, 50],
+CHOICES = {"stage": ["build", "sixty", "retired"], "filter": [0, 6, 8, 10, 12], "cost": [0, 3, 10, 25],
            "benchmark": ["market", "static", "matched"]}         # the four assumptions and what they offer
 
 
@@ -142,7 +142,7 @@ def test_the_two_halves_are_shown_in_every_scenario_with_the_notebooks_figures(t
             f"{ex.points(first).lstrip('+')} a year, in the second half behind it by "
             f"{ex.points(-second).lstrip('+')} a year. Its lead comes from the first half.") in whole
     assert "The strategy is about loss protection, not about beating the market" in whole
-    changed = plain(text(open_page(cost=50, filter=6)))
+    changed = plain(text(open_page(cost=25, filter=6)))
     assert "Does it hold in both halves of the period?" in changed          # the table stays in a changed scenario
     assert "about loss protection" not in changed                           # the verdict is for the prospectus only
 
@@ -155,9 +155,9 @@ def test_static_benchmark_shows_the_notebooks_regression(tables):
     assert f'<div class="kf-v">{ex.number(reference["Beta"])}</div>' in figures
     assert (f"t {ex.number(reference['t (Newey-West)'])} · p {ex.number(reference['p-Wert (zweiseitig)'], 3)}"
             in figures)
-    # differences are rounded once from the unrounded values: 1.65 pp, although 9.81% - 8.15% = 1.66
+    # differences are rounded once from the unrounded values: 9.77% - 8.00% = 1.77 pp
     active = ex.points(reference["Aktive Rendite p.a."])
-    assert active == "+1.65 pp"
+    assert active == "+1.77 pp"
     assert f"Active return {active}" in figures and f"▲ {active.lstrip('+')}" in figures
     assert "Your scenario · 1 change" in text(page)
 
@@ -170,8 +170,10 @@ def test_the_mix_with_the_same_equity_share_is_named_after_it_and_explained(tabl
     assert "against Static 89/11 mix" in whole
     rows = table_under(page, "The strategy against each benchmark")
     assert [row[0] for row in rows[1:]] == ["Against MSCI World", "Against the 75/25 mix", "Against the 89/11 mix"]
-    assert rows[3][1] == "+0.72 pp" and rows[3][4] == "0.17"           # the notebook prints +0.7% and 0.17
-    assert "Active return +0.72 pp" in key_figures(page)
+    reference = tables["matched"]
+    assert rows[3][1] == ex.points(reference["Aktive Rendite p.a."]) == "+0.69 pp"      # the notebook prints +0.7%
+    assert rows[3][4] == ex.number(reference["Information Ratio"]) == "0.16"           # and 0.16
+    assert "Active return +0.69 pp" in key_figures(page)
     header = table_under(page, "Performance measures")[0]
     assert header[:6] == ["Measure", "Strategy", "Prospectus", "75/25 mix", "MSCI World", "89/11 mix"]
     older = plain(text(open_page(benchmark="matched", stage="retired")))
@@ -201,8 +203,9 @@ def test_other_filter_lengths_show_the_notebooks_grid(tables, months):
     assert rows["Sharpe ratio"][1] == ex.number(reference["Sharpe"])
 
 
-@pytest.mark.parametrize("bps", [0, 25, 50])
+@pytest.mark.parametrize("bps", [0, 3, 10, 25])
 def test_other_trading_costs_show_the_notebooks_cost_table(tables, bps):
+    """The trading costs on offer are the rows of the notebook's sensitivity table; 0 is the base case."""
     reference = tables["costs"][f"{bps} bp"]
     page = open_page("All measures", cost=bps)
     rows = {row[0]: row for row in table_under(page, "Performance measures")[1:]}
@@ -229,7 +232,7 @@ def test_trades_are_also_shown_as_the_notebook_counts_them(tables):
 
 def test_changing_an_assumption_marks_the_scenario_and_reset_restores_it():
     before = key_figures(open_page())
-    page = open_page(cost=50)
+    page = open_page(cost=10)
     whole = text(page)
     assert "Your scenario · 1 change" in whole and "With the prospectus settings" in whole
     assert "Prospectus settings<b>" in whole                      # the dashed line of the prospectus in the chart
@@ -242,7 +245,7 @@ def test_changing_an_assumption_marks_the_scenario_and_reset_restores_it():
 
 def test_every_choice_runs_on_every_tab():
     """Each option of each assumption once, the other three at their prospectus values, and all at their last."""
-    defaults = {"stage": "build", "filter": 10, "cost": 10, "benchmark": "market"}
+    defaults = {"stage": "build", "filter": 10, "cost": 0, "benchmark": "market"}
     scenarios = [{**defaults, key: value} for key, values in CHOICES.items() for value in values]
     scenarios.append({key: values[-1] for key, values in CHOICES.items()})
     for n, scenario in enumerate(scenarios):
@@ -310,7 +313,7 @@ def test_an_own_plan_is_paid_in_as_entered():
 def test_the_last_20_years_say_that_the_plan_ended_below_the_market():
     page = open_page("Savings plan")
     rows = {row[0]: row[1:] for row in table_under(page, "The last 20 years as this savings plan")[1:]}
-    assert rows["Strategy"][0] == "203,244 €" and rows["MSCI World"][0] == "243,890 €"
+    assert rows["Strategy"][0] == "207,592 €" and rows["MSCI World"][0] == "243,890 €"
     assert "As a monthly plan the strategy ended below MSCI World over these years" in text(page)
 
 

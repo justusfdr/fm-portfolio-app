@@ -97,8 +97,9 @@ def test_alpha_is_judged_by_its_p_value():
 
 # ------------------------------------------------------------------ what each measure means
 
-TRADING = {"trades": 31, "turnover_per_year": 1.3973, "cost_per_year": 0.0015, "average_equity_share": 0.89,
-           "lowest_equity_share": 0.5, "highest_equity_share": 1.0, "share_of_months_trend_down": 0.22}
+TRADING = {"trades": 31, "turnover_per_year": 1.3973, "cost_per_year": 0.0015, "ongoing_cost_per_year": 0.0018,
+           "average_equity_share": 0.89, "lowest_equity_share": 0.5, "highest_equity_share": 1.0,
+           "share_of_months_trend_down": 0.22}
 
 
 def trend_filter(keep=0.5, **changed) -> str:
@@ -128,7 +129,9 @@ def test_cost_sentence():
     whole = {"start": "January 2006", "trades": 33, "turnover_per_year": 1.4424}
     assert "Counted from January 2006, when the simulation starts, it is 33 resets and 144% a year." in \
         ex._costs(TRADING, 10, 241, whole)
-    assert ex._costs(TRADING, 0, 241).endswith("none of the return was lost to them. Fund costs and taxes are not included.")
+    assert ex._costs(TRADING, 0, 241).endswith(
+        "With no trading cost, as in the base case, none of the return was lost to trading. The ongoing costs of the "
+        "building blocks, 0.18% a year at the weights held, are deducted from every return; taxes are not.")
 
 
 def test_information_ratio_when_the_strategy_equals_the_benchmark():
