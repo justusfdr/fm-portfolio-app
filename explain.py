@@ -211,7 +211,7 @@ def money_sentences(*, amount: float, start: str, end: str, values: dict[str, fl
 
 def _average_return(m: dict, b: dict, name: str) -> str:
     active = difference(m["Average return"], b["Average return"], 4)
-    text = f"In an average year the strategy returned {percent(m['Average return'])} after trading costs"
+    text = f"In an average year the strategy returned {percent(m['Average return'])} net of costs"
     if active == 0:
         text += f", the same as {name}."
     else:
@@ -309,14 +309,15 @@ def _trend_filter(trading: dict, keep: float) -> str:
 
 def _costs(trading: dict, cost_bps: float, months: int, whole: dict | None = None) -> str:
     """`whole`: start, trades and turnover of the whole simulation, if it began before the period shown."""
-    closing = " Fund costs and taxes are not included."
+    closing = (f" The ongoing costs of the building blocks, {percent(trading['ongoing_cost_per_year'])} a year at the "
+               "weights held, are deducted from every return; taxes are not.")
     if trading["trades"] == 0:
         return "There were no trades after the first purchase, so trading costs played no role." + closing
     times = "once" if trading["trades"] == 1 else f"{trading['trades']} times"
     text = (f"The equity weight was reset {times} in {years_text(months)}. Bought plus sold came to "
             f"{percent(trading['turnover_per_year'], 0)} of the portfolio a year")
     if cost_bps == 0:
-        text += ". With trading costs set to 0 bps, none of the return was lost to them."
+        text += ". With no trading cost, as in the base case, none of the return was lost to trading."
     else:
         text += f", which cost {percent(trading['cost_per_year'])} of return a year at {cost_bps:g} bps per euro traded."
     if whole:

@@ -56,7 +56,7 @@ EURO_GAP = 0.15                       # extra room after a euro sign, in font si
 DATA_SOURCES = ("MSCI World price index, gold future and EUR/USD from Yahoo Finance; Bund 10Y yield from FRED; "
                 "euro government yields and 3-month Euribor from the ECB Data Portal. Monthly, in euros.")
 DISCLAIMER = ("Backtest, not a forecast; past performance is not a reliable indicator of future results. "
-              "Before fund costs and taxes. A university project, not investment advice.")
+              "Net of ongoing costs, before taxes. A university project, not investment advice.")
 
 
 @dataclass
@@ -518,7 +518,7 @@ def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float =
     drawdown_h = max(22.0, room - 2 * 6.6 - 4.5 - 4.0 - growth_h)
 
     y += 4.5
-    y = pdf.heading(y, f"Growth of a one-off {ex.euros(amount)}", "after trading costs, before fund costs and taxes")
+    y = pdf.heading(y, f"Growth of a one-off {ex.euros(amount)}", "net of ongoing and trading costs, before taxes")
     lines = {strategy.NAME: (wealth["strategy"] * amount, STRATEGY_COLOR, 0.55, False),
              short[bench]: (wealth[bench] * amount, SERIES_COLOR[bench], 0.4, False),
              short[other]: (wealth[other] * amount, SERIES_COLOR[other], 0.35, False)}
@@ -535,7 +535,7 @@ def compose(scenario: dict, *, settings: dict, prospectus: dict, amount: float =
     y += drawdown_h + 3.0
 
     # ---------------------------------------------------------------- key figures
-    y = pdf.heading(y, "Key figures", f"{period_text} · {len(sim)} monthly returns · after trading costs · alpha, beta "
+    y = pdf.heading(y, "Key figures", f"{period_text} · {len(sim)} monthly returns · net of costs · alpha, beta "
                                       f"and information ratio against {full[bench]}")
     header = ["Measure", "Strategy"] + (["Prospectus"] if base is not None else []) + [short[bench], short[other],
                                                                                        "What it means"]
@@ -712,7 +712,7 @@ def _plan_section(pdf: _Document, y: float, savings: SavingsPlan) -> float:
     years = savings.retirement_age - savings.start_age
     y = pdf.heading(y, f"Savings plan: {savings.name}",
                     f"age {savings.start_age} to {savings.retirement_age}, then withdrawals to {savings.end_age} · "
-                    "today's euros · after fund costs, before taxes")
+                    "today's euros · net of ongoing costs, before taxes")
     _, second = ex.plan_sentences(mine, years=years, start_age=savings.start_age,
                                   retirement_age=savings.retirement_age, end_age=savings.end_age,
                                   safety=savings.safety, start_capital=savings.start_capital)
@@ -839,7 +839,7 @@ def _rule_section(pdf: _Document, y: float, settings: dict, trading: dict) -> fl
                                       f"{STAGES[settings['stage']].lower()}, base {base_share:.0%}."),
         ("Trend filter.", trend),
         ("Defensive part.", f"The rest: {defensive['bund_10y']:.0%} Bund 10Y, {defensive['euro_2y']:.0%} euro "
-                            f"government bonds 2Y, {defensive['gold']:.0%} gold."),
+                            f"government bonds 2Y, both held directly, {defensive['gold']:.0%} gold as a physical ETC."),
         ("Trading.", f"Reset only when more than {settings['band']} points from target; {settings['cost']} bps per "
                      f"euro traded. In the period: {ex.count(trading['trades'], 'trade')}, average equity share "
                      f"{ex.percent(trading['average_equity_share'], 0)}, trend down in "
@@ -899,7 +899,7 @@ def _glide_chart(pdf: _Document, x0: float, y0: float, width: float, height: flo
 
 
 def _stress_section(pdf: _Document, y: float, stress: pd.DataFrame, bench: str, other: str, short: dict) -> float:
-    y = pdf.heading(y, "Stress periods", "compound return over each period, after trading costs")
+    y = pdf.heading(y, "Stress periods", "compound return over each period, net of costs")
     rows, gaps = [], []
     for name, row in stress.iterrows():
         gap = ex.difference(row["strategy"], row[bench], 3)

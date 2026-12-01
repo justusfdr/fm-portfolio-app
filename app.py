@@ -69,7 +69,7 @@ BENCH_LABELS = {MARKET: "100% MSCI World", STATIC: "Static 75/25 mix", MATCHED: 
 STAGES = {"build": "Up to 50", "sixty": "At 60", "retired": "From 65"}    # life stage -> point of the glide path
 MONTH_LABELS = [f"{m:%b %Y}" for m in pd.period_range(strategy.FIRST_MONTH, strategy.LAST_MONTH, freq="M")]
 FILTERS = sorted({0, 6, 8, 10, 12, strategy.TREND_MONTHS})                # months; 0 switches the filter off
-COSTS = sorted({0, 10, 25, 50, strategy.COST_BPS})                        # basis points per euro traded
+COSTS = strategy.COST_SENSITIVITY_BPS                                     # basis points per euro traded
 OWN_PLAN = "Own plan"
 KINDS = {"cautious": "Cautious", "historical": "Historical"}
 SERIES = ["Strategy", "Benchmark", "Second benchmark"]
@@ -183,7 +183,7 @@ def plan_assumption(kind: str, bond: float) -> str:
     """The return assumption of the savings plan in words (bond: expected bond return a year)."""
     if kind == "cautious":
         return (f"cautious returns: bonds {bond:.2%}, equities {bond + strategy.EQUITY_RISK_PREMIUM:.2%} "
-                "a year before fund costs")
+                "a year before ongoing costs")
     return "historical returns of 2006–2026"
 
 
@@ -197,7 +197,7 @@ def default_savings_plan(rule: dict, path: list) -> factsheet.SavingsPlan:
     blocks = bt.life_stage_blocks(returns, glide_path=path, **rule)
     common = plan_common(path)
     results = simulate_variants(blocks.returns, blocks.shares, blocks.fees, paid, PLAN["p_kind"], bond_return, common)
-    history = {variant: plan.historical_plan(blocks.returns, blocks.fees, paid=paid[:240], variant=variant, **common)
+    history = {variant: plan.historical_plan(blocks.returns, paid=paid[:240], variant=variant, **common)
                for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
     return factsheet.SavingsPlan(results, strategy.PLAN, START_AGE, RETIREMENT_AGE, END_AGE, strategy.SAFETY_LEVEL,
                                  start_capital=0.0, schedule=ex.schedule_text(paid, START_AGE),
@@ -229,7 +229,8 @@ with st.container(key="tour-scenario"):
         with st.container(key="scn_cost", width="content"):
             cost = st.segmented_control("Trading cost, bps", COSTS, default=CHOICES["cost"], required=True,
                                         key="cost", bind=BIND,
-                                        help="Charged on every euro bought or sold when the weight is reset. "
+                                        help="Charged on every euro bought or sold when the weight is reset. None in the "
+                                             "base case; 3, 10 and 25 bps are the notebook's sensitivity. "
                                              "100 bps = 1%.")
         with st.container(key="scn_bench", width="content"):
             benchmark = st.segmented_control(
@@ -445,7 +446,7 @@ line1, line2 = ex.money_sentences(amount=AMOUNT, start=start_label, end=f"{sim.i
                                   names={STATIC: short[STATIC], MARKET: short[MARKET]})
 
 with st.container(key="tour-chart"):
-    st.html(f'<div class="ch-title"><div class="sub">After trading costs, before fund costs and taxes · '
+    st.html(f'<div class="ch-title"><div class="sub">Net of ongoing and trading costs, before taxes · '
             f'{period_text}</div><h2>Growth of 1 €</h2></div>'
             f'<div class="money"><span>{line1}</span> <span>{escape(line2)}</span></div>')
     lines = as_chart(wealth)
@@ -528,7 +529,7 @@ figures = [  # (label, value, delta, reference, picture, what the picture shows)
 ]
 with st.container(key="tour-kpis"):
     st.html(f'<div class="sec-row kpi-head"><h2>Key figures</h2><span class="sec-note">{period_text} · '
-            f'after trading costs · against {escape(full[bench])}</span></div>'
+            f'net of costs · against {escape(full[bench])}</span></div>'
             f'<div class="verdict">{escape(headline)}</div><div class="detail">{escape(detail)}</div>')
     st.html('<div class="kf"><div class="kf-grid">' + "".join(
         f'<div class="kf-c"><div class="kf-top"><div class="kf-l">{label}</div><div class="kf-d">{delta}</div></div>'
@@ -542,8 +543,8 @@ with st.container(key="tour-kpis"):
                     f"{num(base_rel['Beta'])} (against {short[PROSPECTUS['benchmark']]}).")
     else:
         footnote = (f"Average return is arithmetic (12 × the mean monthly return); compounded, the strategy grew "
-                    f"{pct(m['Compound growth'])} a year. {n_months} monthly returns, annualised. Before fund costs "
-                    "and taxes. Differences are calculated before rounding. Green means better for the investor.")
+                    f"{pct(m['Compound growth'])} a year. {n_months} monthly returns, annualised. Net of ongoing "
+                    "costs, before taxes. Differences are calculated before rounding. Green means better for the investor.")
     st.html(f'<div class="footnote">{escape(footnote)}</div>')
 
     halves = bt.two_halves(series[["strategy", bench]], run["rf"])
@@ -697,9 +698,10 @@ def render_plan():
     """The savings plan of the prospectus: simulated to retirement, and the last 20 years as they were."""
     st.html(heading("A savings plan with this strategy",
                     f"saving every month from {START_AGE} to {RETIREMENT_AGE}, then living off the capital",
-                    "The glide path is applied as the saver gets older. All results after fund costs "
-                    f"({strategy.FEE_EQUITY:.2%} a year on equities, {strategy.FEE_DEFENSIVE:.2%} on the "
-                    "defensive part), before taxes. Trend filter and trading cost are those chosen above; life "
+                    "The glide path is applied as the saver gets older. All results net of the ongoing costs "
+                    f"of the building blocks ({strategy.ONGOING_COST_EQUITY:.2%} a year on the equity ETF, "
+                    f"{strategy.ONGOING_COST_GOLD:.2%} on the gold ETC, none on the bonds held directly), before "
+                    "taxes. Trend filter and trading cost are those chosen above; life "
                     "stage and benchmark do not apply here.", top=0))
     with st.container(border=True, key="plan_inputs"):
         one, two = st.columns(2, gap="large")
@@ -746,7 +748,7 @@ def render_plan():
                                              safety=strategy.SAFETY_LEVEL, start_capital=0.0)
     st.html(f'<div class="plan-text"><span>{sentence1}</span> <span>{sentence2}</span></div>')
     assumption = plan_assumption(kind, bond_return)
-    history = {v: plan.historical_plan(blocks.returns, blocks.fees, paid=paid[:240], variant=v, **common)
+    history = {v: plan.historical_plan(blocks.returns, paid=paid[:240], variant=v, **common)
                for v in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
     pdf_parts["plan"] = factsheet.SavingsPlan(results, plan_name, START_AGE, RETIREMENT_AGE, END_AGE,
                                               strategy.SAFETY_LEVEL, start_capital=0.0, schedule=amounts,
@@ -878,10 +880,14 @@ def render_method():
                    'to the base.</li>' if filter_on else
                    '<li><b>Trend filter.</b> Switched off in this scenario: the equity share stays at the base.</li>')
                 + f'<li><b>Defensive part.</b> Whatever is not in equities: {defensive["bund_10y"]:.0%} Bund 10Y, '
-                f'{defensive["euro_2y"]:.0%} euro government bonds 2Y and {defensive["gold"]:.0%} gold, all in '
-                'euros.</li>'
+                f'{defensive["euro_2y"]:.0%} euro government bonds 2Y, both held directly, and '
+                f'{defensive["gold"]:.0%} gold, held as a physically backed gold ETC, all in euros.</li>'
                 f'<li><b>Trading.</b> The equity weight drifts with prices and is reset only when it is more than '
-                f'{band} percentage points from its target. A reset costs {cost} bps per euro traded.</li></ol>'
+                f'{band} percentage points from its target. '
+                + ('There is no trading cost in the base case.' if cost == 0 else
+                   f'A reset costs {cost} bps per euro traded.')
+                + f' Every month the ongoing costs are deducted at the weights held: {trading["ongoing_cost_per_year"]:.2%} '
+                'a year on average.</li></ol>'
                 + (f'<div class="now">End of {sim.index[-1]:%B %Y}: the index is <b>'
                    f'{"below" if signal_down else "above"}</b> its {months}-month average, so the target for the '
                    f'next month is <b>{next_share:.0%}</b> equities.</div>' if filter_on else ''))
@@ -899,7 +905,7 @@ def render_method():
         st.markdown(f"""
 #### How the backtest works
 - **Timing.** The trend signal of a month-end sets the equity share held during the following month, so no decision uses information from the month in which the return is earned. The simulation starts in January 2006; results are reported from {MONTH_LABELS[0]}.
-- **Benchmarks.** 100% MSCI World; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility; and a static mix at the strategy's average equity share ({run["matched_share"]:.0%} in this scenario), reset every quarter at the same cost, which separates the timing of the filter from the effect of holding fewer equities.
+- **Benchmarks.** 100% MSCI World; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility; and a static mix at the strategy's average equity share ({run["matched_share"]:.0%} in this scenario), with the same band and costs, which separates the timing of the filter from the effect of holding fewer equities.
 - **Risk-free rate.** 3-month Euribor (ECB, monthly average) ÷ 12 for each month.
 - **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error, the definition the prospectus uses; the appraisal ratio (alpha ÷ residual risk) is shown next to it.
 - **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period.
@@ -908,7 +914,7 @@ def render_method():
 - **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds, and the yields are monthly averages, which understates their swings a little.
 - **One sample, and its start matters.** Twenty years with one very large crash close to the start. With the prospectus settings the lead over MSCI World comes from 2008; in the second half of the period the strategy trailed it.
 - **Chosen with hindsight.** The rule was selected after comparing variants on the same data, and the building blocks are markets known today to have come through these twenty years: a form of survivorship bias. Both flatter the backtest.
-- **No fund costs, spreads or taxes** in the backtest; the savings plan deducts fund costs.
+- **Costs.** Every return is net of the ongoing costs of its building blocks at the weights held: {strategy.ONGOING_COST_EQUITY:.2%} a year for the MSCI World ETF, {strategy.ONGOING_COST_GOLD:.2%} for the gold ETC, nothing for the bonds held directly; about {base["trading"]["ongoing_cost_per_year"]:.2%} a year for the strategy and {strategy.ONGOING_COST_EQUITY:.2%} for 100% MSCI World. No fund margin; the base case has no trading cost. Spreads and taxes are not included.
 - **Month-end data.** Losses within a month are larger than month-end values show.
 """)
     with right:
@@ -943,7 +949,7 @@ All series are downloaded through free APIs, from {strategy.DATA_START} to {stra
                            "not be reached.",
         }[market["status"]]
         st.caption(status)
-        export = pd.DataFrame({"strategy_after_trading_costs": sim["net"], "strategy_before_costs": sim["gross"],
+        export = pd.DataFrame({"strategy_net_of_costs": sim["net"], "strategy_before_costs": sim["gross"],
                                "equity_share": sim["equity_share"], "static_mix": series[STATIC],
                                "msci_world": series[MARKET], "risk_free": run["rf"]}).rename_axis("month")
         st.download_button("Monthly returns (CSV)", export.to_csv().encode(), file_name="monthly_returns.csv",
@@ -967,7 +973,7 @@ with st.container(key="tour-nav"):
                 with st.container(key=PANELS[name]):
                     render()
 
-st.html(f'<div class="foot">Backtest on historical data, after trading costs and before fund costs and taxes; the savings plan is '
-        f'after fund costs. Past performance does not '
+st.html(f'<div class="foot">Backtest on historical data, net of ongoing costs and before taxes; the savings plan '
+        f'too. Past performance does not '
         f'predict future returns. This page is a university project, not investment advice.'
         + (f' · {escape(strategy.GROUP_NAME)}' if strategy.GROUP_NAME else '') + f' · {escape(strategy.COURSE)}</div>')
