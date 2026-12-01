@@ -14,13 +14,18 @@ how the result compares with the two benchmarks and with the prospectus settings
   equity share for the next month is halved. Above the average it returns to its base.
 - **Glide path:** the base equity share is 100% up to age 50, 90% at 60 and 80% from 65.
 - **Defensive part:** whatever is not in equities, split 50% Bund 10Y, 40% euro government bonds 2Y
-  and 10% gold.
+  (both held directly) and 10% gold (held as a physically backed gold ETC).
 - **Trading:** the weight is reset only when it is more than 5 percentage points away from its
-  target; a reset costs 10 bps per euro traded.
-- **Benchmarks:** 100% MSCI World; a static 75/25 mix of the same building blocks with a similar
-  volatility; and a static mix at the strategy's average equity share (89/11 with the prospectus
-  settings, reset every quarter), which separates the timing of the filter from the effect of
-  holding fewer equities.
+  target. There is no trading cost in the base case; 3, 10 and 25 bps per euro traded are a
+  sensitivity.
+- **Costs:** every month the ongoing costs of the building blocks are deducted at the weights
+  held: 0.20% a year for the MSCI World ETF, 0.12% for the gold ETC, nothing for the bonds. That is
+  about 0.18% a year for the strategy and 0.20% for 100% MSCI World. No fund margin.
+- **Benchmarks:** 100% MSCI World, held as the same ETF and net of its cost; a static 75/25 mix of
+  the same building blocks with a similar volatility; and a static mix at the strategy's average
+  equity share (89/11 with the prospectus settings), both with the same 5-point band and their own
+  ongoing costs. The 89/11 mix separates the timing of the filter from the effect of holding fewer
+  equities.
 - **Sample:** monthly data, October 2006 to October 2026, in euros.
 
 ## What the app shows
@@ -53,7 +58,7 @@ One page, laid out like a fund factsheet.
 
 | Where | Assumption |
 |---|---|
-| Top of the page | Investor's life stage (base equity share 100%, 90% or 80%), trend filter (off, or 6, 8, 10 or 12 months), trading cost (0, 10, 25 or 50 bps), benchmark (100% MSCI World, the static 75/25 mix, or a static mix with the strategy's average equity share) |
+| Top of the page | Investor's life stage (base equity share 100%, 90% or 80%), trend filter (off, or 6, 8, 10 or 12 months), trading cost (0 as in the base case, or 3, 10 or 25 bps), benchmark (100% MSCI World, the static 75/25 mix, or a static mix with the strategy's average equity share) |
 | Savings plan tab | Monthly savings (Plan A, Plan B or your own) and cautious or historical returns |
 
 Everything else is fixed at the values of the prospectus: the equity share kept while the trend is
@@ -66,16 +71,19 @@ The app does not re-invent the calculations. `data.py`, `backtest.py` and `plan.
 sources, adjustments and formulas of the group's notebook, and the tests prove it:
 
 - `tests/notebook_reference/` holds the notebook's monthly returns and result tables. They are
-  written by `export_cell.py`, a cell that is pasted at the end of the submission notebook. Three of
-  these tables are not printed in the notebook and are worked out by that cell from the notebook's
-  own objects: the end values of the crash test, the last 20 years as a savings plan and the
-  statistics of the building blocks.
+  written by `export_cell.py`, a cell that is pasted at the end of the submission notebook. Four of
+  these tables are not printed in full in the notebook and are worked out by that cell from the
+  notebook's own objects: the end values of the crash test, the last 20 years as a savings plan, the
+  statistics of the building blocks and the strategy against the 89/11 mix.
 - `tests/test_notebook.py` checks that the app reproduces them: the monthly euro returns of every
-  building block, the rule month by month, the static mix, the required measures, the regressions,
-  the parameter grid, the stress periods, the life stages and the statistics of the building blocks.
+  building block, the rule month by month, the static 75/25 and 89/11 mixes, the market net of the
+  ETF cost, the ongoing costs, the required measures, the regressions, the parameter grid, the
+  trading-cost sensitivity, the stress periods, the life stages and the statistics of the building
+  blocks.
 - `tests/test_plan.py` does the same for the savings plan: the notebook's tables of wealth at
-  retirement and of the withdrawal years (Section 9), the last 20 years as a plan and the crash
-  test.
+  retirement and of the withdrawal years (Section 9), the lifecycle comparison, the last 20 years as
+  a plan and the crash test. The return series are already net of ongoing costs, so the plan
+  deducts no cost a second time; a test checks that too.
 - `tests/test_page_figures.py` runs the page and reads every figure of the prospectus view from its
   own cell. Each one is compared with the notebook's table, or with a value worked out in the test
   from the notebook's monthly returns.
@@ -93,9 +101,9 @@ Four conventions matter when a figure is compared with the notebook:
 
 - **The savings plan** is simulated on the 5,000 paths of the notebook's savings-plan table
   (Section 9), the figures the prospectus quotes. The lowest point against the money paid in comes
-  from the same 5,000 paths. The notebook measures it in its lifecycle comparison on 2,000 paths;
-  on those the app gives the notebook's values, and on its own paths, for Plan B, the same two
-  decimals.
+  from the same 5,000 paths. The notebook's lifecycle comparison counts the static mix with the
+  equity share it held on average instead of its 75% target; with that share the app gives the
+  notebook's values exactly, and with the target, as on the page, the same two decimals.
 - **Trades.** The notebook counts from January 2006, when the simulation starts (33 trades). The
   page counts inside the period shown (31 trades) and names the notebook's count next to it.
 - **Differences** between two figures are calculated before rounding, so they can deviate by one
@@ -158,9 +166,11 @@ pytest
 - **Timing.** The trend signal of a month-end sets the equity share held during the following
   month, so no decision uses information from the month in which the return is earned. A test cuts
   the data off at several dates and checks that earlier months do not change.
-- **Costs.** 10 bps of every euro bought or sold when the weight is reset; the first purchase is
-  free, for the strategy and for the static mix. Fund costs and taxes are not part of the backtest;
-  the savings plan deducts fund costs.
+- **Costs.** Every month the ongoing costs of the building blocks are deducted at the weights
+  actually held (0.20% a year for the equity ETF, 0.12% for the gold ETC, nothing for the bonds held
+  directly), for the strategy and for every benchmark. No trading cost in the base case; the choice
+  of 3, 10 or 25 bps charges every euro bought or sold when the weight is reset (the first purchase
+  is free). Taxes are not included. The savings plan uses the same series, net of these costs.
 - **Performance measures.** Average return = 12 × mean monthly return; volatility = √12 × standard
   deviation; Sharpe ratio = annualised mean return above the risk-free rate (3-month euro rate) ÷
   annualised volatility; beta and alpha from regressing the return above the risk-free rate on the
@@ -170,7 +180,8 @@ pytest
   below 0.05; maximum drawdown at month-ends, measured from the value at the start of the period.
 - **Savings plan.** 5,000 paths built from 12-month blocks of the historical monthly returns
   (block bootstrap, fixed seed). The cautious assumption shifts the returns to today's long bond
-  yield plus a 4% risk premium for equities; the trend filter gets no extra return for its
+  yield plus a 4% risk premium for equities, less each series' ongoing costs; the trend filter gets
+  no extra return for its
   timing, but its smaller losses stay in the paths, because the ups and downs are those of history.
 
 ## Deploy
