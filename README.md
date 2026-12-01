@@ -142,7 +142,7 @@ always deliver the same values as the saved copy in `data/`. If a source cannot 
 delivers other values than the copy, the app uses the copy and says so on the page, so the figures
 stay those of the prospectus. Refresh the copy with `python update_snapshot.py`.
 
-Run the tests (186 tests, about 40 seconds):
+Run the tests (187 tests, about 40 seconds):
 
 ```bash
 pip install -r requirements-dev.txt

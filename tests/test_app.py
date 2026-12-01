@@ -244,6 +244,15 @@ def test_every_filter_length_runs(months):
     assert f"What-if: {'No trend filter' if months == 0 else f'{months}-month filter'}" in text(page)
 
 
+def test_a_link_with_the_filter_switched_off_works():
+    """The address carries the label of the choice: "Off" for the filter switched off."""
+    page = AppTest.from_file(APP, default_timeout=120)
+    page.query_params["tab"] = "Track record"
+    page.query_params["filter"] = "Off"
+    page.run()
+    assert page.session_state["filter"] == 0 and "What-if: No trend filter" in text(page)
+
+
 def test_a_link_with_the_what_if_works_and_the_value_survives_a_tab_switch():
     page = AppTest.from_file(APP, default_timeout=120)
     page.query_params["tab"] = "Track record"
