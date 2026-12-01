@@ -121,7 +121,7 @@ def test_the_two_halves(tables):
         assert row[4:] == [pct(mine["MaxDD"], 1), pct(theirs["MaxDD"], 1)]
     second = halves[f"2. Hälfte|{own}"]["CAGR"] - halves[f"2. Hälfte|{market}"]["CAGR"]
     assert (f"Its lead in return did not hold: ahead of MSCI World in the first half, it was "
-            f"{ex.points(-second).lstrip('+')} a year behind in the second.") in plain(text(page))
+            f"{abs(second) * 100:.2f} percentage points a year behind in the second.") in plain(text(page))
 
 
 

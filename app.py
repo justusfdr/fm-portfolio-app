@@ -389,8 +389,8 @@ def render_intro():
                 f'10-year German government bonds, {defensive["euro_2y"]:.0%} in 2-year euro government bonds and '
                 f'{defensive["gold"]:.0%} in gold.</li>'
                 f'<li><b>The fund does the trading.</b> It buys or sells only when the equity share is more than '
-                f'{strategy.TOLERANCE_BAND * 100:.0f} percentage points away from its target: {trading["trades"]} times '
-                f'from {MONTH_LABELS[0]} to {MONTH_LABELS[-1]} in the backtest. You pay the ongoing costs of what it '
+                f'{strategy.TOLERANCE_BAND * 100:.0f} percentage points away from its target, about '
+                f'{trading["trades_per_year"]:.1f} times a year in the backtest. You pay the ongoing costs of what it '
                 f'holds, about {trading["ongoing_cost_per_year"]:.2%} a year, and no extra fund fee; the backtest '
                 'assumes no trading cost.</li></ol>'
                 f'<div class="now">End of {sim.index[-1]:%B %Y}: the MSCI World is <b>'
@@ -510,9 +510,9 @@ def render_plan():
 
     below = ex.below_paid_in
     short = ex.benchmark_names()[1]
-    variant_names = {plan.LIFECYCLE: plan.VARIANTS[plan.LIFECYCLE], plan.CONSTANT: plan.VARIANTS[plan.CONSTANT],
+    variant_names = {plan.LIFECYCLE: "The fund", plan.CONSTANT: "The fund without the step-down from 50",
                      plan.STATIC: strategy.BENCHMARKS[STATIC][0], plan.EQUITY: strategy.BENCHMARKS[MARKET][0]}
-    narrow_names = {plan.LIFECYCLE: "Strategy", plan.STATIC: short[STATIC], plan.EQUITY: short[MARKET]}
+    narrow_names = {plan.LIFECYCLE: "The fund", plan.STATIC: short[STATIC], plan.EQUITY: short[MARKET]}
     vrows = [[f'<span class="tn">{escape(variant_names[v])}</span>', eur(r["wealth_low"]), eur(r["wealth_median"]),
               eur(r["wealth_high"]), pct(r["probability_below_paid_in"], 1), below(r["lowest_ratio_low"]),
               pct(r["safe_rate"], 1), eur(r["pension_low"]), eur(r["pension_median"])] for v, r in results.items()]
@@ -544,7 +544,7 @@ def render_plan():
             + '<div class="note">Return a year is money-weighted: the constant yearly return at which the '
               'payments grow to the end value. Lowest point: how far the portfolio stood below the money '
               'paid in at its worst month-end, after the first year.'
-            + (' As a monthly plan the strategy ended below MSCI World over these years, because little money '
+            + (' As a monthly plan the fund ended below MSCI World over these years, because little money '
                'was invested when the filter helped most, in 2008.' if reason else '') + '</div>')
     st.html(f'<div class="note"><b>How to read the simulation.</b> {strategy.PLAN_PATHS:,} paths are built from '
             f'{strategy.PLAN_BLOCK}-month blocks of the monthly returns of {MONTH_LABELS[0]} to {MONTH_LABELS[-1]}, '

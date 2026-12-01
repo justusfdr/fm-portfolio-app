@@ -216,8 +216,8 @@ def test_an_age_outside_the_range_in_the_address_falls_back_to_the_default():
 def test_the_last_20_years_say_that_the_plan_ended_below_the_market():
     page = open_page("Savings plan")
     rows = {row[0]: row[1:] for row in table_under(page, "The last 20 years as this savings plan")[1:]}
-    assert rows["Strategy"][0] == "207,592 €" and rows["MSCI World"][0] == "243,890 €"
-    assert "As a monthly plan the strategy ended below MSCI World over these years" in text(page)
+    assert rows["The fund"][0] == "207,592 €" and rows["MSCI World"][0] == "243,890 €"
+    assert "As a monthly plan the fund ended below MSCI World over these years" in text(page)
     late = open_page("Savings plan", p_age=60)          # 2021 to 2026: no crash of 2008 to explain anything
     assert "because little money was invested" not in text(late)
 

@@ -160,8 +160,9 @@ def test_limits_name_what_held_and_what_did_not():
     text = ex.limits_sentence((True, True), (0.0283, -0.0266), -0.1234, 2)
     assert text == ("No guarantee: the fund can lose money, and a backtest is not a forecast. In the backtest its "
                     "losses were smaller than those of MSCI World in both halves of the period. Its lead in return did "
-                    "not hold: ahead of MSCI World in the first half, it was 2.66 pp a year behind in the second. It "
-                    "lags in sharp recoveries: in the 2 recoveries shown it was on average 12.3 pp behind MSCI World.")
+                    "not hold: ahead of MSCI World in the first half, it was 2.66 percentage points a year behind in "
+                    "the second. It lags in sharp recoveries: in the 2 recoveries shown it was on average 12.3 "
+                    "percentage points behind MSCI World.")
 
 
 def test_limits_claim_nothing_the_figures_do_not_show():

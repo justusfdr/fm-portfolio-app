@@ -184,14 +184,14 @@ def limits_sentence(smaller_losses: tuple[bool, bool], growth_gaps: tuple[float,
         text += " In the backtest its losses were smaller than those of MSCI World in both halves of the period"
         if first > 0 > second:
             text += (f". Its lead in return did not hold: ahead of MSCI World in the first half, it was "
-                     f"{points(-second).lstrip('+')} a year behind in the second.")
+                     f"{abs(second) * 100:.2f} percentage points a year behind in the second.")
         elif first > 0 and second > 0:
             text += ", and it grew faster in both."
         else:
             text += "."
     if recovery_gap is not None and round(recovery_gap, 3) < 0:
         text += (f" It lags in sharp recoveries: in the {count(n_recoveries, 'recovery', 'recoveries')} shown it "
-                 f"was on average {abs(recovery_gap) * 100:.1f} pp behind MSCI World.")
+                 f"was on average {abs(recovery_gap) * 100:.1f} percentage points behind MSCI World.")
     return text
 
 
