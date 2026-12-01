@@ -67,6 +67,7 @@ STATIC, MARKET, MATCHED = "static", "market", "matched"
 PORTFOLIOS = ["strategy", MARKET, STATIC, MATCHED]     # the order of the columns and lines on the page
 MONTH_LABELS = [f"{m:%b %Y}" for m in pd.period_range(strategy.FIRST_MONTH, strategy.LAST_MONTH, freq="M")]
 FUND_MONTHS = strategy.TREND_MONTHS
+FILTERS = sorted({0, 6, 8, 10, 12, FUND_MONTHS})        # what-if lengths of the trend filter; 0 switches it off
 GLIDE = strategy.GLIDE_PATH
 BASE = GLIDE[0][1]                    # the equity share of a saver up to 50, the one the backtest runs with
 OWN_PLAN = "Own plan"
@@ -574,8 +575,34 @@ def spark(uri: str) -> str:
     return f'<img class="kf-spark" src="{uri}" alt="">'
 
 
-def render_track_record(months: int = FUND_MONTHS):
-    """Growth, the six required measures, all measures of the four portfolios, losses and stress periods."""
+def reset_filter():
+    st.session_state["filter"] = FUND_MONTHS
+
+
+def filter_name(months: int) -> str:
+    return "Without the trend filter" if months == 0 else f"With a {months}-month filter"
+
+
+def render_track_record():
+    """Growth, the six required measures, all measures of the four portfolios, losses and stress periods.
+
+    One what-if at the top: another length of the trend filter. Everything in this tab follows it,
+    nothing outside the tab does; the fund's rule stays visible next to it as a dashed line and a column.
+    """
+    with st.container(horizontal=True, key="whatif", vertical_alignment="bottom", gap="medium"):
+        months = st.segmented_control(
+            "Trend filter, months", FILTERS, default=FUND_MONTHS, required=True, key="filter", bind=BIND,
+            format_func=lambda n: "Off" if n == 0 else str(n), width="content",
+            help="At each month-end the MSCI World is compared with its average over this many month-ends; "
+                 "while it is below, the equity share is halved. Off keeps the full share at all times.")
+        st.html(f'<div class="whatif-text">The fund uses {FUND_MONTHS} months. Try another length to see how much '
+                'the result depends on it.</div>', width="stretch")
+        if months != FUND_MONTHS:
+            with st.container(horizontal=True, vertical_alignment="center", gap="small", width="content"):
+                st.html(f'<div class="scn chg"><span class="dot"></span>What-if: {filter_name(months).lower()}'
+                        '</div>', width="content")
+                st.button("Reset", icon=":material/restart_alt:", type="tertiary", on_click=reset_filter,
+                          key="reset", help=f"Back to the fund's rule: {FUND_MONTHS} months")
     view = backtest(returns, months)
     whatif = months != FUND_MONTHS
     series, sim, trading = view["series"], view["run"], view["trading"]
@@ -584,8 +611,7 @@ def render_track_record(months: int = FUND_MONTHS):
     wealth = bt.growth_of_one(series)
     growth = {key: view["metrics"][key]["Compound growth"] for key in series}
     show_fund = whatif and not np.allclose(fund["run"]["net"], sim["net"])
-    own_name = strategy.NAME if not whatif else ("Without the trend filter" if months == 0
-                                                 else f"With a {months}-month filter")
+    own_name = strategy.NAME if not whatif else filter_name(months)
     labels = {"strategy": own_name, MARKET: short[MARKET], STATIC: short[STATIC], MATCHED: short[MATCHED],
               "fund": "The fund's rule"}
     n_months = len(sim)
@@ -699,7 +725,7 @@ def render_track_record(months: int = FUND_MONTHS):
             return "1.00" if key == "Beta" else "–"
         return show(result["relative"][MARKET][portfolio][key])
 
-    header = (["Measure", "Strategy"] + (["The fund's rule"] if whatif else [])
+    header = (["Measure", "What-if" if whatif else "Strategy"] + (["The fund's rule"] if whatif else [])
               + [escape(short[key]) for key in (MARKET, STATIC, MATCHED)] + ['<span class="wim">What it means</span>'])
     rows, classes = [], []
     for i, (label, source, key, kind) in enumerate(rows_spec):

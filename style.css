@@ -86,7 +86,11 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .aim b { display: block; margin-bottom: 3px; font-size: 14px; color: var(--ink); font-weight: 700; }
 .note.limits { margin-top: 8px; }
 
-/* ================================================================ the what-if badge and its reset */
+/* ================================================================ the what-if of the trend filter, its badge and reset */
+.st-key-whatif { align-items: flex-end; flex-wrap: wrap; gap: 8px 18px; padding-bottom: 18px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--line-2); }
+.st-key-whatif [data-testid="stWidgetLabel"] p { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.whatif-text { font-size: 13px; line-height: 19px; color: var(--ink-3); padding-bottom: 8px; min-width: 200px; }
 .scn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px;
   font-size: 13px; font-weight: 600; white-space: nowrap; box-sizing: border-box; }
 .scn.ok { background: #fff; border: 1px solid var(--line); color: var(--ink); }
