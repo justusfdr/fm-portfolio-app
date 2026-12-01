@@ -173,6 +173,31 @@ def halves_sentence(first_gap: float, second_gap: float, benchmark_name: str) ->
     return text
 
 
+def limits_sentence(smaller_losses: tuple[bool, bool], growth_gaps: tuple[float, float],
+                    recovery_gap: float | None, n_recoveries: int) -> str:
+    """What the fund does not promise, from the backtest against MSCI World.
+
+    smaller_losses  for each half of the period: was the strategy's largest loss smaller than MSCI World's?
+    growth_gaps     compound growth a year of the strategy minus MSCI World's, in each half (decimals)
+    recovery_gap    average return of the strategy minus MSCI World's over the recoveries (decimal), or None
+    """
+    text = "No guarantee: the fund can lose money, and a backtest is not a forecast."
+    first, second = (round(gap, 4) + 0.0 for gap in growth_gaps)
+    if all(smaller_losses):
+        text += " In the backtest its losses were smaller than those of MSCI World in both halves of the period"
+        if first > 0 > second:
+            text += (f". Its lead in return did not hold: ahead of MSCI World in the first half, it was "
+                     f"{points(-second).lstrip('+')} a year behind in the second.")
+        elif first > 0 and second > 0:
+            text += ", and it grew faster in both."
+        else:
+            text += "."
+    if recovery_gap is not None and round(recovery_gap, 3) < 0:
+        text += (f" It lags in sharp recoveries: in the {count(n_recoveries, 'recovery', 'recoveries')} shown it "
+                 f"was on average {abs(recovery_gap) * 100:.1f} pp behind MSCI World.")
+    return text
+
+
 def money_sentences(*, amount: float, start: str, end: str, values: dict[str, float], growth: dict[str, float],
                     names: dict[str, str]) -> tuple[str, str]:
     """What the investment became, and what the same money became in the two benchmarks.

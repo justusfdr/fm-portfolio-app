@@ -314,6 +314,75 @@ with st.container(key="tour-hero"):
                 f'<div class="hfig-c">{versus}</div></div>'
                 for label, value, versus, accent in hero_figures) + "</div></div>")
 
+# ==========================================================================
+# What the fund is for and how it works: always visible, always the fund's rule
+# ==========================================================================
+
+def render_intro():
+    """Three aims in plain words, what the fund does not promise, the rule in four steps and the glide path."""
+    series, sim, trading = fund["series"], fund["run"], fund["trading"]
+    halves = bt.two_halves(series[["strategy", MARKET]], fund["rf"])
+    parts = ("First half", "Second half")
+    smaller = tuple(halves.loc[(h, "strategy"), "Maximum drawdown"] > halves.loc[(h, MARKET), "Maximum drawdown"]
+                    for h in parts)
+    growth_gaps = tuple(halves.loc[(h, "strategy"), "Compound growth"] - halves.loc[(h, MARKET), "Compound growth"]
+                        for h in parts)
+    recoveries = bt.stress_table(series, sim["equity_share"], strategy.RECOVERY_PERIODS)
+    recovery_gap = float((recoveries["strategy"] - recoveries[MARKET]).mean()) if len(recoveries) else None
+    at60, at65 = GLIDE[1][1], GLIDE[2][1]
+    aims = [
+        ("Build wealth for retirement",
+         "Your savings are invested mainly in global equities, the MSCI World, for the decades until you retire."),
+        ("Lose less in long downturns",
+         f"A trend filter halves the equity share while the market is in a longer downturn. Largest loss in the backtest: "
+         f"{pct(fund_m['Maximum drawdown'], 1)}, against {pct(fund_b['Maximum drawdown'], 1)} for MSCI World."),
+        ("Become steadier as retirement approaches",
+         f"From 50 the fund moves part of the money into bonds and gold, step by step: {at60:.0%} equities at 60, "
+         f"{at65:.0%} from 65."),
+    ]
+    st.html(heading("What the fund aims for", top=0, level=2)
+            + '<div class="aims">' + "".join(f'<div class="aim"><b>{title}</b><span>{escape(text)}</span></div>'
+                                             for title, text in aims) + "</div>"
+            + f'<div class="note limits">{escape(ex.limits_sentence(smaller, growth_gaps, recovery_gap, len(recoveries)))}'
+            "</div>")
+
+    defensive = bt.defensive_weights()
+    level = bt.equity_level(returns["equity"]).loc[:sim.index[-1]]
+    signal_down = bool(bt.trend_is_down(level, FUND_MONTHS, lag=0).iloc[-1])
+    next_month = sim.index[-1] + pd.offsets.MonthEnd(1)
+    steps, picture = st.columns([3, 2], gap="large")
+    with steps:
+        st.html(heading("How it works", "the fund decides at each month-end and does the trading for you", level=2)
+                + '<ol class="rule">'
+                f'<li><b>Mostly equities while retirement is far away.</b> 100% global equities up to age 50, '
+                f'{at60:.0%} at 60 and {at65:.0%} from 65, in a straight line in between.</li>'
+                f'<li><b>A trend filter for long downturns.</b> At the end of every month the fund compares the MSCI '
+                f'World with its average over the last {FUND_MONTHS} months. If the index is below that average, the '
+                'trend counts as down and the fund halves the equity share for the next month; once the index is '
+                'back above, the full share returns.</li>'
+                f'<li><b>A defensive part.</b> Whatever is not in equities is held {defensive["bund_10y"]:.0%} in '
+                f'10-year German government bonds, {defensive["euro_2y"]:.0%} in 2-year euro government bonds and '
+                f'{defensive["gold"]:.0%} in gold.</li>'
+                f'<li><b>The fund does the trading.</b> It buys or sells only when the equity share is more than '
+                f'{strategy.TOLERANCE_BAND * 100:.0f} percentage points away from its target: {trading["trades"]} times '
+                f'from {MONTH_LABELS[0]} to {MONTH_LABELS[-1]} in the backtest. You pay the ongoing costs of what it '
+                f'holds, about {trading["ongoing_cost_per_year"]:.2%} a year, and no extra fund fee; the backtest '
+                'assumes no trading cost.</li></ol>'
+                f'<div class="now">End of {sim.index[-1]:%B %Y}: the MSCI World is <b>'
+                f'{"below" if signal_down else "above"}</b> its {FUND_MONTHS}-month average, so in {next_month:%B} '
+                f'the fund holds {"half the" if signal_down else "the full"} equity share '
+                f'(<b>{BASE * (strategy.RISK_OFF_FACTOR if signal_down else 1.0):.0%}</b> equities for a saver up '
+                f'to {GLIDE[0][0]}).</div>')
+    with picture:
+        st.html(heading("Equity share by age", "the band shows what the trend filter can cut", level=2)
+                + legend_html([(charts.STRATEGY, "While the trend is up", ""),
+                               (charts.STRATEGY, "While the trend is down", "dash")]))
+        st.altair_chart(charts.glide_chart(GLIDE, strategy.RISK_OFF_FACTOR, height=250), width="stretch")
+
+
+with st.container(key="intro"):
+    render_intro()
+
 if market["status"] == "unreachable":
     st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
             "The live sources are tried again within 15 minutes.", icon=":material/cloud_off:")
@@ -744,38 +813,16 @@ def check_sentence(rows: list[list[str]], n_compared: int, n_same: int) -> str:
 
 
 def render_method():
-    """The rule, how the backtest works, its limits, the data and the check against the notebook."""
+    """How the backtest works, its limits, the data and the check against the notebook."""
     sim, series = fund["run"], fund["series"]
-    defensive = bt.defensive_weights()
-    level = bt.equity_level(returns["equity"]).loc[:sim.index[-1]]
-    signal_down = bool(bt.trend_is_down(level, FUND_MONTHS, lag=0).iloc[-1])
-    next_share = BASE * (strategy.RISK_OFF_FACTOR if signal_down else 1.0)
     window = dict(first_month=strategy.FIRST_MONTH, last_month=strategy.LAST_MONTH)
     left, right = st.columns([5, 4], gap="large")
     with left:
-        st.html(heading("The rule", "decided at each month-end, held during the next month", top=0)
-                + '<ol class="rule">'
-                f'<li><b>Equity share by age.</b> 100% up to age 50, then in a straight line to '
-                f'{GLIDE[1][1]:.0%} at 60 and {GLIDE[2][1]:.0%} from 65.</li>'
-                f'<li><b>Trend filter.</b> If the MSCI World (in euros, with dividends) ends a month below '
-                f'its average of the last {FUND_MONTHS} month-ends, the equity share for the next month is halved. '
-                'Above the average it returns to the full share.</li>'
-                f'<li><b>Defensive part.</b> Whatever is not in equities: {defensive["bund_10y"]:.0%} Bund 10Y, '
-                f'{defensive["euro_2y"]:.0%} euro government bonds 2Y, both held directly, and '
-                f'{defensive["gold"]:.0%} gold, held as a physically backed gold ETC, all in euros.</li>'
-                f'<li><b>Trading.</b> The equity weight drifts with prices and is reset only when it is more than '
-                f'{strategy.TOLERANCE_BAND * 100:.0f} percentage points from its target. There is no trading cost in '
-                f'the base case. Every month the ongoing costs are deducted at the weights held: '
-                f'{fund["trading"]["ongoing_cost_per_year"]:.2%} a year on average.</li></ol>'
-                + f'<div class="now">End of {sim.index[-1]:%B %Y}: the index is <b>'
-                f'{"below" if signal_down else "above"}</b> its {FUND_MONTHS}-month average, so the target for the '
-                f'next month is <b>{next_share:.0%}</b> equities.</div>')
-
         lags = bt.variation(returns, "lag", [0, 1, 2], base=BASE, **rule(FUND_MONTHS), **window)
         lag_names = {0: "Same month-end (looks ahead)", 1: "Previous month-end (the rule)", 2: "One month older"}
         lrow = [[f'<div class="tn">{lag_names[lag]}</div>', pct(row["Compound growth"]),
                  pct(row["Maximum drawdown"], 1), num(row["Sharpe ratio"])] for lag, row in lags.iterrows()]
-        st.html(heading("Does the backtest look ahead?", "which month-end the signal comes from")
+        st.html(heading("Does the backtest look ahead?", "which month-end the signal comes from", top=0)
                 + table(["Signal from", "Growth p.a.", "Max. drawdown", "Sharpe ratio"], lrow,
                         row_classes=["rest", "sel", ""])
                 + '<div class="note">The first row is a deliberate error: it uses the month-end at which the '
