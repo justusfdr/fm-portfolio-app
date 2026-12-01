@@ -305,7 +305,7 @@ def glide_chart(path: list[tuple[float, float]], risk_off: float, *, height: int
     x = alt.X("age:Q", scale=alt.Scale(domain=[first_age, last_age], nice=False),
               axis=alt.Axis(title="Age", titleColor=AXIS_TEXT, titleFontSize=11, titleFontWeight="normal",
                             labelColor=AXIS_TEXT, labelFontSize=11, grid=False, domainColor=ZERO, tickColor=ZERO,
-                            tickSize=4, values=list(range(first_age, last_age + 1, 5)), format="d"))
+                            tickSize=4, values=list(range(first_age, last_age + 1, 10)), format="d"))
     y = alt.Y("share:Q", axis=_axis(".0%", [0, 0.25, 0.5, 0.75, 1.0]), scale=alt.Scale(domain=[0, 1.04], nice=False))
     states = ["Trend up", "Trend down"]
     dash = alt.StrokeDash("state:N", legend=None, scale=alt.Scale(domain=states, range=[[1, 0], [4, 3]]))

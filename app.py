@@ -573,7 +573,7 @@ def reset_filter():
 
 
 def filter_name(months: int) -> str:
-    return "Without the trend filter" if months == 0 else f"With a {months}-month filter"
+    return "No trend filter" if months == 0 else f"{months}-month filter"
 
 
 def render_track_record():
@@ -592,7 +592,7 @@ def render_track_record():
                 'the result depends on it.</div>', width="stretch")
         if months != FUND_MONTHS:
             with st.container(horizontal=True, vertical_alignment="center", gap="small", width="content"):
-                st.html(f'<div class="scn chg"><span class="dot"></span>What-if: {filter_name(months).lower()}'
+                st.html(f'<div class="scn chg"><span class="dot"></span>What-if: {filter_name(months)}'
                         '</div>', width="content")
                 st.button("Reset", icon=":material/restart_alt:", type="tertiary", on_click=reset_filter,
                           key="reset", help=f"Back to the fund's rule: {FUND_MONTHS} months")
@@ -605,6 +605,7 @@ def render_track_record():
     growth = {key: view["metrics"][key]["Compound growth"] for key in series}
     show_fund = whatif and not np.allclose(fund["run"]["net"], sim["net"])
     own_name = strategy.NAME if not whatif else filter_name(months)
+    own_column = "What-if" if whatif else "Strategy"
     labels = {"strategy": own_name, MARKET: short[MARKET], STATIC: short[STATIC], MATCHED: short[MATCHED],
               "fund": "The fund's rule"}
     n_months = len(sim)
@@ -718,7 +719,7 @@ def render_track_record():
             return "1.00" if key == "Beta" else "–"
         return show(result["relative"][MARKET][portfolio][key])
 
-    header = (["Measure", "What-if" if whatif else "Strategy"] + (["The fund's rule"] if whatif else [])
+    header = (["Measure", own_column] + (["The fund's rule"] if whatif else [])
               + [escape(short[key]) for key in (MARKET, STATIC, MATCHED)] + ['<span class="wim">What it means</span>'])
     rows, classes = [], []
     for i, (label, source, key, kind) in enumerate(rows_spec):
@@ -761,8 +762,8 @@ def render_track_record():
                           pct(own["Maximum drawdown"], 1), pct(ref["Maximum drawdown"], 1)])
     st.html(heading("Does it hold in both halves of the period?", "the period split in the middle",
                     escape(ex.halves_sentence(gaps[0], gaps[1], in_text[MARKET])))
-            + table(["Period", "Strategy, growth p.a.", f"{escape(msci)}, growth p.a.", "Difference",
-                     "Strategy, largest loss", f"{escape(msci)}, largest loss"], half_rows))
+            + table(["Period", f"{own_column}, growth p.a.", f"{escape(msci)}, growth p.a.", "Difference",
+                     f"{own_column}, largest loss", f"{escape(msci)}, largest loss"], half_rows))
 
     # ---------------------------------------------------------------- losses
     market_episode = bt.drawdown_episode(series[MARKET])
@@ -794,7 +795,7 @@ def render_track_record():
     st.html(heading("Stress periods", "compound return over each period",
                     escape(ex.stress_sentence(gap(crises), gap(recoveries), len(crises), len(recoveries),
                                               in_text[MARKET])))
-            + (table(["Period", "Strategy"] + [escape(short[key]) for key in (MARKET, STATIC, MATCHED)]
+            + (table(["Period", own_column] + [escape(short[key]) for key in (MARKET, STATIC, MATCHED)]
                      + [f"vs {escape(msci)}", "Equity share"], srows, row_classes=sclasses) if srows else ""))
 
     yearly = bt.calendar_year_returns(series)

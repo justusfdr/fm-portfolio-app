@@ -248,6 +248,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .tbl .pos { color: var(--pos); font-weight: 600; } .tbl .neg { color: var(--neg); font-weight: 600; }
 .tbl .v1 { font-weight: 700; color: var(--acc-6); }
 .tbl .wim { color: var(--ink-2); padding-left: 28px; }
+.tbl th .wim { color: inherit; }
 .tbl tr.sel td { background: var(--acc-100); }
 .tbl tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--acc); padding-left: 12px; border-radius: 0; }
 .tbl tr.sel td:last-child { padding-right: 10px; }
@@ -310,6 +311,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   .st-key-factsheet_button button { min-height: 34px; padding: 0 12px; }
   .hero { padding-top: 16px; }
   .hero .eyebrow { font-size: 12px; }
+  .hero .eyebrow span:nth-child(3) { display: none; }
   .hero h1 { font-size: 34px; margin: 12px 0 10px; }
   .hero .promise { font-size: 15px; }
   .hero-figs { margin-top: 24px; }
