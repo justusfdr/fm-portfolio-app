@@ -273,6 +273,14 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .st-key-plan_inputs { background: var(--bg); border: 0 !important; border-radius: 16px; padding: 18px 20px; }
 [data-testid="stTabs"] [role="tabpanel"] h4 { font-size: 16px; font-weight: 700; }
 
+/* ================================================================ documents */
+[class*="st-key-doc_"] { padding: 14px 0; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; row-gap: 10px; }
+.doc { display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
+.doc b { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.doc span { font-size: 13px; line-height: 19px; color: var(--ink-3); }
+.doc-later { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px;
+  background: var(--neu-bg); color: var(--ink-3); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+
 /* ================================================================ footer and chart tooltip */
 .foot { margin-top: 30px; padding: 0 12px; text-align: center; font-size: 12.5px; line-height: 19px; color: var(--ink-3); }
 #vg-tooltip-element { background: rgba(14, 21, 37, .94); color: #fff; border: 0; border-radius: 12px; padding: 9px 12px;
