@@ -868,34 +868,48 @@ def check_sentence(rows: list[list[str]], n_compared: int, n_same: int) -> str:
 
 
 def render_method():
-    """How the backtest works, its limits, the data and the check against the notebook."""
-    sim, series = fund["run"], fund["series"]
+    """How the backtest works, what trading would cost, its limits, the data and the check against the notebook."""
+    sim = fund["run"]
     window = dict(first_month=strategy.FIRST_MONTH, last_month=strategy.LAST_MONTH)
     left, right = st.columns([5, 4], gap="large")
     with left:
+        st.markdown(f"""
+#### How the backtest works
+- **Timing.** The trend signal of a month-end sets the equity share held during the following month, so no decision uses information from the month in which the return is earned. The simulation starts in January 2006; results are reported from {MONTH_LABELS[0]}.
+- **Benchmarks.** 100% MSCI World, held as the same ETF as the fund's equities; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks, which has a similar volatility; and a static mix at the strategy's average equity share ({fund["matched_share"]:.0%}), which separates the timing of the filter from the effect of holding fewer equities. Both mixes trade within the same band and pay their own ongoing costs.
+- **Risk-free rate.** 3-month Euribor (ECB, monthly average) ÷ 12 for each month.
+- **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error; the appraisal ratio (alpha ÷ residual risk) is shown next to it.
+- **Costs.** Every return is net of the ongoing costs of its building blocks at the weights held: {strategy.ONGOING_COST_EQUITY:.2%} a year for the MSCI World ETF, {strategy.ONGOING_COST_GOLD:.2%} for the gold ETC, nothing for the bonds held directly; about {fund["trading"]["ongoing_cost_per_year"]:.2%} a year for the strategy. No fund fee on top, no trading cost in the base case, no taxes.
+""")
+        costs = bt.variation(returns, "cost_bps", strategy.COST_SENSITIVITY_BPS, base=BASE, **rule(FUND_MONTHS),
+                             **window)
+        free = costs.loc[0, "Compound growth"]
+        crow = [[f'<span class="tn">{bps:g} bp</span>' + (' <span class="tw" style="display:inline">· base case'
+                                                         '</span>' if bps == strategy.COST_BPS else ''),
+                 pct(row["Compound growth"]), pct(free - row["Compound growth"]), num(row["Sharpe ratio"]),
+                 pct(row["Maximum drawdown"], 1)] for bps, row in costs.iterrows()]
+        st.html(heading("What if trading cost money?", "per euro bought or sold · 100 bp = 1%",
+                        f"The backtest assumes no trading cost. The strategy trades {int(costs.iloc[0]['Trades'])} "
+                        f"times from {MONTH_LABELS[0]} to {MONTH_LABELS[-1]}; this is what a cost per trade would have "
+                        "taken from its growth.")
+                + table(["Trading cost", "Growth p.a.", "Growth lost a year", "Sharpe ratio", "Max. drawdown"],
+                        crow, row_classes=["sel" if bps == strategy.COST_BPS else "" for bps in costs.index]))
+
         lags = bt.variation(returns, "lag", [0, 1, 2], base=BASE, **rule(FUND_MONTHS), **window)
         lag_names = {0: "Same month-end (looks ahead)", 1: "Previous month-end (the rule)", 2: "One month older"}
         lrow = [[f'<div class="tn">{lag_names[lag]}</div>', pct(row["Compound growth"]),
                  pct(row["Maximum drawdown"], 1), num(row["Sharpe ratio"])] for lag, row in lags.iterrows()]
-        st.html(heading("Does the backtest look ahead?", "which month-end the signal comes from", top=0)
+        st.html(heading("Does the backtest look ahead?", "which month-end the signal comes from")
                 + table(["Signal from", "Growth p.a.", "Max. drawdown", "Sharpe ratio"], lrow,
                         row_classes=["rest", "sel", ""])
                 + '<div class="note">The first row is a deliberate error: it uses the month-end at which the '
                   'return is already known. The gap to the second row shows how much such a mistake would '
                   'flatter the result, and that the rule does not make it.</div>')
-        st.markdown(f"""
-#### How the backtest works
-- **Timing.** The trend signal of a month-end sets the equity share held during the following month, so no decision uses information from the month in which the return is earned. The simulation starts in January 2006; results are reported from {MONTH_LABELS[0]}.
-- **Benchmarks.** 100% MSCI World; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks with the same band and costs, which has a similar volatility; and a static mix at the strategy's average equity share ({fund["matched_share"]:.0%}), with the same band and costs, which separates the timing of the filter from the effect of holding fewer equities.
-- **Risk-free rate.** 3-month Euribor (ECB, monthly average) ÷ 12 for each month.
-- **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error, the definition the prospectus uses; the appraisal ratio (alpha ÷ residual risk) is shown next to it.
-- **Drawdowns.** Measured at month-ends from the highest value reached since the start of the period.
-
+        st.markdown("""
 #### Limitations
-- **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds, and the yields are monthly averages, which understates their swings a little.
+- **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds.
 - **One sample, and its start matters.** Twenty years with one very large crash close to the start. The lead over MSCI World comes from 2008; in the second half of the period the strategy trailed it.
-- **Chosen with hindsight.** The rule was selected after comparing variants on the same data, and the building blocks are markets known today to have come through these twenty years: a form of survivorship bias. Both flatter the backtest.
-- **Costs.** Every return is net of the ongoing costs of its building blocks at the weights held: {strategy.ONGOING_COST_EQUITY:.2%} a year for the MSCI World ETF, {strategy.ONGOING_COST_GOLD:.2%} for the gold ETC, nothing for the bonds held directly; about {fund["trading"]["ongoing_cost_per_year"]:.2%} a year for the strategy and {strategy.ONGOING_COST_EQUITY:.2%} for 100% MSCI World. No fund margin; the base case has no trading cost. Spreads and taxes are not included.
+- **Chosen with hindsight.** The rule was selected after comparing variants on the same data, and the building blocks are markets known today to have come through these twenty years. Both flatter the backtest.
 - **Month-end data.** Losses within a month are larger than month-end values show.
 """)
     with right:
@@ -930,11 +944,6 @@ All series are downloaded through free APIs, from {strategy.DATA_START} to {stra
                            "not be reached.",
         }[market["status"]]
         st.caption(status)
-        export = pd.DataFrame({"strategy_net_of_costs": sim["net"], "strategy_before_costs": sim["gross"],
-                               "equity_share": sim["equity_share"], "static_mix": series[STATIC],
-                               "msci_world": series[MARKET], "risk_free": fund["rf"]}).rename_axis("month")
-        st.download_button("Monthly returns (CSV)", export.to_csv().encode(), file_name="monthly_returns.csv",
-                           mime="text/csv", icon=":material/download:", on_click="ignore")
         st.markdown(f"#### Source code\n[GitHub repository]({strategy.REPO_URL})")
         st.caption("The app was built with AI coding assistance (Claude Code). Its calculations are checked by "
                    "the tests in the repository: against numbers worked out by hand and against the monthly "
