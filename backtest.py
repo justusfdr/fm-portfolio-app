@@ -13,7 +13,11 @@ Conventions
   which the return is earned.
 - Trading: the equity weight drifts with prices and is reset to its target
   only when it is more than the tolerance band away from it. Each reset costs
-  `cost` per euro sold and per euro bought.
+  `cost` per euro sold and per euro bought; the base case has no trading cost.
+- Ongoing costs: every month the yearly ongoing costs of the building blocks
+  (0.20% for the equity ETF, 0.12% for the gold ETC, nothing for the bonds held
+  directly) are deducted at the weights actually held, a twelfth each month.
+  Every return series of the page is net of them, the market too.
 - Annualisation: mean x 12, volatility x sqrt(12). Beta is not annualised.
 """
 
@@ -48,6 +52,23 @@ def defensive_weights() -> dict[str, float]:
     return {"bund_10y": strategy.DEFENSIVE_BUND, "euro_2y": rest * short, "gold": rest * gold}
 
 
+def defensive_ongoing_cost() -> float:
+    """Yearly ongoing cost of the defensive part: its shares times the costs of the blocks (0.012% a year)."""
+    costs = {"bund_10y": strategy.ONGOING_COST_BONDS, "euro_2y": strategy.ONGOING_COST_BONDS,
+             "gold": strategy.ONGOING_COST_GOLD}
+    return sum(share * costs[block] for block, share in defensive_weights().items())
+
+
+def ongoing_cost(equity_share: float) -> float:
+    """Yearly ongoing cost of a portfolio with this equity share and the defensive part for the rest."""
+    return equity_share * strategy.ONGOING_COST_EQUITY + (1 - equity_share) * defensive_ongoing_cost()
+
+
+def market_return(returns: pd.DataFrame) -> pd.Series:
+    """Monthly return of 100% MSCI World, held as the equity ETF: the index return less its ongoing cost."""
+    return returns["equity"] - strategy.ONGOING_COST_EQUITY / MONTHS_PER_YEAR
+
+
 def equity_level(equity: pd.Series) -> pd.Series:
     """Index level of the equity series (total return in euros), starting at its first month."""
     return (1 + equity.dropna()).cumprod()
@@ -74,41 +95,50 @@ def target_equity_share(level: pd.Series, index: pd.DatetimeIndex, base: float =
 
 
 def simulate(equity: pd.Series, defensive: pd.Series, target: pd.Series, band: float = 0.05,
-             cost: float = 0.001, every: int = 1) -> pd.DataFrame:
+             cost: float = 0.0, ongoing_equity: float = strategy.ONGOING_COST_EQUITY,
+             ongoing_defensive: float | None = None) -> pd.DataFrame:
     """Month-by-month simulation of the two-part portfolio.
 
-    equity, defensive   monthly returns of the two parts
+    equity, defensive   monthly returns of the two parts, before any cost
     target              target equity weight, known at the start of each month
     band                trade only if the held weight is more than `band` away from the target
     cost                cost per euro traded; a reset from weight a to weight b trades |b - a| of the
                         portfolio on each side, so it costs cost x 2 x |b - a|
-    every               the weight is compared with its target only every so many months
+    ongoing_equity,     yearly ongoing costs of the two parts (None: the defensive part's own cost);
+    ongoing_defensive   a twelfth is deducted every month at the weights held in that month
 
-    Returns one row per month: the return after trading costs ("net") and before them ("gross"),
-    the equity weight held during the month ("equity_share"), its target, and the amount traded
-    as a share of the portfolio (both sides, 0 in months without a trade). run_rule and run_static
-    add "trend_down": whether the trend filter was active in that month.
+    Returns one row per month:
+    "gross"         the return of the holdings before any cost
+    "ongoing"       the ongoing cost deducted in the month
+    "net"           the return after all costs: gross - ongoing - cost x traded
+    "equity_share"  the equity weight held during the month, and "target" its target
+    "traded"        the amount traded as a share of the portfolio (both sides, 0 in months without a trade)
+    The weight drifts with the gross return. run_rule and run_static add "trend_down": whether the
+    trend filter was active in that month.
     """
+    if ongoing_defensive is None:
+        ongoing_defensive = defensive_ongoing_cost()
     data = pd.concat([equity, defensive, target], axis=1, keys=["e", "d", "w"]).dropna()
     e, d, w = data["e"].to_numpy(), data["d"].to_numpy(), data["w"].to_numpy()
     n = len(data)
-    net, gross, held, traded = np.empty(n), np.empty(n), np.empty(n), np.zeros(n)
+    net, gross, ongoing, held, traded = np.empty(n), np.empty(n), np.empty(n), np.empty(n), np.zeros(n)
 
     current = None
     for i in range(n):
         wanted = float(w[i])
         if current is None:                            # the first purchase is not charged
             current = wanted
-        elif i % every == 0 and abs(current - wanted) > band + 1e-12:
+        elif abs(current - wanted) > band + 1e-12:
             traded[i] = 2 * abs(wanted - current)
             current = wanted
         g = current * e[i] + (1 - current) * d[i]
         gross[i], held[i] = g, current
-        net[i] = g - cost * traded[i]
+        ongoing[i] = (current * ongoing_equity + (1 - current) * ongoing_defensive) / MONTHS_PER_YEAR
+        net[i] = g - cost * traded[i] - ongoing[i]
         current = current * (1 + e[i]) / (1 + g)       # the weight drifts with prices
 
-    return pd.DataFrame({"net": net, "gross": gross, "equity_share": held, "target": w, "traded": traded},
-                        index=data.index)
+    return pd.DataFrame({"net": net, "gross": gross, "ongoing": ongoing, "equity_share": held, "target": w,
+                         "traded": traded}, index=data.index)
 
 
 def run_rule(returns: pd.DataFrame, *, base: float = 1.0, months: int = strategy.TREND_MONTHS,
@@ -125,23 +155,14 @@ def run_rule(returns: pd.DataFrame, *, base: float = 1.0, months: int = strategy
 
 def run_static(returns: pd.DataFrame, equity_share: float = strategy.STATIC_EQUITY_SHARE,
                band: float = strategy.TOLERANCE_BAND, cost_bps: float = strategy.COST_BPS) -> pd.DataFrame:
-    """Simulate a fixed mix of equities and the defensive part with the same band and costs."""
-    index = returns.index[returns.index >= pd.Timestamp(strategy.SIMULATION_START)]
-    run = simulate(returns["equity"], defensive_return(returns), pd.Series(equity_share, index=index),
-                   band, cost_bps / 1e4)
-    run["trend_down"] = False
-    return run
-
-
-def run_matched(returns: pd.DataFrame, equity_share: float, cost_bps: float = strategy.COST_BPS) -> pd.DataFrame:
-    """Simulate a fixed mix that is put back to `equity_share` every quarter, without a tolerance band.
+    """Simulate a fixed mix of equities and the defensive part with the same band and costs.
 
     With the strategy's average equity share this is the benchmark that holds as many equities as
     the strategy does on average, but never times them.
     """
     index = returns.index[returns.index >= pd.Timestamp(strategy.SIMULATION_START)]
     run = simulate(returns["equity"], defensive_return(returns), pd.Series(equity_share, index=index),
-                   0.0, cost_bps / 1e4, every=strategy.MATCHED_RESET_MONTHS)
+                   band, cost_bps / 1e4)
     run["trend_down"] = False
     return run
 
@@ -319,8 +340,9 @@ def longest_time_below_high(returns: pd.Series) -> int:
 def trading_summary(run: pd.DataFrame, without_costs: pd.DataFrame) -> dict:
     """Trades, turnover and cost of one simulated period.
 
-    `without_costs` is the same simulation with a cost of zero; the trades are identical,
-    so the difference in compound growth is what trading cost a year.
+    `without_costs` is the same simulation with a trading cost of zero; the trades are identical,
+    so the difference in compound growth is what trading cost a year. The ongoing cost a year is
+    the average monthly deduction x 12, at the weights actually held.
     """
     years = len(run) / MONTHS_PER_YEAR
     growth = lambda r: (1 + r).prod() ** (1 / years) - 1
@@ -330,6 +352,7 @@ def trading_summary(run: pd.DataFrame, without_costs: pd.DataFrame) -> dict:
         "trades_per_year": trades.sum() / years,
         "turnover_per_year": run["traded"].sum() / years,          # bought plus sold, share of the portfolio
         "cost_per_year": growth(without_costs["net"]) - growth(run["net"]),
+        "ongoing_cost_per_year": run["ongoing"].mean() * MONTHS_PER_YEAR,
         "average_equity_share": run["equity_share"].mean(),
         "lowest_equity_share": run["equity_share"].min(),
         "highest_equity_share": run["equity_share"].max(),
@@ -358,11 +381,11 @@ def evaluate_scenario(returns: pd.DataFrame, *, base: float = 1.0, months: int =
         raise ValueError("The period needs at least 12 months.")
     rf = returns["risk_free"].reindex(run.index)
     matched_share = round(float(run["equity_share"].mean()), 2)      # the strategy's average equity share
-    matched = window(run_matched(returns, matched_share, cost_bps), first_month, last_month)
-    series = {"strategy": run["net"], "static": static["net"], "market": returns["equity"].reindex(run.index),
+    matched = window(run_static(returns, matched_share, band, cost_bps), first_month, last_month)
+    series = {"strategy": run["net"], "static": static["net"], "market": market_return(returns).reindex(run.index),
               "matched": matched["net"]}
     return {
-        "run": run, "static_run": static, "series": pd.DataFrame(series), "rf": rf,
+        "run": run, "static_run": static, "matched_run": matched, "series": pd.DataFrame(series), "rf": rf,
         "matched_share": matched_share,
         "metrics": {name: performance(r, rf) for name, r in series.items()},
         # relative[benchmark][portfolio]: every portfolio measured against each of the three benchmarks
@@ -382,7 +405,7 @@ def life_stage_blocks(returns: pd.DataFrame, *, months: int = strategy.TREND_MON
     """The return series the savings-plan calculations mix by age, over the prospectus sample.
 
     One series per point of the glide path (the rule run with that base equity share), plus
-    100% equities and the static mix.
+    100% equities and the static mix, all net of their ongoing costs.
     """
     path = strategy.GLIDE_PATH if glide_path is None else glide_path
     blocks, shares = {}, {}
@@ -394,15 +417,17 @@ def life_stage_blocks(returns: pd.DataFrame, *, months: int = strategy.TREND_MON
                      strategy.FIRST_MONTH, strategy.LAST_MONTH)
         blocks[key], shares[key] = run["net"], float(run["equity_share"].mean())
     static = window(run_static(returns, static_share, band, cost_bps), strategy.FIRST_MONTH, strategy.LAST_MONTH)
-    blocks["equity"], shares["equity"] = window(returns["equity"], strategy.FIRST_MONTH, strategy.LAST_MONTH), 1.0
+    blocks["equity"], shares["equity"] = window(market_return(returns), strategy.FIRST_MONTH, strategy.LAST_MONTH), 1.0
     blocks["static"], shares["static"] = static["net"], static_share
     held = {**shares, "static": float(static["equity_share"].mean())}
-    return Blocks(pd.DataFrame(blocks).dropna(), shares, fund_costs(shares), held, fund_costs(held))
+    return Blocks(pd.DataFrame(blocks).dropna(), shares, ongoing_costs(shares), held, ongoing_costs(held))
 
 
 class Blocks(NamedTuple):
-    """Return series for the savings plan, with the equity share and yearly fund cost of each.
+    """Return series for the savings plan, with the equity share and yearly ongoing cost of each.
 
+    The returns are already net of their ongoing costs. The costs here only set the target of the
+    cautious assumption, which is a return net of costs too.
     shares / fees            the static mix counts with its target equity share (used by the simulation)
     held_shares / held_fees  the static mix counts with the share it held on average, a little above
                              the target because equities drift up inside the band (used by the crash test)
@@ -414,22 +439,22 @@ class Blocks(NamedTuple):
     held_fees: dict[str, float]
 
 
-def fund_costs(shares: dict[str, float]) -> dict[str, float]:
-    """Yearly fund cost of each series: the equity and the defensive fee, weighted with the equity share."""
-    return {key: share * strategy.FEE_EQUITY + (1 - share) * strategy.FEE_DEFENSIVE for key, share in shares.items()}
+def ongoing_costs(shares: dict[str, float]) -> dict[str, float]:
+    """Yearly ongoing cost of each series at its average equity share (see ongoing_cost)."""
+    return {key: ongoing_cost(share) for key, share in shares.items()}
 
 
 def breakeven_cost_bps(run: pd.DataFrame, comparison: pd.Series | pd.DataFrame,
                        upper_bps: float = 500.0) -> float | None:
     """Trading cost at which the strategy's final value falls to that of `comparison`.
 
-    The trades do not depend on the cost, so the return at any cost is gross - cost x traded.
-    `comparison` is a return series that pays no trading costs (the equity index), or a simulated
-    run with its own "gross" and "traded" columns (the static mix), which then pays the same cost
+    The trades do not depend on the cost, so the return at any cost is gross - ongoing - cost x traded.
+    `comparison` is a return series that pays no trading costs (the market), or a simulated run with
+    its own "gross", "ongoing" and "traded" columns (the static mix), which then pays the same cost
     per euro traded as the strategy.
     Returns None if the strategy is behind even without costs, infinity if it is ahead at `upper_bps`.
     """
-    final = lambda frame, bps: (1 + frame["gross"] - bps / 1e4 * frame["traded"]).prod()
+    final = lambda frame, bps: (1 + frame["gross"] - frame["ongoing"] - bps / 1e4 * frame["traded"]).prod()
     if isinstance(comparison, pd.DataFrame):
         lead = lambda bps: final(run, bps) - final(comparison, bps)
     else:

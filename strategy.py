@@ -32,30 +32,39 @@ DEFENSIVE_SHORT_SPLIT = (0.8, 0.2)         # ... 80% euro 2Y and 20% gold, so 50
 BLOCKS = {                        # key: (name, source, role in the portfolio)
     "equity": ("Global equities", "MSCI World price index (Yahoo Finance ^990100-USD-STRD), in euros, "
                "plus a flat 2% dividend yield", "Return"),
-    "bund_10y": ("Bund 10Y", "10-year German government bond; return approximated from the yield "
+    "bund_10y": ("Bund 10Y", "10-year German government bond, held directly; return approximated from the yield "
                  "(FRED IRLTLT01DEM156N)", "Buffer when growth and rates fall"),
-    "euro_2y": ("Euro government bonds 2Y", "2-year euro-area AAA government bond; return approximated from the "
-                "yield (ECB yield curve)", "Low-risk anchor when rates rise"),
-    "gold": ("Gold", "Gold future (Yahoo Finance GC=F), in euros", "Buffer against inflation shocks"),
+    "euro_2y": ("Euro government bonds 2Y", "2-year euro-area AAA government bond, held directly; return "
+                "approximated from the yield (ECB yield curve)", "Low-risk anchor when rates rise"),
+    "gold": ("Gold", "Gold future (Yahoo Finance GC=F), in euros; held as a physically backed gold ETC",
+             "Buffer against inflation shocks"),
 }
+
+# ---------------------------------------------------------------- ongoing costs of the building blocks (a year)
+# Deducted every month at the weights actually held, in the backtest and in the savings plan.
+# There is no fund margin on top.
+ONGOING_COST_EQUITY = 0.0020      # MSCI World ETF (iShares Core MSCI World UCITS ETF Acc)
+ONGOING_COST_GOLD = 0.0012        # physically backed gold ETC
+ONGOING_COST_BONDS = 0.0          # the Bunds and the 2-year bonds are held directly
 
 # ---------------------------------------------------------------- the allocation rule (prospectus settings)
 TREND_MONTHS = 10                 # the index is compared with its average over this many month-ends
 RISK_OFF_FACTOR = 0.5             # share of the base equity weight that is kept while the trend is down
 TOLERANCE_BAND = 0.05             # trade only if the equity weight is more than this far from its target
-COST_BPS = 10                     # trading cost, basis points of every euro bought or sold
+COST_BPS = 0                      # trading cost, basis points of every euro bought or sold: none in the base case
+COST_SENSITIVITY_BPS = [0, 3, 10, 25]   # the trading costs the notebook tests as a sensitivity
 GLIDE_PATH = [(50, 1.00), (60, 0.90), (65, 0.80)]   # (age, base equity share); linear in between, flat outside
 STATIC_EQUITY_SHARE = 0.75        # benchmark with similar volatility: 75% equities, 25% defensive part
 
 BENCHMARKS = {                    # key: (name, short name, description)
-    "market": ("100% MSCI World", "MSCI World", "The global equity market, always fully invested"),
+    "market": ("100% MSCI World", "MSCI World", "The global equity market, always fully invested, held as the "
+               "same ETF as the strategy's equities (net of its 0.20% ongoing cost)"),
     "static": ("Static 75/25 mix", "75/25 mix", "Same building blocks without the trend filter; similar volatility"),
     "matched": ("Static mix, same equity share", "same-share mix",
                 "A fixed mix of the same building blocks that always holds the strategy's average equity share "
-                "(89/11 with the prospectus settings), reset every quarter. It shows what the timing of the "
-                "trend filter adds beyond simply holding fewer equities"),
+                "(89/11 with the prospectus settings), with the same tolerance band. It shows what the timing "
+                "of the trend filter adds beyond simply holding fewer equities"),
 }
-MATCHED_RESET_MONTHS = 3          # the mix with the strategy's average equity share is reset every quarter
 BENCHMARK = "market"              # alpha, beta and the information ratio are measured against this one by default
 
 # ---------------------------------------------------------------- savings plan (the target client)
@@ -69,7 +78,6 @@ INFLATION = 0.02                  # ECB target; turns future euros into today's 
 EQUITY_RISK_PREMIUM = 0.04        # expected equity return above the long bond yield (cautious assumption)
 GOLD_RETURN = 0.02                # gold is assumed to keep pace with 2% inflation
 CURVE_DATE = "2026-11-24"         # day of the ECB yield curve behind the cautious return assumption
-FEE_EQUITY, FEE_DEFENSIVE = 0.0020, 0.0015   # yearly fund costs of the equity and the defensive part
 PLAN_PATHS, PLAN_SEED, PLAN_BLOCK = 5000, 42, 12  # simulated paths, random seed, block length in months:
 #                                                   the settings of the notebook's savings-plan table (Section 9)
 SAFETY_LEVEL = 90                 # the withdrawal has to last to the end age in this share of paths (%)
