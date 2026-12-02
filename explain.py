@@ -261,5 +261,5 @@ def pension_sentence(result: dict, *, end_age: float, safety: float) -> str:
     """One sentence on the pension of the simulated savings plan (amounts in today's purchasing power)."""
     return (f"The typical outcome pays a pension of {pension_phrase(result['pension_median'])} a month, raised with "
             f"inflation every year: {percent(result['safe_rate'], 1)} of the capital in the first year, a rate that "
-            f"lasted to age {end_age:.0f} in {safety:.0f}% of the simulated retirements. The weak outcome pays "
-            f"{pension_phrase(result['pension_low'])}.")
+            f"lasted to age {end_age:.0f} in {safety:.0f}% of the simulated retirements. If markets disappoint, it "
+            f"pays {pension_phrase(result['pension_low'])}.")

@@ -94,7 +94,7 @@ def test_the_pension_sentence_names_the_condition_of_the_pension():
     assert "The typical outcome pays a pension of about 1,510 € a month" in text
     assert "5.4% of the capital in the first year" in text
     assert "lasted to age 85 in 90% of the simulated retirements" in text
-    assert "The weak outcome pays about 860 €." in text
+    assert "If markets disappoint, it pays about 860 €." in text
 
 
 def test_wealth_is_rounded_to_thousands_and_small_wealth_to_hundreds():
@@ -107,7 +107,7 @@ def test_a_pension_is_rounded_to_ten_euros_and_a_tiny_one_reads_less_than_ten():
     assert ex.pension(4.9) == "less than 10 €" and ex.pension(0) == "less than 10 €" and ex.pension(6) == "10 €"
     assert ex.pension_phrase(1_494) == "about 1,490 €" and ex.pension_phrase(3) == "less than 10 €"
     text = ex.pension_sentence({**PLAN_RESULT, "pension_median": 3.0, "pension_low": 1.0}, end_age=85, safety=90)
-    assert "a pension of less than 10 € a month" in text and "The weak outcome pays less than 10 €." in text
+    assert "a pension of less than 10 € a month" in text and "If markets disappoint, it pays less than 10 €." in text
 
 
 def test_the_paid_in_caption_gives_the_money_in_todays_money():
