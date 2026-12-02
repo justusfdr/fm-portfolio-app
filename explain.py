@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import math
 
+import pandas as pd
+
+import backtest as bt
 import strategy
 
 MINUS = "−"
@@ -89,6 +92,57 @@ def who_for() -> str:
             "in the equity market with smaller losses on the way. The fund holds global equities while the trend "
             "is up, half of them while it is down, and less equity from age "
             f"{strategy.GLIDE_PATH[0][0]:.0f} on; it does all the trading.")
+
+
+def rule_steps() -> list[tuple[str, str]]:
+    """The fund's rule in four steps: (name, text). The page and the factsheet print these words."""
+    defensive = bt.defensive_weights()
+    (_, share0), (age1, share1), (age2, share2) = strategy.GLIDE_PATH
+    return [
+        ("Core holding", "While the market is in an uptrend, you are fully invested in global equities through "
+                         "one MSCI World ETF."),
+        ("Trend filter", f"At each month-end the fund compares the market with its {strategy.TREND_MONTHS}-month "
+                         "average. If the market is below it, the equity share is halved for the next month."),
+        ("Defensive part", "Whatever is not in equities is held in German and euro government bonds and a little "
+                           f"gold: {defensive['bund_10y']:.0%} 10-year bonds, {defensive['euro_2y']:.0%} short-term "
+                           f"bonds, {defensive['gold']:.0%} gold."),
+        ("Glide path", f"The equity share stays at {share0:.0%} until age {strategy.GLIDE_PATH[0][0]:.0f}, eases to "
+                       f"{share1:.0%} at {age1:.0f} and {share2:.0%} from {age2:.0f}."),
+    ]
+
+
+def trading_line(trades_per_year: float) -> str:
+    """How often the fund trades, in one sentence."""
+    return (f"The fund trades only when the mix drifts more than {strategy.TOLERANCE_BAND * 100:.0f} percentage "
+            f"points from its target, about {trades_per_year:.1f} times a year.")
+
+
+def signal_line(month_end, trend_down: bool) -> str:
+    """The trend at the last month-end of the sample and what the fund holds because of it."""
+    state = ("down. The fund holds half its equity share." if trend_down
+             else "up. The fund holds its full equity share.")
+    return f"Market trend at the end of {month_end:%B %Y}: {state}"
+
+
+def aims(own_drawdown: float, market_drawdown: float) -> list[tuple[str, str]]:
+    """The three things the fund aims for: (lead-in, text). The drawdowns are the backtest's, as decimals."""
+    return [
+        ("Grow your savings.", "Your money goes into an MSCI World ETF: companies from all over the world, spread "
+                               "across countries and industries."),
+        ("Soften the big falls.", "When markets turn down for longer, a trend filter halves the share of equities. "
+                                  f"In the backtest, that held the worst fall to {percent(own_drawdown, 1)} instead "
+                                  f"of {percent(market_drawdown, 1)} for MSCI World."),
+        ("Calmer as retirement nears.", f"From {strategy.GLIDE_PATH[0][0]:.0f}, the fund gradually adds government "
+                                        "bonds and gold, so your savings are steadier when you need them."),
+    ]
+
+
+def disclaimer(first_month: str, last_month: str) -> str:
+    """The sentence under every tab of the page and at the foot of the factsheet (months written like "2006-10")."""
+    first, last = (f"{month:%b %Y}" for month in (pd.Period(first_month, "M"), pd.Period(last_month, "M")))
+    return (f"All figures are based on a historical backtest ({first} to {last}), after ongoing costs and before "
+            "taxes. Past performance does not predict future returns. This page is a university project, not "
+            "investment advice.")
 
 
 def below_paid_in(ratio: float) -> str:

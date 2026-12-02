@@ -178,3 +178,53 @@ def test_who_for_says_that_the_fund_trades():
     assert ex.who_for().startswith("A saver who pays in every month until retirement at 65")
     assert ex.who_for().endswith("less equity from age 50 on; it does all the trading.")
 
+
+
+# ------------------------------------------------------------------ the texts the page and the factsheet share
+
+def test_the_rule_in_four_steps():
+    steps = ex.rule_steps()
+    assert [name for name, _ in steps] == ["Core holding", "Trend filter", "Defensive part", "Glide path"]
+    assert steps[0][1] == ("While the market is in an uptrend, you are fully invested in global equities through "
+                           "one MSCI World ETF.")
+    assert steps[1][1] == ("At each month-end the fund compares the market with its 10-month average. If the market "
+                           "is below it, the equity share is halved for the next month.")
+    assert steps[2][1] == ("Whatever is not in equities is held in German and euro government bonds and a little "
+                           "gold: 50% 10-year bonds, 40% short-term bonds, 10% gold.")
+    assert steps[3][1] == "The equity share stays at 100% until age 50, eases to 90% at 60 and 80% from 65."
+
+
+def test_the_numbers_in_the_steps_follow_the_settings(monkeypatch):
+    import strategy
+
+    monkeypatch.setattr(strategy, "TREND_MONTHS", 12)
+    monkeypatch.setattr(strategy, "GLIDE_PATH", [(45, 1.0), (55, 0.85), (67, 0.7)])
+    steps = dict(ex.rule_steps())
+    assert "its 12-month average" in steps["Trend filter"]
+    assert steps["Glide path"] == "The equity share stays at 100% until age 45, eases to 85% at 55 and 70% from 67."
+    assert ex.aims(-0.2, -0.4)[2][1].startswith("From 45, the fund")
+
+
+def test_the_aims_name_the_falls_of_the_backtest():
+    grow, soften, calmer = ex.aims(-0.2512, -0.4908)
+    assert grow[0] == "Grow your savings." and soften[0] == "Soften the big falls."
+    assert calmer[0] == "Calmer as retirement nears."
+    assert soften[1].endswith("that held the worst fall to −25.1% instead of −49.1% for MSCI World.")
+
+
+def test_trading_and_signal_lines():
+    import pandas as pd
+
+    assert ex.trading_line(1.54) == ("The fund trades only when the mix drifts more than 5 percentage points from "
+                                     "its target, about 1.5 times a year.")
+    october = pd.Timestamp("2026-10-31")
+    assert ex.signal_line(october, False) == ("Market trend at the end of October 2026: up. The fund holds its full "
+                                              "equity share.")
+    assert ex.signal_line(october, True) == ("Market trend at the end of October 2026: down. The fund holds half its "
+                                             "equity share.")
+
+
+def test_the_disclaimer_names_the_period():
+    assert ex.disclaimer("2006-10", "2026-10") == (
+        "All figures are based on a historical backtest (Oct 2006 to Oct 2026), after ongoing costs and before taxes. "
+        "Past performance does not predict future returns. This page is a university project, not investment advice.")
