@@ -48,7 +48,7 @@ One page, top to bottom:
     from the high.
   - *Documents*: the investor prospectus, the factsheet, the notebook (on GitHub) and the repository.
     One line states how many of the page's monthly returns are identical with the notebook's. The
-    prospectus and the notebook are offered as soon as `documents/prospectus.pdf` and
+    prospectus and the notebook are listed only once `documents/prospectus.pdf` and
     `notebook/FM_Submission_Notebook.ipynb` are in the repository.
 - **Footer:** the disclaimer, and the date of the market data.
 - **Factsheet (PDF):** two pages on the fund's rule with the savings plan set up on the page, from

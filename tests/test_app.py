@@ -502,14 +502,15 @@ def test_documents_say_whether_the_monthly_returns_match_the_notebook(monkeypatc
         text(open_page("Documents")))
 
 
-def test_documents_list_their_entries_and_wait_for_the_final_files():
+def test_documents_list_the_factsheet_and_the_code_and_no_file_that_is_not_there():
+    """Without the prospectus and the notebook in the repository, the tab names neither of them."""
     page = open_page("Documents")
     whole = plain(tab_text(page, "Documents"))
-    for entry in ("Investor prospectus (PDF)", "Factsheet (PDF)", "For a closer look", "Notebook", "Code on GitHub"):
+    for entry in ("Factsheet (PDF)", "For a closer look", "Code on GitHub"):
         assert entry in whole, entry
     assert "Monthly returns" not in whole and "CSV" not in whole
-    assert whole.index("Investor prospectus") < whole.index("Factsheet (PDF)") < whole.index("For a closer look")
-    assert whole.count("Added with the final version") == 2          # the prospectus and the notebook
+    assert "Investor prospectus" not in whole and "Python notebook" not in whole and "final version" not in whole
+    assert whole.index("Factsheet (PDF)") < whole.index("For a closer look") < whole.index("Code on GitHub")
     assert [button.label for button in page.get("link_button")] == ["Open on GitHub"]
     assert [button.label for button in page.get("download_button")][-1] == "Download"
 
@@ -524,7 +525,9 @@ def test_documents_offer_the_prospectus_and_the_notebook_once_they_exist(monkeyp
     monkeypatch.setattr(strategy, "NOTEBOOK_FILE", relative)
     downloads = recorded_downloads(monkeypatch)
     page = open_page("Documents")
-    assert not page.exception and "Added with the final version" not in text(page)
+    whole = plain(tab_text(page, "Documents"))
+    assert not page.exception
+    assert whole.index("Investor prospectus (PDF)") < whole.index("Factsheet (PDF)") < whole.index("Notebook")
     assert downloads["prospectus_button"] == b"%PDF-1.4 test"
     links = {button.label: button.proto.url for button in page.get("link_button")}
     assert links["View on GitHub"] == f"{strategy.REPO_URL}/blob/main/{relative}"

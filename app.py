@@ -554,22 +554,15 @@ def document(key: str, title: str, text: str):
     return row.container(horizontal=True, gap="small", width="content")
 
 
-def later(where):
-    where.html('<span class="doc-later">Added with the final version</span>', width="content")
-
-
 def render_documents():
-    """What a visitor can open: the prospectus and the factsheet, and for a closer look the notebook and the code."""
+    """What a visitor can open: the factsheet and the code, and the prospectus and the notebook once their files exist."""
     st.html(heading("Documents", level=2, top=0))
     prospectus, notebook = HERE / strategy.PROSPECTUS_FILE, HERE / strategy.NOTEBOOK_FILE
-    where = document("doc_prospectus", "Investor prospectus (PDF)",
-                     "The fund's offering document: strategy, risks and costs.")
     if prospectus.is_file():
-        where.download_button("Download", data=prospectus.read_bytes(), file_name="prospectus.pdf",
-                              mime="application/pdf", icon=":material/download:", on_click="ignore",
-                              key="prospectus_button")
-    else:
-        later(where)
+        document("doc_prospectus", "Investor prospectus (PDF)",
+                 "The fund's offering document: strategy, risks and costs.").download_button(
+            "Download", data=prospectus.read_bytes(), file_name="prospectus.pdf", mime="application/pdf",
+            icon=":material/download:", on_click="ignore", key="prospectus_button")
     document("doc_factsheet", "Factsheet (PDF)",
              "Two pages: the key figures, the track record, the savings plan and the rule. The same download as at "
              "the top of the page.").download_button(
@@ -577,13 +570,11 @@ def render_documents():
         icon=":material/download:", on_click="ignore", key="factsheet_document")
 
     st.html(heading("For a closer look", level=3, top=28))
-    where = document("doc_notebook", "Notebook", "The group's Python notebook: the data, the backtest and the "
-                                                  "savings plan, step by step.")
     if notebook.is_file():
+        where = document("doc_notebook", "Notebook", "The group's Python notebook: the data, the backtest and the "
+                                                      "savings plan, step by step.")
         where.link_button("View on GitHub", NOTEBOOK_ON_GITHUB, icon=":material/code:")
         where.link_button("Open in Colab", NOTEBOOK_IN_COLAB, icon=":material/open_in_new:")
-    else:
-        later(where)
     document("doc_code", "Code on GitHub", "The code of this page and its tests.").link_button(
         "Open on GitHub", strategy.REPO_URL, icon=":material/open_in_new:")
     check = notebook_check()
