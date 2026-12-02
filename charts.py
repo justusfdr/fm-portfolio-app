@@ -52,7 +52,8 @@ def _axis(fmt: str, values: list[float] | None = None, money: bool = False) -> a
 
 def _time_axis() -> alt.Axis:
     return alt.Axis(format="%Y", title=None, labelColor=AXIS_TEXT, labelFontSize=11, grid=False, domainColor=ZERO,
-                    tickColor=ZERO, tickSize=4, labelOverlap=True, labelPadding=6, tickCount={"interval": "year", "step": 1})
+                    tickColor=ZERO, tickSize=4, labelOverlap="greedy", labelSeparation=10, labelPadding=6,
+                    tickCount={"interval": "year", "step": 1})
 
 
 def _gradient(color: str, top: float = 0.26, bottom: float = 0.0, line_at_top: bool = True) -> alt.Gradient:
@@ -137,7 +138,8 @@ def age_chart(wide: pd.DataFrame, *, height: int, bands: dict[str, pd.DataFrame]
     names = list(wide.columns)
     keys = [f"s{i}" for i in range(len(names))]
     data = wide.set_axis(keys, axis=1).rename_axis("age").reset_index()
-    long = data.melt("age", var_name="key", value_name="value").dropna(subset="value")
+    data["completed"] = (data["age"] + 1e-9).astype(int)         # the tooltip names the years completed: 63.75 reads 63
+    long = data.melt("age", value_vars=keys, var_name="key", value_name="value").dropna(subset="value")
     long["series"] = long["key"].map(dict(zip(keys, names)))
 
     high = max([float(long["value"].max())] + [float(b["high"].max()) for b in bands.values()])
@@ -170,7 +172,7 @@ def age_chart(wide: pd.DataFrame, *, height: int, bands: dict[str, pd.DataFrame]
     layers.append(alt.Chart(data).mark_rule(color="#223A6B", strokeWidth=1, strokeDash=[3, 3]).encode(
         x=alt.X("age:Q", scale=alt.Scale(domain=ages, nice=False)),
         opacity=alt.condition(hover, alt.value(0.35), alt.value(0)),
-        tooltip=[alt.Tooltip("age:Q", title="Age", format=".0f")]
+        tooltip=[alt.Tooltip("completed:Q", title="Age", format="d")]
                 + [alt.Tooltip(f"{k}:Q", title=labels.get(n, n), format=",.0f") for k, n in zip(keys, names)],
     ).add_params(hover))
     return alt.layer(*layers).properties(height=height).configure(background="transparent").configure_view(stroke=None)
