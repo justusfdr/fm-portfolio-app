@@ -111,8 +111,7 @@ def load_data() -> dict:
     ("revised"), the saved copy is used, so the figures stay those the prospectus was written from.
     """
     saved_inputs, saved_curve = data.load_snapshot()
-    saved = {"inputs": saved_inputs, "curve": saved_curve, "saved_on": pd.Timestamp(saved_curve["downloaded"]),
-             "difference": 0.0, "curve_changed": False}
+    saved = {"inputs": saved_inputs, "curve": saved_curve, "saved_on": pd.Timestamp(saved_curve["downloaded"])}
     live = load_live_data()
     if live is None:
         return {**saved, "status": "unreachable"}
@@ -121,14 +120,7 @@ def load_data() -> dict:
     same_curve = abs(curve["spot_30y_percent"] - saved_curve["spot_30y_percent"]) < 1e-9
     if difference < 1e-9 and same_curve:
         return {**saved, "inputs": inputs, "curve": curve, "status": "live"}
-    return {**saved, "status": "revised", "difference": difference if difference >= 1e-9 else 0.0,
-            "curve_changed": not same_curve}
-
-
-def rule(months: int) -> dict:
-    """The fund's rule as arguments of the engine. Another `months` is a what-if; 0 switches the filter off."""
-    return dict(months=months or strategy.TREND_MONTHS, risk_off=strategy.RISK_OFF_FACTOR if months else 1.0,
-                band=strategy.TOLERANCE_BAND, cost_bps=strategy.COST_BPS)
+    return {**saved, "status": "revised"}
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
@@ -290,7 +282,7 @@ hero_figures = [  # (label, fund, MSCI World, caption, help text)
     ("Ongoing costs", f'{pct(fund["trading"]["ongoing_cost_per_year"])}<small> a year</small>', "–",
      "No extra fund fee", ""),
 ]
-with st.container(key="tour-hero"):
+with st.container(key="hero"):
     with st.container(horizontal=True, key="hero_top", vertical_alignment="center", gap="small"):
         st.html(f'<div class="brand"><img src="{charts.logo()}" alt=""><div>'
                 f'<div class="brand-t">{escape(strategy.GROUP_NAME or strategy.NAME)}</div>'
@@ -588,7 +580,7 @@ def render_documents():
 
 TABS = {"Overview": render_overview, "Savings plan": render_plan, "Fund data": render_fund_data,
         "Documents": render_documents}
-with st.container(key="tour-nav"):
+with st.container(key="nav"):
     for name, tab, render in zip(TABS, st.tabs(list(TABS), key="tab", on_change="rerun", bind=BIND), TABS.values()):
         with tab:
             if tab.open:

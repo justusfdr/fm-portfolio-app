@@ -37,7 +37,7 @@
 h1, h2, h3, h4 { letter-spacing: -0.015em; }
 
 /* ================================================================ the navy band at the top */
-.st-key-tour-hero {
+.st-key-hero {
   position: relative; color: #fff; padding: 14px 0 56px;
   border-image: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-800) 72%, #223A6B 100%) fill 0 // 140px 100vmax 0;
 }
@@ -132,21 +132,21 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 @container (max-width: 700px) { .kf-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kf-v.small { font-size: 22px; } }
 
 /* ================================================================ tabs: a pill bar, the open tab in a card */
-.st-key-tour-nav { position: relative; z-index: 2; margin-top: -30px; }
-.st-key-tour-nav [data-testid="stTabs"] [role="tablist"] {
+.st-key-nav { position: relative; z-index: 2; margin-top: -30px; }
+.st-key-nav [data-testid="stTabs"] [role="tablist"] {
   display: flex; gap: 4px; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 5px; border-radius: 999px;
   background: #fff; box-shadow: var(--sh); border: 1px solid rgba(231, 233, 240, .8);
   overflow-x: auto; scrollbar-width: none; }
-.st-key-tour-nav [data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar { display: none; }
-.st-key-tour-nav [data-testid="stTab"] { flex: none; height: 38px; padding: 0 16px; margin: 0; border-radius: 999px;
+.st-key-nav [data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar { display: none; }
+.st-key-nav [data-testid="stTab"] { flex: none; height: 38px; padding: 0 16px; margin: 0; border-radius: 999px;
   transition: background .15s, color .15s; }
-.st-key-tour-nav [data-testid="stTab"] p { font-size: 13.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-.st-key-tour-nav [data-testid="stTab"]:hover { background: var(--neu-bg); }
-.st-key-tour-nav [data-testid="stTab"]:hover p { color: var(--ink); }
-.st-key-tour-nav [data-testid="stTab"][aria-selected="true"] { background: var(--ink); box-shadow: 0 4px 12px -4px rgba(14, 21, 37, .45); }
-.st-key-tour-nav [data-testid="stTab"][aria-selected="true"] p { color: #fff; }
-.st-key-tour-nav .react-aria-SelectionIndicator { display: none; }
-.st-key-tour-nav [role="tabpanel"] { margin-top: 14px; padding: 26px 28px; background: var(--card); border-radius: var(--r);
+.st-key-nav [data-testid="stTab"] p { font-size: 13.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.st-key-nav [data-testid="stTab"]:hover { background: var(--neu-bg); }
+.st-key-nav [data-testid="stTab"]:hover p { color: var(--ink); }
+.st-key-nav [data-testid="stTab"][aria-selected="true"] { background: var(--ink); box-shadow: 0 4px 12px -4px rgba(14, 21, 37, .45); }
+.st-key-nav [data-testid="stTab"][aria-selected="true"] p { color: #fff; }
+.st-key-nav .react-aria-SelectionIndicator { display: none; }
+.st-key-nav [role="tabpanel"] { margin-top: 14px; padding: 26px 28px; background: var(--card); border-radius: var(--r);
   box-shadow: var(--sh); border: 1px solid rgba(231, 233, 240, .8); }
 
 /* ================================================================ tables written as HTML */
@@ -172,7 +172,6 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .rule li b { display: block; color: var(--ink); font-weight: 700; }
 .now { margin-top: 14px; padding: 12px 14px; background: var(--acc-50); border-radius: var(--r-sm); font-size: 13.5px;
   line-height: 20px; color: var(--ink-2); }
-.now b { color: var(--acc-6); font-weight: 700; }
 .st-key-plan_inputs { background: var(--bg); border: 0 !important; border-radius: 16px; padding: 18px 20px; }
 [data-testid="stTabs"] [role="tabpanel"] h4 { font-size: 16px; font-weight: 700; }
 
@@ -233,7 +232,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 /* ================================================================ phones */
 @media (max-width: 760px) {
   [data-testid="stMainBlockContainer"] { padding: 0 14px 32px; }
-  .st-key-tour-hero { padding: 8px 0 48px; }
+  .st-key-hero { padding: 8px 0 48px; }
   .brand-s { display: none; }
   .st-key-factsheet_button button { min-height: 34px; padding: 0 12px; }
   .hero { padding-top: 16px; }
@@ -248,15 +247,15 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   .hfig-l, .hfig-c { font-size: 12px; }
   .hero-bg { width: 100%; height: 34%; top: 26%; opacity: .22; }
 
-  .st-key-tour-nav { margin-top: -24px; }
+  .st-key-nav { margin-top: -24px; }
   .aims { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 
   .legend span { white-space: normal; }
 
-  .st-key-tour-nav [role="tabpanel"] { padding: 18px 16px; border-radius: 18px; }
-  .st-key-tour-nav [data-testid="stTabs"] [role="tablist"] { gap: 0; padding: 4px; }
-  .st-key-tour-nav [data-testid="stTab"] { height: 34px; padding: 0 9px; }
-  .st-key-tour-nav [data-testid="stTab"] p { font-size: 12.5px; }
+  .st-key-nav [role="tabpanel"] { padding: 18px 16px; border-radius: 18px; }
+  .st-key-nav [data-testid="stTabs"] [role="tablist"] { gap: 0; padding: 4px; }
+  .st-key-nav [data-testid="stTab"] { height: 34px; padding: 0 9px; }
+  .st-key-nav [data-testid="stTab"] p { font-size: 12.5px; }
   .st-key-plan_inputs { padding: 14px 14px; }
   .st-key-plan_inputs [data-testid="stHorizontalBlock"] { gap: 8px; }
   .tbl { font-size: 13px; }
