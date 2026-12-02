@@ -401,6 +401,20 @@ def test_the_factsheet_from_the_documents_tab_follows_the_address(monkeypatch):
     assert "SAVINGS PLAN: PLAN A" in content and "age 40 to 65" in content
 
 
+@pytest.mark.parametrize("tab", ["Documents", "Savings plan"])
+def test_a_link_with_every_input_set_reaches_the_factsheet(monkeypatch, tab):
+    """A shared link carries the inputs as the address writes them, the return assumption by the word on its button."""
+    downloads = factsheet_download(monkeypatch)
+    page = AppTest.from_file(APP, default_timeout=120)
+    for key, value in dict(tab=tab, p_plan="Own amount", p_amount="400", p_age="40", p_retire="70", p_until="95",
+                           p_kind="Historical", p_saved="50000").items():
+        page.query_params[key] = value
+    page.run()
+    _, content = read_pdf(downloads["factsheet"]())
+    assert "SAVINGS PLAN: 400 € A MONTH age 40 to 70, then a monthly pension to 95" in content
+    assert "50,000 € already saved" in content and "historical returns of 2006–2026" in content
+
+
 @pytest.mark.parametrize("tab", ["Overview", "Documents"])
 @pytest.mark.parametrize("settings", [{}, {"p_plan": "Own amount", "p_amount": 400, "p_age": 30, "p_saved": 5_000,
                                           "p_retire": 67, "p_until": 90, "p_kind": "historical"}])

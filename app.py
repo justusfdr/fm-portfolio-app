@@ -82,6 +82,7 @@ PLAN_NAMES = list(strategy.PLANS) + [OWN_AMOUNT]
 ALLOWED = {"p_plan": PLAN_NAMES, "p_kind": list(KINDS), "p_until": UNTIL_AGES,         # what each input can be
            "p_age": range(YOUNGEST, OLDEST + 1), "p_retire": range(RETIRE_FROM, RETIRE_TO + 1),
            "p_amount": range(AMOUNTS[0], AMOUNTS[1] + 1, AMOUNTS[2]), "p_saved": range(SAVED_MOST + 1)}
+IN_ADDRESS = {"p_kind": {label: kind for kind, label in KINDS.items()}}   # the address carries the word the visitor reads
 REFERENCE = HERE / "tests" / "notebook_reference"      # what the notebook exported: monthly returns and tables
 
 
@@ -268,6 +269,7 @@ def setting(key: str):
     default = PLAN[key]
     try:
         raw = st.session_state.get(key, st.query_params.get(key, default))
+        raw = IN_ADDRESS.get(key, {}).get(raw, raw)
         value = str(raw) if isinstance(default, str) else int(raw)
     except (TypeError, ValueError):
         return default
