@@ -119,16 +119,16 @@ def key_figure_rows(scenario: dict) -> list[tuple[str, list[str], str]]:
     episode = bt.drawdown_episode(scenario["series"]["strategy"])
     notes = ex.measure_notes(m, rel, in_text[MARKET], f"{episode['trough']:%b %Y}")
     pct, num = ex.percent, ex.number
-    alpha_note = (notes["Alpha p.a."].rstrip(".") +
+    alpha_note = (notes["Alpha a year"].rstrip(".") +
                   f" (t {num(rel['Alpha t-statistic'])}, p {num(rel['Alpha p-value'], 3)}).")
     return [
-        ("Average return p.a.", metric("Average return", pct), notes["Average return p.a."]),
-        ("Volatility p.a.", metric("Volatility", pct), notes["Volatility p.a."]),
+        ("Average return a year", metric("Average return", pct), notes["Average return a year"]),
+        ("Volatility", metric("Volatility", pct), notes["Volatility"]),
         ("Sharpe ratio", metric("Sharpe ratio", num), notes["Sharpe ratio"]),
-        ("Alpha p.a.", relative("Alpha", pct), alpha_note),
+        ("Alpha a year", relative("Alpha", pct), alpha_note),
         ("Information ratio", relative("Information ratio", num), notes["Information ratio"]),
         ("Beta", relative("Beta", num, itself="1.00"), notes["Beta"]),
-        ("Return a year", metric("Compound growth", pct), notes["Compound growth p.a."]),
+        ("Return a year", metric("Compound growth", pct), notes["Return a year"]),
         ("Maximum drawdown", metric("Maximum drawdown", pct), notes["Maximum drawdown"]),
     ]
 
@@ -380,7 +380,7 @@ class _Document(FPDF):
                 self.line(x, y, x, y + height)
             self.fitted(x + 3, y + 2.6, label, 6.5, w - 5, "", INK_2)
             self.fitted(x + 3, y + 6.0, value, 13, w - 5, "B", BRAND, smallest=9.0)
-            self.fitted(x + 3, y + 12.2, note, 6.3, w - 5, "", INK_3)
+            self.paragraph(x + 3, y + 11.4, w - 5, note, 6.3, "", INK_3, line=2.8)      # a long note wraps
             x += w
         return y + height
 
@@ -613,51 +613,47 @@ def _drawdown_chart(pdf: _Document, x0: float, y0: float, width: float, height: 
 def _plan_section(pdf: _Document, y: float, savings: SavingsPlan) -> float:
     mine = savings.results[sp.LIFECYCLE]
     years = savings.retirement_age - savings.start_age
+    today = float(mine["paid_real_path"][-1])          # the money paid in, in today's money
     y = pdf.heading(y, f"Savings plan: {savings.name}",
-                    f"age {savings.start_age} to {savings.retirement_age}, then withdrawals to {savings.end_age} · "
-                    "today's euros · net of ongoing costs, before taxes")
-    _, second = ex.plan_sentences(mine, years=years, start_age=savings.start_age,
-                                  retirement_age=savings.retirement_age, end_age=savings.end_age,
-                                  safety=savings.safety, start_capital=savings.start_capital)
+                    f"age {savings.start_age} to {savings.retirement_age}, then a monthly pension to {savings.end_age} · "
+                    "today's money · net of ongoing costs, before taxes")
+    second = ex.pension_sentence(mine, end_age=savings.end_age, safety=savings.safety)
     saved = (f"{ex.euros(savings.start_capital)} already saved, invested at the start."
              if savings.start_capital > 0 else "")
     y = pdf.paragraph(MARGIN, y, WIDTH, " ".join(part for part in (savings.schedule, saved, second) if part), 7.8, "",
                       INK_2, line=3.7) + 2.0
-    only_capital = mine["paid_in"] <= savings.start_capital
     y = pdf.tiles(y, [
-        ("Paid in at the start" if only_capital else f"Paid in over {years} years", ex.euros(mine["paid_in"]),
-         f"{_money_tick(mine['paid_real_path'][-1])} in today's euros"),
-        (f"Typical outcome at {savings.retirement_age}", ex.euros(mine["wealth_median"]), "Half the paths end higher"),
-        ("Weak outcome", ex.euros(mine["wealth_low"]), "1 in 10 paths ends lower"),
-        ("Strong outcome", ex.euros(mine["wealth_high"]), "1 in 10 paths ends higher"),
-        ("Pension a month", ex.euros(mine["pension_median"]), f"From the typical outcome, to {savings.end_age}"),
-    ], height=16.0, first_w=1.15)
+        ("Typical", ex.wealth(mine["wealth_median"]), f"at {savings.retirement_age}, in today's money"),
+        ("If markets disappoint", ex.wealth(mine["wealth_low"]), "1 in 10 simulated outcomes was lower"),
+        ("If markets deliver", ex.wealth(mine["wealth_high"]), "1 in 10 simulated outcomes was higher"),
+        ("You paid in", ex.euros(mine["paid_in"]), ex.paid_in_caption(years, savings.start_capital, today)),
+        ("Pension a month", ex.pension(mine["pension_median"]), f"From the typical outcome, to {savings.end_age}"),
+    ], height=21.0, first_w=1.15)
 
     names = {sp.LIFECYCLE: sp.VARIANTS[sp.LIFECYCLE], sp.CONSTANT: sp.VARIANTS[sp.CONSTANT],
              sp.STATIC: strategy.BENCHMARKS[STATIC][0], sp.EQUITY: strategy.BENCHMARKS[MARKET][0]}
     y = pdf.paragraph(MARGIN, y + 3.2, WIDTH, [
         (f"Value at age {savings.retirement_age} in three portfolios.", "B", BRAND),
-        ("Bar: 8 of 10 simulated paths end inside it. Dot: the typical outcome. Dashed line: the "
-         f"{_money_tick(mine['paid_real_path'][-1])} paid in, in today's euros.", "", INK_3)], 7.0, line=3.4)
+        ("Bar: 8 of 10 simulated outcomes end inside it. Dot: the typical outcome. Dashed line: the "
+         f"{_money_tick(today) if today >= 1_000 else ex.wealth(today)} paid in, in today's money.", "", INK_3)], 7.0, line=3.4)
     y = _range_chart(pdf, y + 0.5, {names[v]: (savings.results[v], PLAN_COLOR[v])
-                                    for v in (sp.LIFECYCLE, sp.EQUITY, sp.STATIC)},
-                     float(mine["paid_real_path"][-1]))
+                                    for v in (sp.LIFECYCLE, sp.EQUITY, sp.STATIC)}, today)
 
-    header = ["Portfolio", "Weak\noutcome", "Typical\noutcome", "Strong\noutcome", "Ends below\npaid in",
-              "Lowest\npoint", "Withdrawal\nrate", "Pension,\nweak", "Pension,\ntypical"]
-    rows = [[names[v], ex.euros(r["wealth_low"]), ex.euros(r["wealth_median"]), ex.euros(r["wealth_high"]),
+    header = ["Portfolio", "If markets\ndisappoint", "Typical", "If markets\ndeliver", "Ends below\npaid in",
+              "Lowest\npoint", "First-year\npayout", "Pension,\ndisappoint", "Pension,\ntypical"]
+    rows = [[names[v], ex.wealth(r["wealth_low"]), ex.wealth(r["wealth_median"]), ex.wealth(r["wealth_high"]),
              ex.percent(r["probability_below_paid_in"], 1), lowest_point(r["lowest_ratio_low"]),
-             ex.percent(r["safe_rate"], 1), ex.euros(r["pension_low"]), ex.euros(r["pension_median"])]
+             ex.percent(r["safe_rate"], 1), ex.pension(r["pension_low"]), ex.pension(r["pension_median"])]
             for v, r in savings.results.items()]
     first_w = 42.0
     y = pdf.table(y + 2.0, [first_w] + [(WIDTH - first_w) / 8] * 8, header, rows, strong_row=0, row_h=4.6)
-    note = (f"{strategy.PLAN_PATHS:,} simulated paths from {strategy.PLAN_BLOCK}-month blocks of the monthly returns "
+    note = (f"{strategy.PLAN_PATHS:,} simulated outcomes from {strategy.PLAN_BLOCK}-month blocks of the monthly returns "
             f"of {pd.Period(strategy.FIRST_MONTH, 'M'):%b %Y} to {pd.Period(strategy.LAST_MONTH, 'M'):%b %Y}"
             + (f", with {savings.assumption}" if savings.assumption else "") +
             ". Lowest point: how far the portfolio stood below the money paid in at its worst month-end while "
-            f"saving; 1 in 10 paths fell further. Withdrawal rate: the first-year share of the capital that lasted "
-            f"to age {savings.end_age} in {savings.safety}% of the simulated retirements. A range of outcomes "
-            "under these assumptions, not a forecast.")
+            f"saving; 1 in 10 simulated outcomes fell further. First-year payout: the share of the capital paid out "
+            f"in the first year, a rate that lasted to age {savings.end_age} in {savings.safety}% of the simulated "
+            "retirements. A range of outcomes under these assumptions, not a forecast.")
     y = pdf.paragraph(MARGIN, y + 1.4, WIDTH, note, 6.3, "", INK_3, line=3.0)
     if savings.history:
         y = pdf.paragraph(MARGIN, y + 1.6, WIDTH, _history_runs(savings.history), 7.4, line=3.6)
@@ -668,13 +664,20 @@ def _history_runs(history: dict) -> list[tuple[str, str, str]]:
     """The last years as this savings plan, with the returns as they were: end value and lowest point."""
     own, market, static = history[sp.LIFECYCLE], history[sp.EQUITY], history[sp.STATIC]
     short = {key: names[1] for key, names in strategy.BENCHMARKS.items()}
-    years = len(own["value"]) // 12
-    return [
-        (f"The last {years} years as this plan, with the returns as they were:", "B", BRAND),
+    count = len(own["value"]) // 12
+    years = "year" if count == 1 else f"{count} years"
+    runs = [
+        (f"The last {years} as this plan, with the returns as they were:", "B", BRAND),
         (f"{ex.euros(own['paid_in'][-1])} paid in became", "", INK_2),
-        (ex.euros(own["end_value"]), "B", INK),
-        (f"in the fund, {ex.euros(market['end_value'])} in {short[MARKET]} and {ex.euros(static['end_value'])} "
-         f"in the {short[STATIC]}. Lowest point against the money paid in: the fund", "", INK_2),
+        (ex.wealth(own["end_value"]), "B", INK),
+    ]
+    ends = (f"in the fund, {ex.wealth(market['end_value'])} in {short[MARKET]} and "
+            f"{ex.wealth(static['end_value'])} in the {short[STATIC]}.")
+    lows = [own["lowest_ratio"], market["lowest_ratio"], static["lowest_ratio"]]
+    if any(pd.isna(low) for low in lows):              # a plan too short for a lowest point: leave that sentence out
+        return runs + [(ends, "", INK_2)]
+    return runs + [
+        (ends[:-1] + ". Lowest point against the money paid in: the fund", "", INK_2),
         (lowest_point(own["lowest_ratio"]) + ",", "B", INK),
         (f"{short[MARKET]} {lowest_point(market['lowest_ratio'])}, {short[STATIC]} "
          f"{lowest_point(static['lowest_ratio'])}.", "", INK_2),

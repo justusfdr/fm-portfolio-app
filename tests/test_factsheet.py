@@ -91,7 +91,7 @@ def test_nothing_runs_into_the_footer(returns, curve, fund, age, saved, name):
     assert max(document.reached.values()) <= fs.FOOTER_TOP - 2
     pages, content = read(bytes(document.output()))
     assert pages == 2
-    assert f"age {age} to 65, then withdrawals to 85" in content
+    assert f"age {age} to 65, then a monthly pension to 85" in content
     assert (f"{ex.euros(saved)} already saved, invested at the start." in content) == (saved > 0)
 
 
@@ -111,7 +111,7 @@ def test_key_figures_row_by_row(factsheet, fund, tables):
                                                          "Benchmark: 100 % MSCI World TR*", "Statisch 75/25",
                                                          "Statisch 89/11")]
     pct = ex.percent
-    for label, key in (("Average return p.a.", "Ø Rendite p.a."), ("Volatility p.a.", "Vola p.a."),
+    for label, key in (("Average return a year", "Ø Rendite p.a."), ("Volatility", "Vola p.a."),
                        ("Return a year", "CAGR"), ("Maximum drawdown", "MaxDD")):
         assert shown(f"{label} {' '.join(pct(x[key]) for x in portfolios)}") in content, label
     assert shown("Beta 0.73 1.00 0.75 0.90") in content
@@ -120,14 +120,16 @@ def test_key_figures_row_by_row(factsheet, fund, tables):
 def test_the_notebooks_figures_written_out(factsheet):
     """The figures the prospectus quotes, as the page prints them (the minus printed as an en dash)."""
     _, content = factsheet
-    for row in ("Average return p.a. 9.77%", "Volatility p.a. 10.65%", "Sharpe ratio 0.81", "Alpha p.a. 2.38%",
+    for row in ("Average return a year 9.77%", "Volatility 10.65%", "Sharpe ratio 0.81", "Alpha a year 2.38%",
                 "(t 2.18, p 0.029)", "Information ratio 0.02", "Maximum drawdown –25.12%",
                 "Return a year 9.60%", "Maximum drawdown –25.1% MSCI World –49.1%",
                 "Return a year 9.6% MSCI World 9.1%",
                 "One-off 10,000 € from end of Sep 2006 63,034 € MSCI World 57,425 €",
                 "Ongoing costs a year 0.18% No extra fund fee"):
         assert row in content, row
-    assert "About the same average yearly return as MSCI World, with smaller swings" in content
+    assert "A higher return a year than MSCI World, with smaller swings; its largest loss was 25.1% against 49.1%." in content
+    assert "Per unit of risk it earned more: Sharpe ratio 0.81 vs 0.62." in content
+    assert "Compounded" not in content
     assert "In the period: 31 trades, average equity share 89%, trend down in 22% of the months" in content
 
 
@@ -146,15 +148,23 @@ def test_savings_plan_summary(factsheet, returns, curve):
     _, content = factsheet
     mine = savings_plan(returns, curve).results[plan.LIFECYCLE]
     assert f"Savings plan: {strategy.PLAN}".upper() in content
-    for value in (ex.euros(mine["paid_in"]), ex.euros(mine["wealth_low"]), ex.euros(mine["wealth_median"]),
-                  ex.euros(mine["wealth_high"]), ex.percent(mine["probability_below_paid_in"], 1),
+    for value in (ex.euros(mine["paid_in"]), ex.wealth(mine["wealth_low"]), ex.wealth(mine["wealth_median"]),
+                  ex.wealth(mine["wealth_high"]), ex.percent(mine["probability_below_paid_in"], 1),
                   fs.lowest_point(mine["lowest_ratio_low"]), ex.percent(mine["safe_rate"], 1),
-                  ex.euros(mine["pension_low"]), ex.euros(mine["pension_median"])):
+                  ex.pension(mine["pension_low"]), ex.pension(mine["pension_median"])):
         assert value in content, value
-    # the row of the strategy in the table of four portfolios: the notebook's Plan B (lowest point 0.82)
-    assert "The fund 184,728 € 329,139 € 611,704 € 1.3% 18% below 5.4% 839 € 1,495 €" in content
-    assert "Paid in over 40 years 186,000 € 121k in today's euros" in content
-    assert ("72,000 € paid in became 207,592 € in the fund, 243,890 € in MSCI World and 186,710 € in the "
+    # the row of the strategy in the table of four portfolios: the notebook's Plan B (lowest point 0.82), as the page rounds
+    assert "The fund 185,000 € 329,000 € 612,000 € 1.3% 18% below 5.4% 840 € 1,490 €" in content
+    assert "Typical 329,000 € at 65, in today's money" in content
+    assert "If markets disappoint 185,000 € 1 in 10 simulated outcomes was lower" in content
+    assert "If markets deliver 612,000 € 1 in 10 simulated outcomes was higher" in content
+    assert "You paid in 186,000 € over 40 years (121,000 € in today's money)" in content
+    assert "Pension a month 1,490 €" in content
+    assert "First-year payout" in content and "Withdrawal" not in content and "withdrawals" not in content
+    assert "paths" not in content and "today's euros" not in content
+    assert ("First-year payout: the share of the capital paid out in the first year, a rate that lasted to age 85 "
+            "in 90% of the simulated retirements.") in content
+    assert ("72,000 € paid in became 208,000 € in the fund, 244,000 € in MSCI World and 187,000 € in the "
             "75/25 mix") in content
     assert "the fund 16% below, MSCI World 38% below, 75/25 mix 27% below." in content
 
@@ -184,9 +194,9 @@ def test_the_download_has_the_pages_figures(monkeypatch):
     for figure in ("Maximum drawdown −25.1% MSCI World −49.1%", "Return a year i 9.6% MSCI World 9.1%"):
         assert figure in hero(page), figure
     assert "Maximum drawdown –25.1% MSCI World –49.1%" in content and "Return a year 9.6% MSCI World 9.1%" in content
-    assert "Average return p.a. 9.77%" in content
+    assert "Average return a year 9.77%" in content
     assert f"Savings plan: {strategy.PLAN}".upper() in content                  # the plan of the prospectus
-    assert "The fund 184,728 € 329,139 € 611,704 €" in content
+    assert "The fund 185,000 € 329,000 € 612,000 €" in content
 
 
 @pytest.mark.usefixtures("offline")
@@ -197,5 +207,19 @@ def test_the_download_follows_the_savings_plan_set_up_on_the_page(monkeypatch):
     assert not page.exception
     _, content = read(downloads["factsheet"]())
     assert f"Savings plan: {plan_a}".upper() in content
-    assert "age 35 to 65, then withdrawals to 85" in content and "5,000 € already saved" in content
-    assert "Paid in over 30 years 77,000 €" in content                     # 200 € a month for 30 years and 5,000 €
+    assert "age 35 to 65, then a monthly pension to 85" in content and "5,000 € already saved" in content
+    assert "You paid in 77,000 € over 30 years, 5,000 € of it at the start (" in content      # 200 € a month for 30 years and 5,000 €
+
+
+def test_the_last_years_sentence_names_a_single_year_and_leaves_out_a_missing_lowest_point():
+    def run(ratio):
+        return {"value": [0.0] * 12, "paid_in": [600.0], "end_value": 653.0, "lowest_ratio": ratio}
+
+    missing = {variant: run(float("nan")) for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
+    sentence = " ".join(part for part, _, _ in fs._history_runs(missing))
+    assert sentence.startswith("The last year as this plan") and "Lowest point" not in sentence and "–" not in sentence
+    present = {variant: run(0.9) for variant in missing}
+    assert "Lowest point against the money paid in: the fund 10% below," in " ".join(
+        part for part, _, _ in fs._history_runs(present))
+    longer = {variant: {**run(0.9), "value": [0.0] * 240} for variant in missing}
+    assert fs._history_runs(longer)[0][0].startswith("The last 20 years as this plan")

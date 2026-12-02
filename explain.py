@@ -87,7 +87,7 @@ def benchmark_names(matched_share: float | None = None) -> tuple[dict, dict, dic
 
 def who_for() -> str:
     """Who the fund is for and what it does, in two sentences."""
-    return (f"A saver who pays in every month until retirement at {strategy.RETIREMENT_AGE} and wants to take part "
+    return ("A saver who pays in every month until retirement and wants to take part "
             "in the equity market with smaller losses on the way. The fund holds global equities while the trend "
             "is up, half of them while it is down, and less equity from age "
             f"{strategy.GLIDE_PATH[0][0]:.0f} on; it does all the trading.")
@@ -161,19 +161,18 @@ def below_paid_in(ratio: float) -> str:
 def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, str]:
     """Headline and follow-up sentence comparing the strategy with the chosen benchmark.
 
-    The headline compares the average yearly return, the first key figure below it. If the money
-    nevertheless grew faster or more slowly than the benchmark's, the follow-up says so and why.
+    The headline compares the return a year (compound growth), the figure the tile above it shows,
+    and the swings; the follow-up compares the return for each unit of risk.
     """
-    ret = difference(strategy["Average return"], benchmark["Average return"], 4)
-    risk = difference(strategy["Volatility"], benchmark["Volatility"], 4)
     growth = difference(strategy["Compound growth"], benchmark["Compound growth"], 4)
+    risk = difference(strategy["Volatility"], benchmark["Volatility"], 4)
     own, other = round(strategy["Sharpe ratio"], 2), round(benchmark["Sharpe ratio"], 2)
 
-    if abs(ret) < ABOUT_THE_SAME:
-        first = f"About the same average yearly return as {benchmark_name}"
+    if abs(growth) < ABOUT_THE_SAME:
+        first = f"About the same return a year as {benchmark_name}"
     else:
-        first = compare(ret, f"A higher average yearly return than {benchmark_name}",
-                        f"A lower average yearly return than {benchmark_name}", "")
+        first = compare(growth, f"A higher return a year than {benchmark_name}",
+                        f"A lower return a year than {benchmark_name}", "")
     if abs(risk) < ABOUT_THE_SAME:
         second = "with about the same swings"
     else:
@@ -187,11 +186,6 @@ def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, 
     else:
         per_risk = compare(round(own - other, 2), "more", "less", "the same")
         detail = f"Per unit of risk it earned {per_risk}: Sharpe ratio {number(own)} vs {number(other)}."
-    rates = f"({percent(strategy['Compound growth'])} vs {percent(benchmark['Compound growth'])} a year)"
-    if growth >= ABOUT_THE_SAME and ret < ABOUT_THE_SAME:
-        detail += f" Compounded, the money still grew faster {rates}, because smaller swings cost less growth."
-    elif growth <= -ABOUT_THE_SAME and ret > -ABOUT_THE_SAME:
-        detail += f" Compounded, the money still grew more slowly {rates}, because larger swings cost more growth."
     return f"{first}, {second}; {loss}.", detail
 
 
@@ -202,17 +196,17 @@ def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, 
 def measure_notes(m: dict, rel: dict, benchmark_name: str, trough: str) -> dict:
     """One short line per measure for the 'What it means' column."""
     return {
-        "Average return p.a.": "The average monthly return, times 12.",
-        "Volatility p.a.": "How much monthly returns swing around their average, annualised.",
+        "Average return a year": "The average monthly return, times 12.",
+        "Volatility": "How much monthly returns swing around their average, annualised.",
         "Sharpe ratio": "Return above the risk-free rate per unit of volatility.",
-        "Alpha p.a.": f"Return not explained by the moves of {benchmark_name}.",
+        "Alpha a year": f"Return not explained by the moves of {benchmark_name}.",
         "Information ratio": f"Return above {benchmark_name} per unit of tracking error.",
         "Beta": f"Moved {number(rel['Beta'])}% on average for each 1% move of {benchmark_name}.",
         "Appraisal ratio": "Alpha per unit of the risk the benchmark does not explain.",
-        "Tracking error p.a.": f"How far monthly returns stray from those of {benchmark_name}, annualised.",
+        "Tracking error a year": f"How far monthly returns stray from those of {benchmark_name}, annualised.",
         "Maximum drawdown": f"Largest fall from a previous high, reached in {trough}.",
         "Worst 12 months": "The weakest result over any twelve months in a row.",
-        "Compound growth p.a.": f"The yearly rate that turns 1 into {number(m['Final value of 1'])} over the period.",
+        "Return a year": f"The yearly rate that turns 1 into {number(m['Final value of 1'])} over the period.",
     }
 
 
@@ -235,19 +229,37 @@ def schedule_text(paid, start_age: float) -> str:
     return first + "".join(f", {euros(amount)} from {age:g}" for age, amount in steps[1:]) + "."
 
 
-def plan_sentences(result: dict, *, years: float, start_age: float, retirement_age: float, end_age: float,
-                   safety: float, start_capital: float = 0.0) -> tuple[str, str]:
-    """Two sentences on the simulated savings plan (amounts in today's purchasing power)."""
-    if result["paid_in"] <= start_capital:             # no monthly savings, only the starting capital
-        first = f"{euros(start_capital)} invested at age {start_age:.0f} and left for {count(round(years), 'year')}."
-    else:
-        first = f"{euros(result['paid_in'])} paid in over {count(round(years), 'year')}"
-        first += f", {euros(start_capital)} of it at the start." if start_capital > 0 else "."
-    first += (f" In today's purchasing power the typical outcome at {retirement_age:.0f} is about "
-              f"<b>{euros(round(result['wealth_median'], -3))}</b>; one path in ten ends below "
-              f"{euros(round(result['wealth_low'], -3))}, one in ten above {euros(round(result['wealth_high'], -3))}.")
-    second = (f"The typical outcome pays a pension of about <b>{euros(round(result['pension_median'], -1))} a "
-              f"month</b>, raised with inflation every year: {percent(result['safe_rate'], 1)} of the capital in "
-              f"the first year, a rate that lasted to age {end_age:.0f} in {safety:.0f}% of the simulated "
-              f"retirements. The weak outcome pays about {euros(round(result['pension_low'], -1))}.")
-    return first, second
+def round_wealth(value: float) -> float:
+    """Wealth to the nearest thousand euros; below 10,000 € to the nearest hundred, so small plans do not read 0."""
+    return round(float(value), -3 if value >= 10_000 else -2)
+
+
+def wealth(value: float) -> str:
+    """A wealth figure of the savings plan as the page and the factsheet print it: 329,139 -> '329,000 €'."""
+    return euros(round_wealth(value))
+
+
+def pension(value: float) -> str:
+    """A monthly pension to the nearest 10 euros; one that rounds to nothing reads 'less than 10 €'."""
+    rounded = round(float(value), -1)
+    return euros(rounded) if rounded >= 10 else "less than 10 €"
+
+
+def paid_in_caption(years: int, start_capital: float, in_todays_money: float) -> str:
+    """Under the tile of the money paid in: how long, how much of it at the start, and what it is worth today."""
+    start = f", {euros(start_capital)} of it at the start" if start_capital > 0 else ""
+    return f"over {count(years, 'year')}{start} ({wealth(in_todays_money)} in today's money)"
+
+
+def pension_phrase(value: float) -> str:
+    """'about 1,490 €', or 'less than 10 €' for a pension that rounds to nothing."""
+    text = pension(value)
+    return text if text.startswith("less") else f"about {text}"
+
+
+def pension_sentence(result: dict, *, end_age: float, safety: float) -> str:
+    """One sentence on the pension of the simulated savings plan (amounts in today's purchasing power)."""
+    return (f"The typical outcome pays a pension of {pension_phrase(result['pension_median'])} a month, raised with "
+            f"inflation every year: {percent(result['safe_rate'], 1)} of the capital in the first year, a rate that "
+            f"lasted to age {end_age:.0f} in {safety:.0f}% of the simulated retirements. The weak outcome pays "
+            f"{pension_phrase(result['pension_low'])}.")

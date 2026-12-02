@@ -46,26 +46,35 @@ MARKET = measures(0.0986, 0.1362, 0.64, 0.0931, -0.4890)
 STATIC = measures(0.0815, 0.1030, 0.68, 0.0790, -0.3587)
 
 
-def test_headline_names_the_average_return_and_explains_a_different_growth():
+def test_headline_compares_the_return_a_year_the_tile_shows():
     headline, detail = ex.verdict(STRATEGY, MARKET, "MSCI World")
-    assert headline == ("About the same average yearly return as MSCI World, with smaller swings; its largest loss "
+    assert headline == ("A higher return a year than MSCI World, with smaller swings; its largest loss "
                         "was 25.0% against 48.9%.")
-    assert detail == ("Per unit of risk it earned more: Sharpe ratio 0.82 vs 0.64. Compounded, the money still grew "
-                      "faster (9.67% vs 9.31% a year), because smaller swings cost less growth.")
+    assert detail == "Per unit of risk it earned more: Sharpe ratio 0.82 vs 0.64."
 
 
-def test_headline_against_the_static_mix_needs_no_second_sentence_on_growth():
+def test_headline_against_the_static_mix_has_larger_swings():
     headline, detail = ex.verdict(STRATEGY, STATIC, "the 75/25 mix")
-    assert headline.startswith("A higher average yearly return than the 75/25 mix, with larger swings;")
+    assert headline.startswith("A higher return a year than the 75/25 mix, with larger swings;")
     assert detail == "Per unit of risk it earned more: Sharpe ratio 0.82 vs 0.68."
 
 
-def test_headline_when_the_average_is_higher_but_the_money_grew_more_slowly():
+def test_headline_when_the_return_a_year_is_lower():
     wild = measures(0.10, 0.30, 0.25, 0.058)
     calm = measures(0.09, 0.10, 0.60, 0.085)
     headline, detail = ex.verdict(wild, calm, "MSCI World")
-    assert headline.startswith("A higher average yearly return than MSCI World, with larger swings;")
-    assert "the money still grew more slowly (5.80% vs 8.50% a year)" in detail
+    assert headline.startswith("A lower return a year than MSCI World, with larger swings;")
+    assert detail == "Per unit of risk it earned less: Sharpe ratio 0.25 vs 0.60."
+
+
+def test_headline_about_the_same_needs_a_difference_below_a_quarter_point():
+    """9.67% against 9.45% is 0.22 pp: about the same; against 9.40% it is 0.27 pp: higher."""
+    same_growth = measures(0.0983, 0.1064, 0.82, 0.0967)
+    assert ex.verdict(same_growth, measures(0.0983, 0.1062, 0.82, 0.0945), "MSCI World")[0].startswith(
+        "About the same return a year as MSCI World, with about the same swings;")
+    headline, detail = ex.verdict(same_growth, measures(0.0983, 0.1062, 0.82, 0.0940), "MSCI World")
+    assert headline.startswith("A higher return a year than MSCI World, with about the same swings;")
+    assert detail == "Per unit of risk it earned the same: Sharpe ratio 0.82 vs 0.82."
 
 
 def test_negative_sharpe_ratios_are_not_ranked():
@@ -80,27 +89,32 @@ PLAN_RESULT = {"paid_in": 186_000.0, "wealth_median": 333_780.0, "wealth_low": 1
                "pension_median": 1_509.0, "pension_low": 859.0, "safe_rate": 0.0543}
 
 
-def plan_text(**changed) -> tuple[str, str]:
-    result = {**PLAN_RESULT, **{k: v for k, v in changed.items() if k in PLAN_RESULT}}
-    return ex.plan_sentences(result, years=40, start_age=25, retirement_age=65, end_age=85, safety=90,
-                             start_capital=changed.get("start_capital", 0.0))
+def test_the_pension_sentence_names_the_condition_of_the_pension():
+    text = ex.pension_sentence(PLAN_RESULT, end_age=85, safety=90)
+    assert "The typical outcome pays a pension of about 1,510 € a month" in text
+    assert "5.4% of the capital in the first year" in text
+    assert "lasted to age 85 in 90% of the simulated retirements" in text
+    assert "The weak outcome pays about 860 €." in text
 
 
-def test_plan_sentences_name_the_condition_of_the_pension():
-    first, second = plan_text()
-    assert first.startswith("186,000 € paid in over 40 years. In today's purchasing power the typical outcome at 65")
-    assert "<b>334,000 €</b>" in first and "below 190,000 €" in first and "above 614,000 €" in first
-    assert "The typical outcome pays a pension of about <b>1,510 € a month</b>" in second
-    assert "5.4% of the capital in the first year" in second
-    assert "lasted to age 85 in 90% of the simulated retirements" in second
-    assert "The weak outcome pays about 860 €." in second
+def test_wealth_is_rounded_to_thousands_and_small_wealth_to_hundreds():
+    assert ex.wealth(329_139) == "329,000 €" and ex.wealth(611_704) == "612,000 €"
+    assert ex.wealth(8_449) == "8,400 €" and ex.wealth(10_000) == "10,000 €" and ex.wealth(9_951) == "10,000 €"
 
 
-def test_plan_sentences_with_a_starting_capital():
-    assert plan_text(paid_in=50_000.0, start_capital=50_000.0)[0].startswith(
-        "50,000 € invested at age 25 and left for 40 years.")
-    assert plan_text(paid_in=196_000.0, start_capital=10_000.0)[0].startswith(
-        "196,000 € paid in over 40 years, 10,000 € of it at the start.")
+def test_a_pension_is_rounded_to_ten_euros_and_a_tiny_one_reads_less_than_ten():
+    assert ex.pension(1_495) == "1,500 €" and ex.pension(839) == "840 €"
+    assert ex.pension(4.9) == "less than 10 €" and ex.pension(0) == "less than 10 €" and ex.pension(6) == "10 €"
+    assert ex.pension_phrase(1_494) == "about 1,490 €" and ex.pension_phrase(3) == "less than 10 €"
+    text = ex.pension_sentence({**PLAN_RESULT, "pension_median": 3.0, "pension_low": 1.0}, end_age=85, safety=90)
+    assert "a pension of less than 10 € a month" in text and "The weak outcome pays less than 10 €." in text
+
+
+def test_the_paid_in_caption_gives_the_money_in_todays_money():
+    assert ex.paid_in_caption(40, 0, 121_234) == "over 40 years (121,000 € in today's money)"
+    assert ex.paid_in_caption(40, 20_000, 141_234) == \
+        "over 40 years, 20,000 € of it at the start (141,000 € in today's money)"
+    assert ex.paid_in_caption(1, 0, 6_000) == "over 1 year (6,000 € in today's money)"
 
 
 def test_savings_schedule_in_words():
@@ -121,7 +135,7 @@ def test_savings_schedule_in_words():
 # ------------------------------------------------------------------ who the fund is for
 
 def test_who_for_says_that_the_fund_trades():
-    assert ex.who_for().startswith("A saver who pays in every month until retirement at 65")
+    assert ex.who_for().startswith("A saver who pays in every month until retirement and wants to take part")
     assert ex.who_for().endswith("less equity from age 50 on; it does all the trading.")
 
 
