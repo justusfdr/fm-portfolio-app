@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
@@ -147,8 +148,7 @@ def test_the_header_shows_the_four_figures_against_msci_world(tables):
                  f"Maximum drawdown {ex.percent(own['MaxDD'], 1)} MSCI World {ex.percent(market['MaxDD'], 1)} "
                  "Biggest fall from a peak",
                  f"Volatility {ex.percent(own['Vola p.a.'], 1)} MSCI World 13.6% How much the value swings",
-                 f"Ongoing costs {ex.percent(tables['ongoing_costs']['Strategie'])} a year MSCI World – "
-                 "No extra fund fee"):
+                 f"Ongoing costs {ex.percent(tables['ongoing_costs']['Strategie'])} a year No extra fund fee"):
         assert part in band, part
     assert [band.index(label) for label in ("Return a year", "Maximum drawdown", "Volatility", "Ongoing costs")] \
         == sorted(band.index(label) for label in ("Return a year", "Maximum drawdown", "Volatility", "Ongoing costs"))
@@ -157,6 +157,7 @@ def test_the_header_shows_the_four_figures_against_msci_world(tables):
     whole = plain(text(page))
     assert strategy.TAGLINE in whole and "A fund for long-term savers" in whole
     assert "One-off" not in band
+    assert "a year MSCI World" not in band and "MSCI World –" not in band            # no empty comparison line
 
 
 def test_the_header_is_on_every_tab_and_so_is_the_footer():
@@ -224,7 +225,7 @@ def test_the_savings_plan_opens_on_plan_b():
         "Typical": ("329,000 €", "at 65, in today's money"),
         "If markets disappoint": ("185,000 €", "1 in 10 simulated outcomes was lower"),
         "If markets deliver": ("612,000 €", "1 in 10 simulated outcomes was higher"),
-        "You paid in": ("186,000 €", "over 40 years")}
+        "You paid in": ("186,000 €", "over 40 years (121,000 € in today's money)")}
     whole = plain(tab_text(page, "Savings plan"))
     assert "See what you could build by retirement." in whole
     assert "Your capital could support about 1,490 € a month until" in whole
@@ -241,16 +242,19 @@ def test_every_control_of_the_savings_plan_changes_the_result():
     page = open_page("Savings plan")
     assert [widget.key for widget in page.slider] == ["p_age", "p_retire"]           # no amount for a preset plan
     page.selectbox(key="p_plan").select(next(name for name in strategy.PLANS if name != strategy.PLAN)).run()
-    assert small_cells(page)["You paid in"] == ("96,000 €", "over 40 years")              # 200 € for 480 months
+    assert small_cells(page)["You paid in"][0] == "96,000 €"                               # 200 € for 480 months
+    assert small_cells(page)["You paid in"][1].startswith("over 40 years (")
     page.selectbox(key="p_plan").select("Own amount").run()
     assert page.slider(key="p_amount").value == 300
     assert small_cells(page)["You paid in"][0] == "144,000 €"
     page.slider(key="p_amount").set_value(500).run()
     assert small_cells(page)["You paid in"][0] == "240,000 €"
     page.slider(key="p_age").set_value(35).run()
-    assert small_cells(page)["You paid in"] == ("180,000 €", "over 30 years")
+    assert small_cells(page)["You paid in"][0] == "180,000 €"
+    assert small_cells(page)["You paid in"][1].startswith("over 30 years (")
     page.number_input(key="p_saved").set_value(10_000).run()
-    assert small_cells(page)["You paid in"] == ("190,000 €", "over 30 years, 10,000 € of it at the start")
+    assert small_cells(page)["You paid in"][0] == "190,000 €"
+    assert small_cells(page)["You paid in"][1].startswith("over 30 years, 10,000 € of it at the start (")
     page.slider(key="p_retire").set_value(67).run()
     assert small_cells(page)["Typical"][1] == "at 67, in today's money"
     assert small_cells(page)["You paid in"][0] == "202,000 €"
@@ -284,7 +288,9 @@ def test_the_tiles_equal_the_engine(blocks, returns, curve, plan_name, amount, a
         step = -3 if result[key] >= 10_000 else -2          # small plans are rounded to hundreds, not to 0
         assert cells[label][0] == ex.euros(round(result[key], step)), label
     assert cells["You paid in"][0] == ex.euros(result["paid_in"])
-    assert re.search(r"about ([\d,]+) €", plain(text(page))).group(1) == f"{round(result['pension_median'], -1):,.0f}"
+    pension = round(result["pension_median"], -1)
+    expected = f"about {pension:,.0f} €" if pension >= 10 else "less than 10 €"          # a pension that rounds to 0
+    assert f"Your capital could support {expected} a month until" in plain(text(page))
 
 
 def test_the_chart_shows_the_fund_only():
@@ -292,7 +298,8 @@ def test_the_chart_shows_the_fund_only():
     spec = next(spec for spec in chart_specs(page) if "You paid in" in str(spec))
     assert "MSCI" not in str(spec) and "Typical" in str(spec)
     legend = plain(block(page, 'class="k band"'))
-    assert legend == "Your wealth by age in today's money Typical Between “If markets disappoint” and “If markets deliver” You paid in"
+    assert legend == ("Your wealth by age in today's money Typical Between “If markets disappoint” and "
+                      "“If markets deliver” You paid in, in today's money")
     assert "[4, 3]" in str(spec)                                                      # the money paid in is dashed
 
 
@@ -301,7 +308,7 @@ def test_an_older_saver_runs_with_every_plan_and_assumption():
         for kind in ("cautious", "historical"):
             page = open_page("Savings plan", p_plan=plan_name, p_kind=kind, p_age=35, p_saved=5_000)
             assert not page.exception
-            assert small_cells(page)["You paid in"][1] == "over 30 years, 5,000 € of it at the start"
+            assert small_cells(page)["You paid in"][1].startswith("over 30 years, 5,000 € of it at the start (")
 
 
 def test_out_of_range_values_in_the_address_fall_back_to_the_defaults():
@@ -321,7 +328,119 @@ def test_the_factsheet_gets_the_plan_the_visitor_set_up(monkeypatch):
     open_page("Savings plan", p_plan="Own amount", p_amount=400, p_age=30, p_saved=5_000, p_retire=67, p_until=90)
     _, content = read_pdf(downloads["factsheet"]())
     assert "SAVINGS PLAN: 400 € A MONTH" in content
-    assert "age 30 to 67, then withdrawals to 90" in content and "5,000 € already saved" in content
+    assert "age 30 to 67, then a monthly pension to 90" in content and "5,000 € already saved" in content
+
+
+@pytest.mark.parametrize("settings", [{}, {"p_saved": 20_000}, {"p_plan": "Own amount", "p_amount": 50, "p_age": 59,
+                                                                   "p_retire": 60}])
+def test_the_paid_in_caption_gives_the_end_of_the_dashed_line(settings):
+    """The tile shows the plain sum; the caption gives the same money in today's money, which the dashed line ends on."""
+    page = open_page("Savings plan", **settings)
+    caption = small_cells(page)["You paid in"][1]
+    end_of_line = chart_lines(page, "You paid in", by="age")["s1"].iloc[-1]
+    assert caption.endswith(f"({ex.wealth(end_of_line)} in today's money)")
+    assert re.search(r"\(([\d,]+) € in today's money\)", caption)
+    if settings.get("p_saved"):
+        assert caption.startswith("over 40 years, 20,000 € of it at the start (")
+    if not settings:
+        assert caption == "over 40 years (121,000 € in today's money)"
+
+
+def test_the_wealth_tooltip_names_the_years_completed():
+    """Age 63.75 reads 63: the tooltip field holds whole years, the line itself keeps the quarter years."""
+    page = open_page("Savings plan")
+    spec = next(spec for spec in chart_specs(page) if "You paid in" in str(spec))
+    tooltips = [layer["encoding"]["tooltip"][0] for layer in spec["layer"] if "tooltip" in layer.get("encoding", {})]
+    assert tooltips and all(tip["field"] == "completed" and tip["title"] == "Age" for tip in tooltips)
+    chart = next(c for c in page.get("vega_lite_chart") if "You paid in" in c.proto.spec)
+    frames = [pa.ipc.open_stream(d.data.data).read_all().to_pandas() for d in chart.proto.datasets]
+    rows = pd.concat([f for f in frames if "completed" in f.columns])
+    assert any(abs(age - round(age)) > 0.1 for age in rows["age"])                  # the line has quarter years
+    assert (rows["completed"] == np.floor(rows["age"] + 1e-9)).all() and (rows["completed"] % 1 == 0).all()
+    assert 63 in set(rows["completed"]) and 63.75 in set(rows["age"])
+
+
+def test_the_pension_sentence_ends_with_the_choice_of_age():
+    page = open_page("Savings plan")
+    html = [element.value for element in page.get("html")]
+    assert not any(value.lstrip().startswith(".") for value in html)                  # no stray full stop
+    assert any("a month until</div>" in value for value in html)
+    tiny = open_page("Savings plan", p_plan="Own amount", p_amount=50, p_age=59, p_retire=60)
+    assert "Your capital could support less than 10 € a month until" in plain(text(tiny))
+    assert "about 0 €" not in plain(text(tiny)) and " 0 € a month" not in plain(text(tiny))
+
+
+def test_the_year_labels_of_a_chart_drop_the_ones_that_overlap():
+    spec = next(iter(chart_specs(open_page("Fund data"))))
+    axes = [layer["encoding"]["x"]["axis"] for layer in spec["layer"] if "axis" in layer.get("encoding", {}).get("x", {})]
+    assert axes and all(axis["labelOverlap"] == "greedy" and axis["labelSeparation"] >= 8 for axis in axes)
+
+
+def test_every_plan_reaches_the_factsheet_from_every_tab(monkeypatch):
+    """The plan comes from the inputs, whichever tab is open when the file is built."""
+    plan_a = next(name for name in strategy.PLANS if name != strategy.PLAN)
+    settings = dict(p_plan=plan_a, p_age=40, p_retire=70, p_until=95, p_kind="historical", p_saved=50_000)
+    for tab in TABS:
+        downloads = factsheet_download(monkeypatch)
+        page = open_page(tab, **settings)
+        assert not page.exception, tab
+        _, content = read_pdf(downloads["factsheet"]())
+        assert f"Savings plan: {plan_a}".upper() in content, tab
+        assert "age 40 to 70, then a monthly pension to 95" in content, tab
+        assert "50,000 € already saved" in content and "historical returns of 2006–2026" in content, tab
+        assert "You paid in 122,000 € over 30 years, 50,000 € of it at the start (" in content, tab
+
+
+def test_the_factsheet_from_the_documents_tab_follows_the_address(monkeypatch):
+    downloads = factsheet_download(monkeypatch)
+    page = AppTest.from_file(APP, default_timeout=120)
+    for key, value in dict(tab="Documents", p_plan="Plan A: 200 € a month", p_age="40").items():
+        page.query_params[key] = value
+    page.run()
+    _, content = read_pdf(downloads["factsheet"]())
+    assert "SAVINGS PLAN: PLAN A" in content and "age 40 to 65" in content
+
+
+@pytest.mark.parametrize("tab", ["Overview", "Documents"])
+@pytest.mark.parametrize("settings", [{}, {"p_plan": "Own amount", "p_amount": 400, "p_age": 30, "p_saved": 5_000,
+                                          "p_retire": 67, "p_until": 90, "p_kind": "historical"}])
+def test_the_page_and_the_factsheet_print_the_same_plan_figures(monkeypatch, tab, settings):
+    """Wealth, money paid in and pension read the same on the Savings plan tab and in the PDF."""
+    page = open_page("Savings plan", **settings)
+    cells = small_cells(page)
+    sentence = re.search(r"Your capital could support (about [\d,]+ €|less than 10 €) a month until", plain(text(page)))
+    downloads = factsheet_download(monkeypatch)
+    open_page(tab, **settings)
+    _, content = read_pdf(downloads["factsheet"]())
+    for label in ("Typical", "If markets disappoint", "If markets deliver", "You paid in"):
+        value, caption = cells[label]
+        assert f"{label} {value} {caption}" in content, label
+    assert f"The typical outcome pays a pension of {sentence.group(1)} a month" in content
+    assert f"Pension a month {sentence.group(1).removeprefix('about ')}" in content
+
+
+def test_a_one_year_plan_builds_a_factsheet_without_missing_figures(monkeypatch):
+    downloads = factsheet_download(monkeypatch)
+    open_page("Overview", p_plan="Own amount", p_amount=50, p_age=59, p_retire=60)
+    pages, content = read_pdf(downloads["factsheet"]())
+    assert pages == 2 and "1 years" not in content and "over 1 year (" in content
+    sentence = content[content.index("The last "):content.index("HOW IT WORKS")]
+    assert sentence.startswith("The last year as this plan") and "–" not in sentence.replace("a–z", "")
+    assert "Value at age 60" in content
+
+
+def test_every_text_a_visitor_can_see_leaves_out_the_data_sources():
+    """No tab, spinner or message names where the market data comes from."""
+    names = re.compile(r"Yahoo|FRED|\bECB\b|yfinance|Euribor|Bund 10Y", re.I)
+    source = Path(APP).read_text(encoding="utf-8")
+    spinners = re.findall(r"show_spinner=\"([^\"]+)\"", source) + re.findall(r"st\.spinner\(\"([^\"]+)\"", source)
+    assert "Loading market data…" in spinners
+    for spinner in spinners:
+        assert not names.search(spinner), spinner
+    for tab in TABS:
+        page = open_page(tab)
+        assert not names.search(plain(tab_text(page, tab))) and not names.search(plain(hero(page))), tab
+        assert not (page.info or page.warning or page.error or page.success or page.exception), tab
 
 
 # ------------------------------------------------------------------ fund data: the performance controls
@@ -365,7 +484,7 @@ def recorded_downloads(monkeypatch) -> dict:
 
 
 def test_documents_say_whether_the_monthly_returns_match_the_notebook(monkeypatch):
-    assert "The page's monthly returns match the notebook's: 241 of 241 identical." in plain(
+    assert "The page's monthly returns match the notebook: 241 of 241 identical." in plain(
         text(open_page("Documents")))
 
 
@@ -412,7 +531,7 @@ def test_documents_say_so_when_the_monthly_returns_differ(monkeypatch, notebook,
     original = pd.read_csv
     monkeypatch.setattr(pd, "read_csv", lambda path, *args, **kwargs: original(
         tmp_path / "notebook_monthly.csv" if str(path).endswith("notebook_monthly.csv") else path, *args, **kwargs))
-    assert "The page's monthly returns differ from the notebook's: 240 of 241 identical." in plain(
+    assert "The page's monthly returns differ from the notebook: 240 of 241 identical." in plain(
         text(open_page("Documents")))
 
 

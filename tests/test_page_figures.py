@@ -57,7 +57,7 @@ def test_savings_plan_tiles_and_pension_as_in_the_notebook(tables):
     assert cells["If markets deliver"][0] == thousands(own["Vermögen real P90 (€)"]) == "612,000 €"
     assert cells["You paid in"][0] == eur(own["Einzahlungen gesamt (€)"]) == "186,000 €"
     pension = own["Rente pro Monat real, Median-Kapital (€)"]
-    assert f"about <b>{eur(round(pension, -1))}</b> a month until" in text(page) and round(pension, -1) == 1490
+    assert f"<b>about {eur(round(pension, -1))}</b> a month until" in text(page) and round(pension, -1) == 1490
 
 
 # ------------------------------------------------------------------ Fund data
@@ -130,11 +130,11 @@ def test_the_risk_class_has_one_number_if_both_rules_agree(monkeypatch):
 def test_the_key_facts(returns):
     page = open_page("Fund data")
     facts = {row[0]: plain(row[1]) for row in re.findall(r"<span>(.*?)</span><b>(.*?)</b>", block(page, 'class="facts"'))}
-    assert list(facts) == ["Asset class", "Invests in", "Benchmark / comparison", "Currency", "Risk class",
+    assert list(facts) == ["Asset class", "Invests in", "Benchmark", "Currency", "Risk class",
                            "Ongoing costs", "Distributions", "Target group", "Backtest period"]
     assert facts["Asset class"] == "Multi-asset, equity-led"
     assert facts["Invests in"] == ("MSCI World ETF (IE00B4L5Y983), German and euro government bonds, physical gold")
-    assert facts["Benchmark / comparison"] == "MSCI World (in euro)"
+    assert facts["Benchmark"] == "MSCI World (in euro)"
     assert facts["Currency"] == "Euro (equity share not currency-hedged)"
     assert facts["Ongoing costs"] == "0.18% a year, no extra fund fee"
     assert facts["Distributions"] == "None, returns stay in the fund"

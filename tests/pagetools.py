@@ -111,12 +111,13 @@ def factsheet_download(monkeypatch) -> dict:
     return downloads
 
 
-def chart_lines(page: AppTest, marker: str = "Fund") -> pd.DataFrame:
-    """The lines of the first chart whose specification mentions `marker`: one column per line (s0, s1, ...), by month."""
+def chart_lines(page: AppTest, marker: str = "Fund", by: str = "month") -> pd.DataFrame:
+    """The lines of the first chart whose specification mentions `marker`: one column per line (s0, s1, ...), by month
+    (or by age: `by="age"`)."""
     for chart in page.get("vega_lite_chart"):
         if marker not in chart.proto.spec:
             continue
         frames = [pa.ipc.open_stream(dataset.data.data).read_all().to_pandas() for dataset in chart.proto.datasets]
-        lines = pd.concat([frame for frame in frames if {"month", "key", "value"} <= set(frame.columns)])
-        return lines.drop_duplicates(["month", "key"]).pivot(index="month", columns="key", values="value")
+        lines = pd.concat([frame for frame in frames if {by, "key", "value"} <= set(frame.columns)])
+        return lines.drop_duplicates([by, "key"]).pivot(index=by, columns="key", values="value")
     raise LookupError(marker)
