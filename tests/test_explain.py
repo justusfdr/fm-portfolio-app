@@ -74,25 +74,6 @@ def test_negative_sharpe_ratios_are_not_ranked():
     assert "Per unit of risk" not in detail
 
 
-def test_alpha_is_judged_by_its_p_value():
-    assert ex.significant(0.035) and ex.significant(0.048) and not ex.significant(0.0496) and not ex.significant(0.2)
-    assert not ex.significant(float("nan"))
-
-
-# ------------------------------------------------------------------ stress periods
-
-def test_stress_sentence():
-    ahead = ex.stress_sentence(0.1234, -0.0512, 6, 2, "MSCI World")
-    assert ahead == ("In the 6 stress periods the strategy was on average 12.3 pp ahead of MSCI World; in the "
-                     "2 recoveries it was 5.1 pp behind. Falling behind in recoveries is the price of the protection.")
-    level = ex.stress_sentence(0.0, 0.0, 6, 1, "MSCI World")
-    assert level == "In the 6 stress periods the strategy was on average level with MSCI World; in the 1 recovery it was level."
-    assert "0.0 pp" not in level
-    assert ex.stress_sentence(-0.02, None, 1, 0, "the 75/25 mix") == \
-        "In the 1 stress period the strategy was on average 2.0 pp behind the 75/25 mix."
-    assert ex.stress_sentence(None, None, 0, 0, "MSCI World") == "No stress period lies inside this sample."
-
-
 # ------------------------------------------------------------------ savings plan
 
 PLAN_RESULT = {"paid_in": 186_000.0, "wealth_median": 333_780.0, "wealth_low": 190_018.0, "wealth_high": 613_968.0,
@@ -137,42 +118,7 @@ def test_savings_schedule_in_words():
 
 
 
-def test_halves_sentence_names_who_was_ahead_in_each_half():
-    assert ex.halves_sentence(0.02, -0.011, "MSCI World") == (
-        "In the first half of the period the strategy was ahead of MSCI World by 2.00 pp a year, in the second "
-        "half behind it by 1.10 pp a year. Its lead comes from the first half.")
-    assert ex.halves_sentence(0.01, 0.005, "the 75/25 mix") == \
-        "Ahead of the 75/25 mix in both halves of the period, by 1.00 pp and 0.50 pp a year."
-    assert ex.halves_sentence(-0.01, -0.02, "MSCI World") == \
-        "Behind MSCI World in both halves of the period, by 1.00 pp and 2.00 pp a year."
-    assert ex.halves_sentence(-0.004, 0.003, "MSCI World") == (
-        "In the first half of the period the strategy was behind MSCI World by 0.40 pp a year, in the second "
-        "half ahead of it by 0.30 pp a year.")
-    assert ex.halves_sentence(0.0, 0.00001, "MSCI World") == "Level with MSCI World in both halves of the period."
-    assert ex.halves_sentence(0.0, -0.01, "MSCI World") == (
-        "In the first half of the period the strategy was level with MSCI World, in the second half behind it "
-        "by 1.00 pp a year.")
-
-
-# ------------------------------------------------------------------ what the fund does not promise
-
-def test_limits_name_what_held_and_what_did_not():
-    text = ex.limits_sentence((True, True), (0.0283, -0.0266), -0.1234, 2)
-    assert text == ("No guarantee: the fund can lose money, and a backtest is not a forecast. In the backtest its "
-                    "losses were smaller than those of MSCI World in both halves of the period. Its lead in return did "
-                    "not hold: ahead of MSCI World in the first half, it was 2.66 percentage points a year behind in "
-                    "the second. It lags in sharp recoveries: in the 2 recoveries shown it was on average 12.3 "
-                    "percentage points behind MSCI World.")
-
-
-def test_limits_claim_nothing_the_figures_do_not_show():
-    """Smaller losses in only one half, no lag in recoveries: only the line on the guarantee is left."""
-    assert ex.limits_sentence((True, False), (0.01, -0.01), 0.02, 2) == \
-        "No guarantee: the fund can lose money, and a backtest is not a forecast."
-    both_ahead = ex.limits_sentence((True, True), (0.01, 0.005), None, 0)
-    assert both_ahead.endswith("in both halves of the period, and it grew faster in both.")
-    assert "recover" not in both_ahead
-
+# ------------------------------------------------------------------ who the fund is for
 
 def test_who_for_says_that_the_fund_trades():
     assert ex.who_for().startswith("A saver who pays in every month until retirement at 65")

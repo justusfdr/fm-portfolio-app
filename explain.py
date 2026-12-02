@@ -17,7 +17,6 @@ import strategy
 
 MINUS = "−"
 ABOUT_THE_SAME = 0.0025               # differences below a quarter of a percentage point read as "about the same"
-SIGNIFICANT = 0.05                    # two-sided p-value below which an alpha would pass a single test
 
 
 # --------------------------------------------------------------------------
@@ -159,11 +158,6 @@ def below_paid_in(ratio: float) -> str:
 # The answer at the top of the page
 # --------------------------------------------------------------------------
 
-def significant(p_value: float) -> bool:
-    """Decided on the p-value as displayed (three decimals), so text and figure agree."""
-    return not math.isnan(p_value) and round(p_value, 3) < SIGNIFICANT
-
-
 def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, str]:
     """Headline and follow-up sentence comparing the strategy with the chosen benchmark.
 
@@ -201,69 +195,6 @@ def verdict(strategy: dict, benchmark: dict, benchmark_name: str) -> tuple[str, 
     return f"{first}, {second}; {loss}.", detail
 
 
-def halves_sentence(first_gap: float, second_gap: float, benchmark_name: str) -> str:
-    """Where the strategy stood against its benchmark in each half of the period.
-
-    first_gap, second_gap: compound growth a year of the strategy minus the benchmark's, as decimals.
-    """
-    def side(gap: float) -> str:
-        gap = round(gap, 4) + 0.0
-        return "level with" if gap == 0 else ("ahead of" if gap > 0 else "behind")
-
-    first, second = side(first_gap), side(second_gap)
-    a, b = points(abs(first_gap)).lstrip("+"), points(abs(second_gap)).lstrip("+")
-    if first == second:
-        if first == "level with":
-            return f"Level with {benchmark_name} in both halves of the period."
-        return f"{first.capitalize()} {benchmark_name} in both halves of the period, by {a} and {b} a year."
-    parts = [f"{side_} {benchmark_name if n == 0 else 'it'}" + ("" if side_ == "level with" else f" by {gap} a year")
-             for n, (side_, gap) in enumerate(((first, a), (second, b)))]
-    text = f"In the first half of the period the strategy was {parts[0]}, in the second half {parts[1]}."
-    if first == "ahead of" and second == "behind":
-        text += " Its lead comes from the first half."
-    return text
-
-
-def limits_sentence(smaller_losses: tuple[bool, bool], growth_gaps: tuple[float, float],
-                    recovery_gap: float | None, n_recoveries: int) -> str:
-    """What the fund does not promise, from the backtest against MSCI World.
-
-    smaller_losses  for each half of the period: was the strategy's largest loss smaller than MSCI World's?
-    growth_gaps     compound growth a year of the strategy minus MSCI World's, in each half (decimals)
-    recovery_gap    average return of the strategy minus MSCI World's over the recoveries (decimal), or None
-    """
-    text = "No guarantee: the fund can lose money, and a backtest is not a forecast."
-    first, second = (round(gap, 4) + 0.0 for gap in growth_gaps)
-    if all(smaller_losses):
-        text += " In the backtest its losses were smaller than those of MSCI World in both halves of the period"
-        if first > 0 > second:
-            text += (f". Its lead in return did not hold: ahead of MSCI World in the first half, it was "
-                     f"{abs(second) * 100:.2f} percentage points a year behind in the second.")
-        elif first > 0 and second > 0:
-            text += ", and it grew faster in both."
-        else:
-            text += "."
-    if recovery_gap is not None and round(recovery_gap, 3) < 0:
-        text += (f" It lags in sharp recoveries: in the {count(n_recoveries, 'recovery', 'recoveries')} shown it "
-                 f"was on average {abs(recovery_gap) * 100:.1f} percentage points behind MSCI World.")
-    return text
-
-
-def money_sentences(*, amount: float, start: str, end: str, values: dict[str, float], growth: dict[str, float],
-                    names: dict[str, str]) -> tuple[str, str]:
-    """What the investment became, and what the same money became in the two benchmarks.
-
-    values and growth have the keys "strategy", "static" and "market"; names holds the short names.
-    """
-    grew = lambda value: "grew to" if value >= amount else "fell to"
-    first = (f"{euros(amount)} invested once at the end of {start} {grew(values['strategy'])} "
-             f"<b>{euros(values['strategy'])}</b> by {end} (compound growth {percent(growth['strategy'])} a year).")
-    second = (f"The same money {grew(values['static'])} {euros(values['static'])} in the {names['static']} "
-              f"({percent(growth['static'])}) and {grew(values['market'])} {euros(values['market'])} in "
-              f"{names['market']} ({percent(growth['market'])}).")
-    return first, second
-
-
 # --------------------------------------------------------------------------
 # What each measure means for an investor
 # --------------------------------------------------------------------------
@@ -286,32 +217,8 @@ def measure_notes(m: dict, rel: dict, benchmark_name: str, trough: str) -> dict:
 
 
 # --------------------------------------------------------------------------
-# Risk, plan and robustness
+# The savings plan
 # --------------------------------------------------------------------------
-
-def stress_sentence(crisis_gap: float | None, recovery_gap: float | None, n_crises: int, n_recoveries: int,
-                    benchmark_name: str) -> str:
-    """Average lead or lag against the benchmark in stress periods and in recoveries (gaps as decimals)."""
-    def lead(gap: float, ahead: str, behind: str, level: str) -> tuple[float, str]:
-        shown = round(100 * gap, 1) + 0.0
-        return shown, level if shown == 0 else f"{abs(shown):.1f} pp {ahead if shown > 0 else behind}"
-
-    parts, crisis, recovery = [], None, None
-    if crisis_gap is not None:
-        crisis, text = lead(crisis_gap, f"ahead of {benchmark_name}", f"behind {benchmark_name}",
-                            f"level with {benchmark_name}")
-        parts.append(f"In the {count(n_crises, 'stress period')} the strategy was on average {text}")
-    if recovery_gap is not None:
-        recovery, text = lead(recovery_gap, "ahead", "behind", "level")
-        parts.append(f"in the {count(n_recoveries, 'recovery', 'recoveries')} it was {text}")
-    if not parts:
-        return "No stress period lies inside this sample."
-    text = "; ".join(parts) + "."
-    text = text[0].upper() + text[1:]
-    if crisis is not None and recovery is not None and crisis > 0 > recovery:
-        text += " Falling behind in recoveries is the price of the protection."
-    return text
-
 
 def schedule_text(paid, start_age: float) -> str:
     """The monthly savings in words: '200 € a month from age 25, 300 € from 30, 400 € from 40, 500 € from 50.'"""
