@@ -634,16 +634,20 @@ def render_track_record():
               "dash" if key == "fund" else "") for key in lines]
     with st.container(key="main_legend"):
         st.html(legend_html(items))
+    # Without a filter no month is acted on, so the months with a falling trend are not marked either.
+    filtered = months != 0
     st.altair_chart(charts.growth_chart(lines, sim["equity_share"], y_format=".1~f", money=False, height=300,
                                         dashed=("fund",), labels=labels, x_domain=(lines.index[0], lines.index[-1]),
-                                        down=sim["trend_down"]), width="stretch")
+                                        down=sim["trend_down"] if filtered else None), width="stretch")
     st.html(f'<div class="sec-row strip-head"><h3>Equity share of the strategy <span class="where">lower panel'
-            f'</span></h3><span class="stat">average <b>{pct(trading["average_equity_share"], 0)}</b> · trend down in '
-            f'<b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · <b>{trading["trades"]}</b> '
-            f'trade{"" if trading["trades"] == 1 else "s"}'
+            f'</span></h3><span class="stat">average <b>{pct(trading["average_equity_share"], 0)}</b> · '
+            + (f'trend down in <b>{pct(trading["share_of_months_trend_down"], 0)}</b> of the months · '
+               if filtered else '') +
+            f'<b>{trading["trades"]}</b> trade{"" if trading["trades"] == 1 else "s"}'
             + (f' ({whole["trades"]} counted from {whole["start"]}, when the simulation starts)' if whole else '') +
-            '</span></div><div class="sec-sub strip-key"><span><i class="key down"></i>Months in which the trend '
-            'was down</span><span><i class="key share"></i>Equity share held; the rest is in the defensive part: '
+            '</span></div><div class="sec-sub strip-key">'
+            + ('<span><i class="key down"></i>Months in which the trend was down</span>' if filtered else '') +
+            '<span><i class="key share"></i>Equity share held; the rest is in the defensive part: '
             'Bund 10Y, euro government bonds 2Y and gold</span></div>')
 
     # ---------------------------------------------------------------- the six required measures

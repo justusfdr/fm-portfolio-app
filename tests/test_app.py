@@ -14,6 +14,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
+import charts
 import data
 import explain as ex
 import strategy
@@ -242,6 +243,18 @@ def test_every_filter_length_runs(months):
     page = open_page("Track record", filter=months)
     assert not page.exception
     assert f"What-if: {'No trend filter' if months == 0 else f'{months}-month filter'}" in text(page)
+
+
+def test_without_a_filter_no_month_is_marked_as_trend_down():
+    """The red bands mark the months in which the rule held less equity; without a filter there are none."""
+    def growth(page) -> str:
+        return str(next(spec for spec in chart_specs(page) if "Equity share held" in str(spec)))
+
+    fund, off = open_page("Track record"), open_page("Track record", filter=0)
+    assert charts.DOWN in growth(fund) and "Months in which the trend was down" in text(fund)
+    assert "trend down in" in text(fund)
+    assert charts.DOWN not in growth(off) and "trend was down" not in text(off) and "trend down in" not in text(off)
+    assert "Equity share held; the rest is in the defensive part" in text(off)
 
 
 def test_a_link_with_the_filter_switched_off_works():
