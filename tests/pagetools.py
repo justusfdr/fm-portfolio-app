@@ -60,11 +60,6 @@ def overview(page: AppTest) -> str:
     return plain(block(page, 'class="aims"') + " " + block(page, 'class="rule"'))
 
 
-def key_figures(page: AppTest) -> str:
-    """The HTML of the six key figures of the Track record tab."""
-    return block(page, 'class="kf-grid"')
-
-
 def small_cells(page: AppTest) -> dict[str, tuple[str, str]]:
     """The small figure cells of the open tab: label -> (value, note)."""
     pattern = r'<div class="kf-l">(.*?)</div><div class="kf-v small">(.*?)</div><div class="kf-r">(.*?)</div>'

@@ -17,7 +17,6 @@ from pagetools import block, chart_lines, open_page, plain, small_cells, table_u
 pytestmark = pytest.mark.usefixtures("offline")
 CHOSEN = "Gewählte Strategie (Filter, Basis 100 %)"
 MARKET = "Benchmark: 100 % MSCI World TR*"
-MIXES = ("Statisch 75/25", "Statisch 89/11")
 pct, num, eur = ex.percent, ex.number, ex.euros
 
 
@@ -38,14 +37,6 @@ def losses_from_the_high(returns: pd.Series) -> pd.Series:
     """Loss from the highest value so far, the starting value of 1 included."""
     wealth = np.concatenate([[1.0], np.cumprod(1 + returns.to_numpy())])
     return pd.Series(wealth[1:] / np.maximum.accumulate(wealth)[1:] - 1, index=returns.index)
-
-
-def longest_spell_below_a_high(returns: pd.Series) -> int:
-    longest = spell = 0
-    for loss in losses_from_the_high(returns):
-        spell = spell + 1 if loss < -1e-12 else 0
-        longest = max(longest, spell)
-    return longest
 
 
 def worst_twelve_months(returns: pd.Series) -> float:

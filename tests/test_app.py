@@ -4,7 +4,6 @@ The live sources are switched off, so the page uses the saved copy of the market
 and the tests need no network.
 """
 
-import io
 import os
 import re
 from pathlib import Path
@@ -20,7 +19,7 @@ import explain as ex
 import plan
 import strategy
 from pagetools import (APP, TABS, block, chart_lines, chart_specs, factsheet_download, group, hero, open_page, overview, plain, read_pdf,
-                       small_cells, tab_text, table_under, text, widget_keys)
+                       small_cells, tab_text, text, widget_keys)
 
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"

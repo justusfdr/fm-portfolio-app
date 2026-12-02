@@ -51,7 +51,6 @@ FOOTER_TOP = PAGE_H - 15.0
 BAND_H = 33.0                         # height of the navy band at the top of page 1
 FONT = "Helvetica"
 BASELINE = 0.316                      # baseline below the top of a line, in mm per point of font size
-PAGES = 2                             # the factsheet always has two pages
 EURO_GAP = 0.15                       # extra room after a euro sign, in font sizes (see _Document.width)
 
 DATA_SOURCES = ("MSCI World price index, gold future and EUR/USD from Yahoo Finance; Bund 10Y yield from FRED; "
