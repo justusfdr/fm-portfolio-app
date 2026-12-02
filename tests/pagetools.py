@@ -12,7 +12,7 @@ from pypdf import PdfReader
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).parent.parent / "app.py")
-TABS = ["Savings plan", "Documents"]
+TABS = ["Overview", "Savings plan", "Documents"]
 
 
 def open_page(tab: str | None = None, **settings) -> AppTest:
@@ -53,8 +53,8 @@ def hero(page: AppTest) -> str:
     return plain(block(page, 'class="hero-figs"'))
 
 
-def intro(page: AppTest) -> str:
-    """The text of the section under the dark band: what the fund aims for and how it works."""
+def overview(page: AppTest) -> str:
+    """The text of the Overview tab: what the fund aims for and how it works."""
     return plain(block(page, 'class="aims"') + " " + block(page, 'class="rule"'))
 
 

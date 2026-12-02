@@ -159,7 +159,8 @@ returns = data.building_block_returns(market["inputs"])
 bond_return = data.expected_bond_return(market["curve"])
 fund = backtest(returns, BASE)                  # the fund's rule: the hero, the intro, the factsheet
 saved_on = f"{market['saved_on']:%d %B %Y}"
-period_text = f"{MONTH_LABELS[0]} – {MONTH_LABELS[-1]}"
+period_text = f"{MONTH_LABELS[0]} to {MONTH_LABELS[-1]}"
+data_date = f"{market['saved_on'].day} {market['saved_on']:%b %Y}"        # of the copy the page's figures come from
 
 
 # ==========================================================================
@@ -292,15 +293,14 @@ def factsheet_pdf() -> bytes:
 
 fund_wealth = bt.growth_of_one(fund["series"])
 fund_m, fund_b = fund["metrics"]["strategy"], fund["metrics"][MARKET]
-hero_figures = [  # (label, strategy, comparison, accent?)
-    ("Largest loss in 20 years", pct(fund_m["Maximum drawdown"], 1),
-     f'MSCI World <b>{pct(fund_b["Maximum drawdown"], 1)}</b>', True),
-    ("Growth a year, compounded", pct(fund_m["Compound growth"]),
-     f'MSCI World <b>{pct(fund_b["Compound growth"])}</b>', False),
-    (f"One-off {eur(AMOUNT)} from end of {fund['run'].index[0] - pd.offsets.MonthEnd(1):%b %Y}",
-     eur(AMOUNT * fund_wealth["strategy"].iloc[-1]), f'MSCI World <b>{eur(AMOUNT * fund_wealth[MARKET].iloc[-1])}</b>',
-     False),
-    ("Ongoing costs a year", pct(fund["trading"]["ongoing_cost_per_year"]), "No extra fund fee", False),
+hero_figures = [  # (label, fund, MSCI World, caption, help text)
+    ("Return a year", pct(fund_m["Compound growth"], 1), pct(fund_b["Compound growth"], 1),
+     f"Average yearly growth, {period_text}", "Compound growth per year."),
+    ("Maximum drawdown", pct(fund_m["Maximum drawdown"], 1), pct(fund_b["Maximum drawdown"], 1),
+     "Biggest fall from a peak", ""),
+    ("Volatility", pct(fund_m["Volatility"], 1), pct(fund_b["Volatility"], 1), "How much the value swings", ""),
+    ("Ongoing costs", f'{pct(fund["trading"]["ongoing_cost_per_year"])}<small> a year</small>', "–",
+     "No extra fund fee", ""),
 ]
 with st.container(key="tour-hero"):
     with st.container(horizontal=True, key="hero_top", vertical_alignment="center", gap="small"):
@@ -310,96 +310,42 @@ with st.container(key="tour-hero"):
         st.download_button(
             "Factsheet (PDF)", icon=":material/picture_as_pdf:", key="factsheet_button", on_click="ignore",
             file_name="lifecycle-trend-factsheet.pdf", mime="application/pdf",
-            help="Two pages: the headline figures, the track record against MSCI World, the savings plan, "
-                 "the rule and the stress periods.", data=factsheet_pdf)
+            help="Two pages: the key figures, the track record against MSCI World, the savings plan and the rule.",
+            data=factsheet_pdf)
     st.html(f'<div class="hero"><img class="hero-bg" src="{charts.hero_line(fund_wealth["strategy"])}" alt="">'
-            f'<div class="eyebrow"><span>A fund for long-term savers</span><span>Backtest {period_text}</span>'
-            f'<span>{strategy.CURRENCY}</span></div>'
-            f'<h1>{escape(strategy.NAME)}</h1><p class="promise">{escape(strategy.TAGLINE)}.</p>'
+            '<div class="eyebrow"><span>A fund for long-term savers</span></div>'
+            f'<h1>{escape(strategy.NAME)}</h1><p class="promise">{escape(strategy.TAGLINE)}</p>'
             '<div class="hero-figs">' + "".join(
-                f'<div class="hfig"><div class="hfig-l">{escape(label)}</div>'
-                f'<div class="hfig-v{" accent" if accent else ""}">{value}</div>'
-                f'<div class="hfig-c">{versus}</div></div>'
-                for label, value, versus, accent in hero_figures) + "</div></div>")
+                f'<div class="hfig"><div class="hfig-l">{label}{tip(note) if note else ""}</div>'
+                f'<div class="hfig-v{" accent" if n == 0 else ""}">{value}</div>'
+                f'<div class="hfig-c">MSCI World <b>{versus}</b></div><div class="hfig-n">{escape(caption)}</div></div>'
+                for n, (label, value, versus, caption, note) in enumerate(hero_figures)) + "</div></div>")
+
 
 # ==========================================================================
-# What the fund is for and how it works: always visible, always the fund's rule
+# Overview: what the fund aims for and how it works
 # ==========================================================================
 
-def render_intro():
-    """Three aims in plain words, what the fund does not promise, the rule in four steps and the glide path."""
-    series, sim, trading = fund["series"], fund["run"], fund["trading"]
-    halves = bt.two_halves(series[["strategy", MARKET]], fund["rf"])
-    parts = ("First half", "Second half")
-    smaller = tuple(halves.loc[(h, "strategy"), "Maximum drawdown"] > halves.loc[(h, MARKET), "Maximum drawdown"]
-                    for h in parts)
-    growth_gaps = tuple(halves.loc[(h, "strategy"), "Compound growth"] - halves.loc[(h, MARKET), "Compound growth"]
-                        for h in parts)
-    recoveries = bt.stress_table(series, sim["equity_share"], strategy.RECOVERY_PERIODS)
-    recovery_gap = float((recoveries["strategy"] - recoveries[MARKET]).mean()) if len(recoveries) else None
-    at60, at65 = GLIDE[1][1], GLIDE[2][1]
-    aims = [
-        ("Build wealth for retirement",
-         "Your savings are invested mainly in global equities, the MSCI World, for the decades until you retire."),
-        ("Lose less in long downturns",
-         f"A trend filter halves the equity share while the market is in a longer downturn. Largest loss in the backtest: "
-         f"{pct(fund_m['Maximum drawdown'], 1)}, against {pct(fund_b['Maximum drawdown'], 1)} for MSCI World."),
-        ("Become steadier as retirement approaches",
-         f"From 50 the fund moves part of the money into bonds and gold, step by step: {at60:.0%} equities at 60, "
-         f"{at65:.0%} from 65."),
-    ]
+def render_overview():
+    """Three aims in plain words, the rule in four steps with its current signal, and the glide path."""
+    sim, trading = fund["run"], fund["trading"]
     st.html(heading("What the fund aims for", top=0, level=2)
-            + '<div class="aims">' + "".join(f'<div class="aim"><b>{title}</b><span>{escape(text)}</span></div>'
-                                             for title, text in aims) + "</div>"
-            + f'<div class="note limits">{escape(ex.limits_sentence(smaller, growth_gaps, recovery_gap, len(recoveries)))}'
-            "</div>")
-
-    defensive = bt.defensive_weights()
+            + '<div class="aims">' + "".join(f'<div class="aim"><b>{escape(title)}</b><span>{escape(text)}</span></div>'
+                                             for title, text in ex.aims(fund_m["Maximum drawdown"],
+                                                                        fund_b["Maximum drawdown"])) + "</div>")
     level = bt.equity_level(returns["equity"]).loc[:sim.index[-1]]
-    signal_down = bool(bt.trend_is_down(level, strategy.TREND_MONTHS, lag=0).iloc[-1])
-    next_month = sim.index[-1] + pd.offsets.MonthEnd(1)
+    trend_down = bool(bt.trend_is_down(level, RULE["months"], lag=0).iloc[-1])
     steps, picture = st.columns([3, 2], gap="large")
     with steps:
-        st.html(heading("How it works", "the fund decides at each month-end and does the trading for you", level=2)
-                + '<ol class="rule">'
-                f'<li><b>Mostly equities while retirement is far away.</b> 100% global equities up to age 50, '
-                f'{at60:.0%} at 60 and {at65:.0%} from 65, in a straight line in between.</li>'
-                f'<li><b>A trend filter for long downturns.</b> At the end of every month the fund compares the MSCI '
-                f'World with its average over the last {strategy.TREND_MONTHS} months. If the index is below that average, the '
-                'trend counts as down and the fund halves the equity share for the next month; once the index is '
-                'back above, the full share returns.</li>'
-                f'<li><b>A defensive part.</b> Whatever is not in equities is held {defensive["bund_10y"]:.0%} in '
-                f'10-year German government bonds, {defensive["euro_2y"]:.0%} in 2-year euro government bonds and '
-                f'{defensive["gold"]:.0%} in gold.</li>'
-                f'<li><b>The fund does the trading.</b> It buys or sells only when the equity share is more than '
-                f'{strategy.TOLERANCE_BAND * 100:.0f} percentage points away from its target, about '
-                f'{trading["trades_per_year"]:.1f} times a year in the backtest. You pay the ongoing costs of what it '
-                f'holds, about {trading["ongoing_cost_per_year"]:.2%} a year, and no extra fund fee; the backtest '
-                'assumes no trading cost.</li></ol>'
-                f'<div class="now">End of {sim.index[-1]:%B %Y}: the MSCI World is <b>'
-                f'{"below" if signal_down else "above"}</b> its {strategy.TREND_MONTHS}-month average, so in {next_month:%B} '
-                f'the fund holds {"half the" if signal_down else "the full"} equity share '
-                f'(<b>{BASE * (strategy.RISK_OFF_FACTOR if signal_down else 1.0):.0%}</b> equities for a saver up '
-                f'to {GLIDE[0][0]}).</div>')
+        st.html(heading("How it works", level=2) + '<ol class="rule">' + "".join(
+                    f'<li><b>{escape(name)}</b><span>{escape(text)}</span></li>' for name, text in ex.rule_steps())
+                + f'</ol><div class="note">{escape(ex.trading_line(trading["trades_per_year"]))}</div>'
+                f'<div class="now">{escape(ex.signal_line(sim.index[-1], trend_down))}</div>')
     with picture:
         st.html(heading("Equity share by age", "the band shows what the trend filter can cut", level=2)
                 + legend_html([(charts.STRATEGY, "While the trend is up", ""),
                                (charts.STRATEGY, "While the trend is down", "dash")]))
         st.altair_chart(charts.glide_chart(GLIDE, strategy.RISK_OFF_FACTOR, height=250), width="stretch")
-
-
-with st.container(key="intro"):
-    render_intro()
-
-if market["status"] == "unreachable":
-    st.info(f"A data source could not be reached, so the copy of the market data saved on {saved_on} is shown. "
-            "The live sources are tried again within 15 minutes.", icon=":material/cloud_off:")
-elif market["status"] == "revised":
-    what = ([f"up to {market['difference'] * 100:.3f} percentage points in one monthly return"]
-            if market["difference"] else []) + (["another 30-year rate of the ECB curve"]
-                                                 if market["curve_changed"] else [])
-    st.info(f"A data source now delivers other values than on {saved_on} ({' and '.join(what)}). The page uses "
-            "the copy saved on that day, so its figures stay those of the prospectus.", icon=":material/info:")
 
 
 # ==========================================================================
@@ -576,16 +522,13 @@ def render_documents():
 # Tabs: one function per tab (only the open tab is calculated)
 # ==========================================================================
 
-TABS = {"Savings plan": render_plan, "Documents": render_documents}
-PANELS = {"Savings plan": "panel-plan", "Documents": "panel-documents"}
+TABS = {"Overview": render_overview, "Savings plan": render_plan, "Documents": render_documents}
 with st.container(key="tour-nav"):
     for name, tab, render in zip(TABS, st.tabs(list(TABS), key="tab", on_change="rerun", bind=BIND), TABS.values()):
         with tab:
             if tab.open:
-                with st.container(key=PANELS[name]):
+                with st.container(key=f"panel-{name.lower().replace(' ', '-')}"):
                     render()
 
-st.html(f'<div class="foot">Backtest on historical data, net of ongoing costs and before taxes; the savings plan '
-        f'too. Past performance does not predict future returns. This page is a university project, not '
-        f'investment advice.'
-        + (f' · {escape(strategy.GROUP_NAME)}' if strategy.GROUP_NAME else '') + f' · {escape(strategy.COURSE)}</div>')
+st.html(f'<div class="foot"><p>{escape(ex.disclaimer(strategy.FIRST_MONTH, strategy.LAST_MONTH))}</p>'
+        f'<p class="foot-small">Market data as of {data_date}</p></div>')

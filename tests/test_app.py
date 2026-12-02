@@ -19,7 +19,7 @@ import data
 import explain as ex
 import plan
 import strategy
-from pagetools import (APP, TABS, block, chart_specs, factsheet_download, group, hero, intro, open_page, plain, read_pdf,
+from pagetools import (APP, TABS, block, chart_specs, factsheet_download, group, hero, open_page, overview, plain, read_pdf,
                        small_cells, tab_text, table_under, text, widget_keys)
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -36,20 +36,49 @@ def test_every_tab_runs_without_an_error(tab):
     assert [t.label for t in page.tabs] == TABS
 
 
+def test_the_page_opens_on_the_overview():
+    page = open_page()
+    assert "What the fund aims for" in plain(text(page))
+    assert page.get("vega_lite_chart") and widget_keys(page) == set()
+
+
 def test_only_the_savings_plan_can_be_changed():
     """No trading cost, life stage or benchmark to choose: only the plan's inputs."""
     plan_inputs = {"p_plan", "p_age", "p_saved", "p_retire", "p_kind", "p_until"}
-    assert widget_keys(open_page()) == plan_inputs
+    assert widget_keys(open_page("Overview")) == set()
+    assert widget_keys(open_page("Savings plan")) == plan_inputs
     assert widget_keys(open_page("Savings plan", p_plan="Own amount")) == plan_inputs | {"p_amount"}
     assert widget_keys(open_page("Documents")) == set()
     whole = plain(text(open_page()))
     for gone in ("life stage", "Life stage", "Change an assumption", "Your scenario", "Prospectus settings",
-                 "Trading cost, bps", "Compare with"):
+                 "Trading cost, bps", "Compare with", "What-if"):
         assert gone not in whole, gone
 
 
-def test_saved_copy_is_used_and_announced_when_the_sources_fail():
-    assert any("could not be reached" in note.value for note in open_page().info)
+@pytest.mark.parametrize("address", [
+    {"tab": "Track record"}, {"tab": "Method & data"}, {"tab": "Nonsense"},
+    {"tab": "Savings plan", "p_plan": "Own plan", "p_first": "200", "p_step": "50", "p_every": "5"},
+    {"tab": "Track record", "filter": "6"}, {"filter": "Off"}])
+def test_old_addresses_open_the_overview_or_the_defaults(address):
+    page = AppTest.from_file(APP, default_timeout=120)
+    for key, value in address.items():
+        page.query_params[key] = value
+    page.run()
+    assert not page.exception
+    assert [t.label for t in page.tabs] == TABS
+    if address.get("tab") == "Savings plan":
+        assert page.selectbox(key="p_plan").value == strategy.PLAN
+        assert small_cells(page)["Typical"][0] == "329,000 €"
+    else:
+        assert "What the fund aims for" in plain(text(page))
+
+
+def test_the_page_says_nothing_about_its_data_sources_apart_from_the_footer_line():
+    for tab in TABS:
+        page = open_page(tab)
+        assert not page.info and not page.warning and not page.error, tab
+        assert "could not be reached" not in text(page) and "saved in the repository" not in text(page)
+        assert plain(block(page, 'class="foot"')).endswith("Market data as of 27 Nov 2026")
 
 
 @pytest.fixture
@@ -66,16 +95,18 @@ def live(monkeypatch, curve, ecb_file):
     return switch_on
 
 
-def test_live_data_is_used_without_a_notice(live):
+def test_live_data_that_equals_the_saved_copy_changes_nothing(live):
+    offline = hero(open_page())
     live(data.load_snapshot()[0])
     for tab in TABS:
         st.cache_data.clear()
         page = open_page(tab)
         assert not page.exception and not page.info, tab
+    assert hero(page) == offline
 
 
 def test_revised_source_data_does_not_move_the_figures(live):
-    """If a source changes its history, the page stays on the saved copy and says so."""
+    """If a source changes its history, the page stays on the saved copy."""
     inputs, _ = data.load_snapshot()
     revised = inputs.copy()
     revised.loc["2015-03-31", "gold_usd"] *= 1.02
@@ -83,63 +114,93 @@ def test_revised_source_data_does_not_move_the_figures(live):
     st.cache_data.clear()
     live(revised)
     page = open_page()
-    assert any("now delivers other values" in note.value and "percentage points in one monthly return)" in note.value
-               for note in page.info)
-    assert hero(page) == offline
+    assert not page.info and hero(page) == offline
 
 
-def test_a_changed_curve_also_keeps_the_page_on_the_saved_copy(live, monkeypatch, curve, ecb_file):
+def test_a_changed_curve_keeps_the_savings_plan_on_the_saved_copy(live, monkeypatch, curve, ecb_file):
+    offline = small_cells(open_page("Savings plan"))
+    st.cache_data.clear()
     live(data.load_snapshot()[0])
     other_rate = ecb_file("30Y", {curve["date"]: curve["spot_30y_percent"] + 0.05})
     monkeypatch.setattr(data, "_get", lambda url, **params: other_rate)
     page = open_page("Savings plan")
-    assert any("(another 30-year rate of the ECB curve)" in note.value for note in page.info)
+    assert not page.info and small_cells(page) == offline
 
 
 def test_a_failed_download_is_remembered_until_it_is_tried_again(live):
-    assert any("could not be reached" in note.value for note in open_page().info)       # sources off
+    offline = hero(open_page())                                                         # sources off
     live(data.load_snapshot()[0])
-    assert any("could not be reached" in note.value for note in open_page().info)       # the failure is remembered
+    assert hero(open_page()) == offline                                                 # the failure is remembered
     st.cache_data.clear()                                                               # as after 15 minutes
-    assert not open_page().info
+    assert hero(open_page()) == offline
 
 
-# ------------------------------------------------------------------ the top of the page: the fund's rule
+# ------------------------------------------------------------------ the header: four figures of the fund
 
-def test_the_hero_leads_with_the_smaller_losses_and_shows_the_notebooks_figures(tables):
-    own, market = tables["measures"][STRATEGY], tables["measures"][MARKET]
-    band = hero(open_page())
-    assert band.index("Largest loss in 20 years") < band.index("Growth a year, compounded")
-    for part in (f"Largest loss in 20 years {ex.percent(own['MaxDD'], 1)} MSCI World {ex.percent(market['MaxDD'], 1)}",
-                 f"Growth a year, compounded {ex.percent(own['CAGR'])} MSCI World {ex.percent(market['CAGR'])}",
-                 "One-off 10,000 € from end of Sep 2006 63,034 € MSCI World 57,425 €",
-                 f"Ongoing costs a year {ex.percent(tables['ongoing_costs']['Strategie'])} No extra fund fee"):
-        assert part in band, part
-    whole = plain(text(open_page()))
-    assert strategy.TAGLINE in whole and "A fund for long-term savers" in whole
-
-
-def test_the_top_of_the_page_says_what_the_fund_aims_for_and_how_its_rule_works(tables):
+def test_the_header_shows_the_four_figures_against_msci_world(tables):
     own, market = tables["measures"][STRATEGY], tables["measures"][MARKET]
     page = open_page()
-    top = intro(page)
-    for aim in ("Build wealth for retirement", "Lose less in long downturns", "Become steadier as retirement approaches"):
-        assert aim in top, aim
-    assert f"{ex.percent(own['MaxDD'], 1)}, against {ex.percent(market['MaxDD'], 1)} for MSCI World" in top
-    steps = re.findall(r"<li>(.*?)</li>", next(e.value for e in page.get("html") if 'class="rule"' in e.value))
-    assert len(steps) == 4
-    assert "100% global equities up to age 50, 90% at 60 and 80% from 65" in plain(steps[0])
-    assert "halves the equity share for the next month" in plain(steps[1])
-    assert "50% in 10-year German government bonds, 40% in 2-year euro government bonds and 10% in gold" in plain(steps[2])
-    assert plain(steps[3]).startswith("The fund does the trading.")
-    assert "about 0.18% a year, and no extra fund fee; the backtest assumes no trading cost" in plain(steps[3])
+    band = hero(page)
+    for part in (f"Return a year i {ex.percent(own['CAGR'], 1)} MSCI World {ex.percent(market['CAGR'], 1)} "
+                 "Average yearly growth, Oct 2006 to Oct 2026",
+                 f"Maximum drawdown {ex.percent(own['MaxDD'], 1)} MSCI World {ex.percent(market['MaxDD'], 1)} "
+                 "Biggest fall from a peak",
+                 f"Volatility {ex.percent(own['Vola p.a.'], 1)} MSCI World 13.6% How much the value swings",
+                 f"Ongoing costs {ex.percent(tables['ongoing_costs']['Strategie'])} a year MSCI World – "
+                 "No extra fund fee"):
+        assert part in band, part
+    assert [band.index(label) for label in ("Return a year", "Maximum drawdown", "Volatility", "Ongoing costs")] \
+        == sorted(band.index(label) for label in ("Return a year", "Maximum drawdown", "Volatility", "Ongoing costs"))
+    assert "9.6% MSCI World 9.1%" in band and "−25.1% MSCI World −49.1%" in band and "10.7% MSCI World 13.6%" in band
+    assert 'data-tip="Compound growth per year."' in block(page, 'class="hero-figs"')
     whole = plain(text(page))
-    # what the fund does not promise, from the engine's figures
-    assert "No guarantee: the fund can lose money" in whole
-    assert "losses were smaller than those of MSCI World in both halves of the period" in whole
-    assert "Its lead in return did not hold" in whole and "It lags in sharp recoveries" in whole
-    assert ("End of October 2026: the MSCI World is above its 10-month average, so in November the fund holds the "
-            "full equity share (100% equities for a saver up to 50).") in re.sub(r"<[^>]+>", "", text(page))
+    assert strategy.TAGLINE in whole and "A fund for long-term savers" in whole
+    assert "One-off" not in band
+
+
+def test_the_header_is_on_every_tab_and_so_is_the_footer():
+    first = hero(open_page())
+    for tab in TABS:
+        page = open_page(tab)
+        assert hero(page) == first
+        assert page.get("download_button")[0].proto.label == "Factsheet (PDF)"
+        assert ex.disclaimer("2006-10", "2026-10") in plain(block(page, 'class="foot"'))
+
+
+# ------------------------------------------------------------------ Overview
+
+def test_the_overview_says_what_the_fund_aims_for_and_how_it_works(tables):
+    own, market = tables["measures"][STRATEGY], tables["measures"][MARKET]
+    page = open_page("Overview")
+    top = overview(page)
+    for title, text_ in ex.aims(own["MaxDD"], market["MaxDD"]):
+        assert f"{title} {text_}" in top
+    assert (f"In the backtest, that held the worst fall to {ex.percent(own['MaxDD'], 1)} instead of "
+            f"{ex.percent(market['MaxDD'], 1)} for MSCI World.") in top
+    steps = re.findall(r"<li><b>(.*?)</b><span>(.*?)</span></li>", block(page, 'class="rule"'))
+    assert [name for name, _ in steps] == ["Core holding", "Trend filter", "Defensive part", "Glide path"]
+    assert [text_ for _, text_ in steps] == [text_ for _, text_ in ex.rule_steps()]
+    whole = plain(text(page))
+    assert ("The fund trades only when the mix drifts more than 5 percentage points from its target, about "
+            "1.5 times a year.") in whole                         # 31 trades in 241 months
+    assert "Market trend at the end of October 2026: up. The fund holds its full equity share." in whole
+
+
+def test_the_overview_follows_the_trend_signal(monkeypatch):
+    import backtest as bt
+
+    original = bt.trend_is_down          # the rule itself keeps its signal; only the reading of today's signal changes
+    monkeypatch.setattr(bt, "trend_is_down", lambda *args, **kwargs: pd.Series([True]) if kwargs.get("lag") == 0
+                        else original(*args, **kwargs))
+    assert ("Market trend at the end of October 2026: down. The fund holds half its equity share."
+            in plain(text(open_page("Overview"))))
+
+
+def test_the_overview_draws_the_equity_share_by_age():
+    page = open_page("Overview")
+    (spec,) = chart_specs(page)
+    assert "Equity share" in str(spec) and "Trend down" in str(spec)
+    assert "While the trend is up" in plain(block(page, 'class="legend"'))
 
 
 def test_no_text_says_that_the_client_checks_the_signal_or_trades():

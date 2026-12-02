@@ -38,7 +38,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 
 /* ================================================================ the navy band at the top */
 .st-key-tour-hero {
-  position: relative; color: #fff; padding: 14px 0 76px;
+  position: relative; color: #fff; padding: 14px 0 56px;
   border-image: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-800) 72%, #223A6B 100%) fill 0 // 140px 100vmax 0;
 }
 .st-key-hero_top { align-items: center; min-height: 52px; }
@@ -53,38 +53,39 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .st-key-factsheet_button button:focus-visible { outline: 2px solid #B9C2FF; outline-offset: 2px; }
 .st-key-factsheet_button button p { font-size: 13.5px; font-weight: 600; }
 
-.hero { position: relative; padding-top: 26px; }
+.hero { position: relative; padding-top: 18px; }
 .hero-bg { position: absolute; right: -12px; top: 0; width: 62%; height: 76%; opacity: .55; pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%); mask-image: linear-gradient(90deg, transparent 0%, #000 45%); }
 .hero .eyebrow { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0;
   font-size: 13px; color: rgba(255, 255, 255, .62); }
 .hero .eyebrow span + span::before { content: "·"; margin: 0 9px; color: rgba(255, 255, 255, .35); }
-.hero h1 { position: relative; color: #fff; font-size: 54px; line-height: 1.04; font-weight: 800; letter-spacing: -.035em;
-  margin: 16px 0 14px; padding: 0; max-width: 760px; }
+.hero h1 { position: relative; color: #fff; font-size: 46px; line-height: 1.05; font-weight: 800; letter-spacing: -.035em;
+  margin: 12px 0 10px; padding: 0; max-width: 760px; }
 .hero .promise { position: relative; font-size: 17px; line-height: 1.55; color: rgba(255, 255, 255, .76); margin: 0;
   max-width: 620px; }
-.hero-figs { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 36px;
+.hero-figs { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 24px;
   border-top: 1px solid rgba(255, 255, 255, .12); }
-.hfig { padding: 20px 20px 0 0; min-width: 0; }
+.hfig { padding: 16px 20px 0 0; min-width: 0; }
 .hfig + .hfig { padding-left: 22px; border-left: 1px solid rgba(255, 255, 255, .10); }
-.hfig-l { font-size: 13px; color: rgba(255, 255, 255, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hfig-v { font-size: 38px; line-height: 1.12; font-weight: 700; letter-spacing: -.03em; margin: 6px 0 4px; color: #fff;
+.hfig-l { font-size: 13px; color: rgba(255, 255, 255, .6); }
+.hfig .tip { color: rgba(255, 255, 255, .6); }
+.hfig .tip:hover, .hfig .tip:focus { color: #fff; }
+.hfig-v { font-size: 34px; line-height: 1.12; font-weight: 700; letter-spacing: -.03em; margin: 6px 0 4px; color: #fff;
   white-space: nowrap; }
 .hfig-v.accent { background: linear-gradient(120deg, #FFFFFF 10%, #B9C2FF 100%); -webkit-background-clip: text;
   background-clip: text; color: transparent; }
 .hfig-c { font-size: 13px; color: rgba(255, 255, 255, .55); }
 .hfig-c b { color: rgba(255, 255, 255, .88); font-weight: 600; }
+.hfig-v small { font-size: 15px; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, .7); }
+.hfig-n { font-size: 12px; line-height: 16px; color: rgba(255, 255, 255, .45); margin-top: 6px; }
 
 [data-testid="stAlert"] { border-radius: var(--r-sm); }
 
 /* ================================================================ what the fund aims for and how it works */
-.st-key-intro { position: relative; z-index: 2; margin-top: -52px; padding: 22px 24px 18px; background: var(--card);
-  border-radius: var(--r); box-shadow: var(--sh-lg); border: 1px solid rgba(231, 233, 240, .8); }
 .aims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .aim { padding: 12px 14px; border-radius: var(--r-sm); background: var(--bg); font-size: 13.5px; line-height: 20px;
   color: var(--ink-2); }
 .aim b { display: block; margin-bottom: 3px; font-size: 14px; color: var(--ink); font-weight: 700; }
-.note.limits { margin-top: 8px; }
 
 /* ================================================================ the what-if of the trend filter, its badge and reset */
 .st-key-whatif { align-items: flex-end; flex-wrap: wrap; gap: 8px 18px; padding-bottom: 18px; margin-bottom: 4px;
@@ -206,7 +207,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 @container (max-width: 700px) { .kf-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kf-v.small { font-size: 22px; } }
 
 /* ================================================================ tabs: a pill bar, the open tab in a card */
-.st-key-tour-nav { margin-top: 10px; }
+.st-key-tour-nav { position: relative; z-index: 2; margin-top: -30px; }
 .st-key-tour-nav [data-testid="stTabs"] [role="tablist"] {
   display: flex; gap: 4px; width: fit-content; max-width: 100%; box-sizing: border-box; padding: 5px; border-radius: 999px;
   background: #fff; box-shadow: var(--sh); border: 1px solid rgba(231, 233, 240, .8);
@@ -256,7 +257,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .rule li::before { content: counter(step); position: absolute; left: 0; top: 9px; width: 32px; height: 32px;
   border-radius: 11px; background: var(--acc-50); color: var(--acc-6); font-size: 14px; font-weight: 800;
   display: flex; align-items: center; justify-content: center; }
-.rule li b { color: var(--ink); font-weight: 700; }
+.rule li b { display: block; color: var(--ink); font-weight: 700; }
 .now { margin-top: 14px; padding: 12px 14px; background: var(--acc-50); border-radius: var(--r-sm); font-size: 13.5px;
   line-height: 20px; color: var(--ink-2); }
 .now b { color: var(--acc-6); font-weight: 700; }
@@ -291,6 +292,8 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 
 /* ================================================================ footer and chart tooltip */
 .foot { margin-top: 30px; padding: 0 12px; text-align: center; font-size: 12.5px; line-height: 19px; color: var(--ink-3); }
+.foot p { margin: 0 0 6px; }
+.foot .foot-small { font-size: 11.5px; color: var(--ink-4); }
 #vg-tooltip-element { background: rgba(14, 21, 37, .94); color: #fff; border: 0; border-radius: 12px; padding: 9px 12px;
   font-family: inherit; font-size: 12.5px; box-shadow: 0 10px 30px -8px rgba(14, 21, 37, .5); }
 #vg-tooltip-element table tr td.key { color: #C9CFDB; font-weight: 500; }
@@ -313,7 +316,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 /* ================================================================ phones */
 @media (max-width: 760px) {
   [data-testid="stMainBlockContainer"] { padding: 0 14px 32px; }
-  .st-key-tour-hero { padding: 8px 0 64px; }
+  .st-key-tour-hero { padding: 8px 0 48px; }
   .brand-s { display: none; }
   .st-key-factsheet_button button { min-height: 34px; padding: 0 12px; }
   .hero { padding-top: 16px; }
@@ -330,7 +333,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   .hfig-l { white-space: normal; }
   .hero-bg { width: 100%; height: 34%; top: 26%; opacity: .22; }
 
-  .st-key-intro { margin-top: -44px; padding: 16px; border-radius: 18px; }
+  .st-key-tour-nav { margin-top: -24px; }
   .aims { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 
 

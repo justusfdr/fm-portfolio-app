@@ -175,16 +175,16 @@ def test_printable_text_keeps_the_euro_and_prints_the_minus_as_an_en_dash():
 # ------------------------------------------------------------------ the page's download
 
 @pytest.mark.usefixtures("offline")
-def test_the_download_has_the_pages_figures_and_ignores_the_what_if(monkeypatch):
+def test_the_download_has_the_pages_figures(monkeypatch):
     downloads = factsheet_download(monkeypatch)
-    page = open_page("Track record", filter=6)                 # a what-if is open: the factsheet stays on the rule
+    page = open_page("Overview")
     assert not page.exception
     pages, content = read(downloads["factsheet"]())
     assert pages == 2
-    for figure in ("Largest loss in 20 years −25.1% MSCI World −49.1%", "Growth a year, compounded 9.60% MSCI World 9.09%"):
+    for figure in ("Maximum drawdown −25.1% MSCI World −49.1%", "Return a year i 9.6% MSCI World 9.1%"):
         assert figure in hero(page), figure
     assert "Maximum drawdown –25.1% MSCI World –49.1%" in content and "Return a year 9.6% MSCI World 9.1%" in content
-    assert "Average return p.a. 9.77%" in content and "6-month" not in content
+    assert "Average return p.a. 9.77%" in content
     assert f"Savings plan: {strategy.PLAN}".upper() in content                  # the plan of the prospectus
     assert "The fund 184,728 € 329,139 € 611,704 €" in content
 
