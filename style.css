@@ -267,6 +267,18 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .st-key-plan_inputs { background: var(--bg); border: 0 !important; border-radius: 16px; padding: 18px 20px; }
 [data-testid="stTabs"] [role="tabpanel"] h4 { font-size: 16px; font-weight: 700; }
 
+/* fund data: key facts, the table of characteristics, the performance controls */
+.facts { margin-top: 8px; }
+.fact { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 11px 0;
+  border-bottom: 1px solid var(--line-2); font-size: 14px; line-height: 20px; }
+.fact span { flex: none; color: var(--ink-3); }
+.fact b { font-weight: 600; color: var(--ink); text-align: right; }
+.tbl.chars td.r, .tbl.chars th.r { width: 15%; }
+.tbl.chars .tw { display: block; white-space: normal; margin-top: 2px; }
+.st-key-perf_controls { flex-wrap: wrap; row-gap: 8px; margin: 8px 0 4px; }
+.hint { color: var(--neg); margin: 6px 0 0; }
+.legend b { margin-left: 6px; }
+
 /* the pension line of the savings plan, and the small "i" that explains a figure */
 .st-key-pension { flex-wrap: wrap; row-gap: 4px; margin-top: 20px; padding: 14px 18px; background: var(--acc-50);
   border-radius: var(--r-sm); }
@@ -347,6 +359,13 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   .st-key-tour-nav [data-testid="stTab"] p { font-size: 13px; }
   .verdict { font-size: 17px; line-height: 24px; }
   .detail { font-size: 13.5px; }
-  .tbl { font-size: 13px; } .tbl th + th, .tbl td + td { padding-left: 10px; } .tbl .wim { display: none; }
+  .tbl { font-size: 13px; }
+  .tbl.chars thead { display: none; }
+  .tbl.chars tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+  .tbl.chars td { display: block; padding: 0 !important; border: 0; width: auto !important; text-align: left; white-space: normal; }
+  .tbl.chars td:first-child { grid-column: 1 / -1; font-weight: 700; }
+  .tbl.chars td.r::before { content: attr(data-label); display: block; font-size: 11px; color: var(--ink-3); font-weight: 600; }
+  .tbl.chars td:last-child { grid-column: 1 / -1; color: var(--ink-3); font-size: 12.5px; line-height: 18px; }
+  .fact { gap: 14px; }
     .plan-text { font-size: 14px; line-height: 21px; }
 }

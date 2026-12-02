@@ -179,27 +179,17 @@ def eur(x: float) -> str:
     return ex.euros(x)
 
 
-def table(header: list[str], rows: list[list[str]], right_from: int = 1, row_classes=None,
-          text_last: bool = False, css: str = "") -> str:
-    """HTML table in the factsheet style. Cells are HTML built in this file.
+def table(header: list[str], rows: list[list[str]], css: str = "") -> str:
+    """HTML table in the factsheet style: the first column is text, the numbers are right-aligned, the last is text.
 
-    Columns from `right_from` on hold numbers and are right-aligned; with
-    text_last=True the last column holds text and stays left-aligned.
+    Cells are HTML built in this file. Every cell carries its column's name, which a narrow screen shows.
     """
-    def align(i: int) -> str:
-        last_is_text = text_last and i == len(header) - 1
-        return "r" if i >= right_from and not last_is_text else ""
-
+    last = len(header) - 1
+    align = lambda i: "r" if 0 < i < last else ""
     head = "".join(f'<th class="{align(i)}">{h}</th>' for i, h in enumerate(header))
-    body = ""
-    for n, row in enumerate(rows):
-        cls = f' class="{row_classes[n]}"' if row_classes and row_classes[n] else ""
-        if len(row) == 1:                              # a row that spans the table: a group heading
-            body += f'<tr{cls}><td colspan="{len(header)}">{row[0]}</td></tr>'
-            continue
-        body += f"<tr{cls}>" + "".join(f'<td class="{align(i)}">{c}</td>' for i, c in enumerate(row)) + "</tr>"
-    return (f'<div class="tbl-wrap"><table class="tbl {css}"><thead><tr>{head}</tr></thead>'
-            f'<tbody>{body}</tbody></table></div>')
+    body = "".join("<tr>" + "".join(f'<td class="{align(i)}" data-label="{header[i]}">{c}</td>'
+                                    for i, c in enumerate(row)) + "</tr>" for row in rows)
+    return f'<div class="tbl-wrap"><table class="tbl {css}"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
 def legend_html(items: list[tuple[str, str, str]]) -> str:
@@ -430,6 +420,102 @@ def render_plan():
 
 
 # ==========================================================================
+# Fund data: key facts, characteristics and performance
+# ==========================================================================
+
+FIRST_PERIOD, LAST_PERIOD = pd.Period(strategy.FIRST_MONTH, "M"), pd.Period(strategy.LAST_MONTH, "M")
+MONTH_NAMES = [f"{month:%b}" for month in pd.period_range("2000-01", periods=12, freq="M")]
+YEARS = list(range(FIRST_PERIOD.year, LAST_PERIOD.year + 1))
+VIEWS = ["Value", "Biggest falls"]
+
+
+def risk_class_text() -> str:
+    """The risk class from the volatility of the backtest, and the class of a saver from about 60 (a lower equity share)."""
+    first = bt.risk_class(fund_m["Volatility"])
+    at_60 = bt.risk_class(backtest(returns, GLIDE[1][1])["metrics"]["strategy"]["Volatility"])
+    return f"{first} of 7" if at_60 == first else f"{first} of 7, {at_60} from about age {GLIDE[1][0]:.0f}"
+
+
+def key_facts() -> str:
+    cost = pct(fund["trading"]["ongoing_cost_per_year"])
+    rows = [
+        ("Asset class", "Multi-asset, equity-led"),
+        ("Invests in", f"MSCI World ETF ({strategy.EQUITY_ETF_ISIN}), German and euro government bonds, "
+                       "physical gold"),
+        ("Benchmark / comparison", "MSCI World (in euro)"),
+        ("Currency", "Euro (equity share not currency-hedged)"),
+        ("Risk class", escape(risk_class_text()) + tip("Approximation of the EU risk indicator from 20 years of "
+                                                       "monthly returns.").replace('class="tip"', 'class="tip end"')),
+        ("Ongoing costs", f"{cost} a year, no extra fund fee"),
+        ("Distributions", "None, returns stay in the fund"),
+        ("Target group", "Savers from their mid-twenties, in Germany"),
+        ("Backtest period", period_text),
+    ]
+    return '<div class="facts">' + "".join(
+        f'<div class="fact"><span>{name}</span><b>{value if name == "Risk class" else escape(value)}</b></div>'
+        for name, value in rows) + "</div>"
+
+
+def characteristics() -> str:
+    rel = fund["relative"][MARKET]["strategy"]
+    m, b = fund_m, fund_b
+    rows = [
+        ["Return a year", pct(m["Compound growth"], 1), pct(b["Compound growth"], 1), "average yearly growth"],
+        ["Maximum drawdown", pct(m["Maximum drawdown"], 1), pct(b["Maximum drawdown"], 1),
+         "biggest fall from a peak"],
+        ["Volatility", pct(m["Volatility"], 1), pct(b["Volatility"], 1), "how much it swings"],
+        ["Sharpe ratio", num(m["Sharpe ratio"]), num(b["Sharpe ratio"]), "return for each unit of risk"],
+        ["Beta", num(rel["Beta"]), "1.00", f"moves {num(rel['Beta'])} for every 1 of the market"],
+        ["Alpha a year", pct(rel["Alpha"], 1, sign=True), "–",
+         'return beyond what the lower market exposure explains<span class="tw">Historical, measured against '
+         'MSCI World. Not a promise.</span>'],
+        ["Worst 12 months", pct(m["Worst 12 months"], 0), pct(b["Worst 12 months"], 0),
+         "the worst 12 months in a row"],
+    ]
+    return table(["", "Fund", "MSCI World", "Explanation"], rows, css="chars")
+
+
+def render_performance():
+    """The fund and MSCI World set to 100, for a period of the visitor's choice, as value or as falls from the peak."""
+    with st.container(horizontal=True, key="perf_controls", vertical_alignment="bottom", gap="small"):
+        first_month = st.selectbox("Start month", MONTH_NAMES, FIRST_PERIOD.month - 1, key="perf_from_month", width=110)
+        first_year = st.selectbox("Start year", YEARS, 0, key="perf_from_year", width=100)
+        last_month = st.selectbox("End month", MONTH_NAMES, LAST_PERIOD.month - 1, key="perf_to_month", width=110)
+        last_year = st.selectbox("End year", YEARS, len(YEARS) - 1, key="perf_to_year", width=100)
+        view = st.segmented_control("View", VIEWS, default=VIEWS[0], required=True, key="perf_view",
+                                    label_visibility="collapsed", width="content")
+    first = pd.Period(year=first_year, month=MONTH_NAMES.index(first_month) + 1, freq="M")
+    last = pd.Period(year=last_year, month=MONTH_NAMES.index(last_month) + 1, freq="M")
+    if first < FIRST_PERIOD or last > LAST_PERIOD or (last - first).n < 12:
+        st.html(f'<div class="note hint">Choose a start and an end at least 12 months apart, between '
+                f'{period_text.replace(" to ", " and ")}. The whole period is shown.</div>')
+        first, last = FIRST_PERIOD, LAST_PERIOD
+    window = bt.window(fund["series"][["strategy", MARKET]], str(first), str(last))
+    labels = {"strategy": "Fund", MARKET: "MSCI World"}
+    if view == VIEWS[0]:
+        lines = bt.growth_of_one(window) * 100
+        ends = {key: f"{lines[key].iloc[-1]:.0f}" for key in lines}
+        chart = charts.line_chart(lines, y_format=".0f", height=300, zero_based=False, area=True, labels=labels,
+                                  tooltip_format=".1f")
+    else:
+        lines = bt.drawdown(window)
+        ends = {key: pct(lines[key].min(), 1) for key in lines}
+        chart = charts.line_chart(lines, y_format=".0%", height=300, zero_based=False, area=True, area_base=0.0,
+                                  end_points=False, labels=labels, tooltip_format=".1%")
+    st.html(legend_html([(charts.SERIES_COLORS[key], f"{labels[key]}<b>{ends[key]}</b>", "") for key in lines]))
+    st.altair_chart(chart, width="stretch")
+    st.html('<div class="note">Past performance does not guarantee future results. Backtest, after ongoing costs, '
+            'before taxes.</div>')
+
+
+def render_fund_data():
+    st.html(heading("Key facts", level=2, top=0) + key_facts())
+    st.html(heading("Fund characteristics", f"{period_text}, after ongoing costs", level=2, top=30) + characteristics())
+    st.html(heading("Performance", "both set to 100 at the start", level=2, top=30))
+    render_performance()
+
+
+# ==========================================================================
 # Documents
 # ==========================================================================
 
@@ -522,7 +608,8 @@ def render_documents():
 # Tabs: one function per tab (only the open tab is calculated)
 # ==========================================================================
 
-TABS = {"Overview": render_overview, "Savings plan": render_plan, "Documents": render_documents}
+TABS = {"Overview": render_overview, "Savings plan": render_plan, "Fund data": render_fund_data,
+        "Documents": render_documents}
 with st.container(key="tour-nav"):
     for name, tab, render in zip(TABS, st.tabs(list(TABS), key="tab", on_change="rerun", bind=BIND), TABS.values()):
         with tab:

@@ -6,13 +6,15 @@ import json
 import re
 from pathlib import Path
 
+import pandas as pd
+import pyarrow as pa
 import streamlit as st
 from pypdf import PdfReader
 
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).parent.parent / "app.py")
-TABS = ["Overview", "Savings plan", "Documents"]
+TABS = ["Overview", "Savings plan", "Fund data", "Documents"]
 
 
 def open_page(tab: str | None = None, **settings) -> AppTest:
@@ -112,3 +114,14 @@ def factsheet_download(monkeypatch) -> dict:
 
     monkeypatch.setattr(st, "download_button", record)
     return downloads
+
+
+def chart_lines(page: AppTest, marker: str = "Fund") -> pd.DataFrame:
+    """The lines of the first chart whose specification mentions `marker`: one column per line (s0, s1, ...), by month."""
+    for chart in page.get("vega_lite_chart"):
+        if marker not in chart.proto.spec:
+            continue
+        frames = [pa.ipc.open_stream(dataset.data.data).read_all().to_pandas() for dataset in chart.proto.datasets]
+        lines = pd.concat([frame for frame in frames if {"month", "key", "value"} <= set(frame.columns)])
+        return lines.drop_duplicates(["month", "key"]).pivot(index="month", columns="key", values="value")
+    raise LookupError(marker)

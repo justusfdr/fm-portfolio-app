@@ -19,7 +19,7 @@ import data
 import explain as ex
 import plan
 import strategy
-from pagetools import (APP, TABS, block, chart_specs, factsheet_download, group, hero, open_page, overview, plain, read_pdf,
+from pagetools import (APP, TABS, block, chart_lines, chart_specs, factsheet_download, group, hero, open_page, overview, plain, read_pdf,
                        small_cells, tab_text, table_under, text, widget_keys)
 
 pytestmark = pytest.mark.usefixtures("offline")
@@ -42,12 +42,14 @@ def test_the_page_opens_on_the_overview():
     assert page.get("vega_lite_chart") and widget_keys(page) == set()
 
 
-def test_only_the_savings_plan_can_be_changed():
-    """No trading cost, life stage or benchmark to choose: only the plan's inputs."""
+def test_only_the_plan_and_the_performance_period_can_be_changed():
+    """No trading cost, life stage or benchmark to choose: the plan's inputs and the dates of one chart."""
     plan_inputs = {"p_plan", "p_age", "p_saved", "p_retire", "p_kind", "p_until"}
     assert widget_keys(open_page("Overview")) == set()
     assert widget_keys(open_page("Savings plan")) == plan_inputs
     assert widget_keys(open_page("Savings plan", p_plan="Own amount")) == plan_inputs | {"p_amount"}
+    assert widget_keys(open_page("Fund data")) == {"perf_from_month", "perf_from_year", "perf_to_month",
+                                                   "perf_to_year", "perf_view"}
     assert widget_keys(open_page("Documents")) == set()
     whole = plain(text(open_page()))
     for gone in ("life stage", "Life stage", "Change an assumption", "Your scenario", "Prospectus settings",
@@ -321,6 +323,29 @@ def test_the_factsheet_gets_the_plan_the_visitor_set_up(monkeypatch):
     _, content = read_pdf(downloads["factsheet"]())
     assert "SAVINGS PLAN: 400 € A MONTH" in content
     assert "age 30 to 67, then withdrawals to 90" in content and "5,000 € already saved" in content
+
+
+# ------------------------------------------------------------------ fund data: the performance controls
+
+def test_every_control_of_the_performance_chart_works():
+    page = open_page("Fund data")
+    tables_before = [plain(e.value) for e in page.get("html") if 'class="tbl' in e.value or 'class="facts"' in e.value]
+    whole = chart_lines(page)
+    page.selectbox(key="perf_from_year").select(2015).run()
+    assert chart_lines(page).index[0] == pd.Timestamp("2015-09-30")            # 100 at the month-end before October 2015
+    page.selectbox(key="perf_from_month").select("Jan").run()
+    assert chart_lines(page).index[0] == pd.Timestamp("2014-12-31") and len(chart_lines(page)) < len(whole)
+    page.selectbox(key="perf_to_year").select(2024).run()
+    page.selectbox(key="perf_to_month").select("Mar").run()
+    lines = chart_lines(page)
+    assert lines.index[-1] == pd.Timestamp("2024-03-31") and lines.iloc[0].tolist() == [100.0, 100.0]
+    group(page, "perf_view").set_value("Biggest falls").run()
+    falls = chart_lines(page)
+    assert falls.max().max() == 0 and falls.min().min() < 0 and falls.index[-1] == pd.Timestamp("2024-03-31")
+    group(page, "perf_view").set_value("Value").run()
+    assert chart_lines(page).iloc[0].tolist() == [100.0, 100.0] and not page.exception
+    # the dates move this chart only
+    assert [plain(e.value) for e in page.get("html") if 'class="tbl' in e.value or 'class="facts"' in e.value] == tables_before
 
 
 # ------------------------------------------------------------------ documents

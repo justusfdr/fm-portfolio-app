@@ -46,6 +46,7 @@ BLOCKS = {                        # key: (name, source, role in the portfolio)
 # Deducted every month at the weights actually held, in the backtest and in the savings plan.
 # There is no fund margin on top.
 ONGOING_COST_EQUITY = 0.0020      # MSCI World ETF (iShares Core MSCI World UCITS ETF Acc)
+EQUITY_ETF_ISIN = "IE00B4L5Y983"  # the MSCI World ETF the fund holds
 ONGOING_COST_GOLD = 0.0012        # physically backed gold ETC
 ONGOING_COST_BONDS = 0.0          # the Bunds and the 2-year bonds are held directly
 

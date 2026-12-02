@@ -34,7 +34,7 @@ BLOCK_COLORS = {"equity": STRATEGY, "bund_10y": "#7D91EA", "euro_2y": "#B9C2FF",
 
 SERIES_COLORS = {"strategy": STRATEGY, "fund": STRATEGY, "market": MARKET, "static": STATIC, "matched": MATCHED,
                  "paid": PAID_IN}
-THIN = ("static", "matched", "paid")
+THIN = ("market", "static", "matched", "paid")
 
 
 def nice_ticks(low: float, high: float, count: int = 5) -> list[float]:
@@ -126,7 +126,7 @@ def _line_layers(wide: pd.DataFrame, *, y_format: str, money: bool, area: bool, 
                  dashed: tuple[str, ...], zero_based: bool, end_points: bool, labels: dict[str, str],
                  x_domain, year_step: int, down: pd.Series | None, x_labels: bool = True,
                  extra_tooltip: pd.Series | None = None, extra_title: str = "", extra_format: str = ".0%",
-                 inside: bool = False):
+                 inside: bool = False, tooltip_format: str | None = None):
     """The layers of a line chart over time and its hover selection (see line_chart)."""
     palette = SERIES_COLORS
     names = list(wide.columns)
@@ -174,7 +174,7 @@ def _line_layers(wide: pd.DataFrame, *, y_format: str, money: bool, area: bool, 
     layers.append(alt.Chart(long).mark_point(size=60, filled=True, stroke="white", strokeWidth=2).encode(
         x=x, y=y, color=color, opacity=alt.condition(hover, alt.value(1), alt.value(0))))
     tooltip = ([alt.Tooltip("month:T", title="Month", format="%b %Y")]
-               + [alt.Tooltip(f"{k}:Q", title=labels.get(n, n), format=y_format if not money else ",.0f")
+               + [alt.Tooltip(f"{k}:Q", title=labels.get(n, n), format=(tooltip_format or y_format) if not money else ",.0f")
                   for k, n in zip(keys, names)]
                + ([alt.Tooltip("extra:Q", title=extra_title, format=extra_format)] if extra_tooltip is not None else []))
     layers.append(alt.Chart(tips).mark_rule(color="#223A6B", strokeWidth=1, strokeDash=[3, 3]).encode(
@@ -189,7 +189,7 @@ def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = 
                area: bool = False, area_base: float | None = None,
                dashed: tuple[str, ...] = (), zero_based: bool = True, end_points: bool = True,
                labels: dict[str, str] | None = None, x_domain=None, year_step: int = 1,
-               down: pd.Series | None = None) -> alt.LayerChart:
+               down: pd.Series | None = None, tooltip_format: str | None = None) -> alt.LayerChart:
     """One line per column of `wide` over time, with a crosshair that reads out every series.
 
     Column names must be keys of SERIES_COLORS. `area` shades between the first column and
@@ -199,7 +199,7 @@ def line_chart(wide: pd.DataFrame, *, y_format: str, height: int, money: bool = 
     """
     layers, _ = _line_layers(wide, y_format=y_format, money=money, area=area, area_base=area_base, dashed=dashed,
                              zero_based=zero_based, end_points=end_points, labels=labels or {}, x_domain=x_domain,
-                             year_step=year_step, down=down)
+                             year_step=year_step, down=down, tooltip_format=tooltip_format)
     return alt.layer(*layers).properties(height=height).configure(background="transparent").configure_view(stroke=None)
 
 
