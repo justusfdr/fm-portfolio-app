@@ -538,22 +538,6 @@ NOTEBOOK_IN_COLAB = (strategy.REPO_URL.replace("https://github.com/", "https://c
                      + f"/blob/main/{strategy.NOTEBOOK_FILE}")
 
 
-def monthly_returns_csv() -> bytes:
-    """The fund's rule and its benchmarks month by month, each column named by what it holds."""
-    sim, series = fund["run"], fund["series"]
-    share = round(fund["matched_share"] * 100)
-    return pd.DataFrame({
-        "strategy_net_of_all_costs": sim["net"],
-        "strategy_before_all_costs": sim["gross"],
-        "strategy_ongoing_cost": sim["ongoing"],
-        "strategy_equity_share": sim["equity_share"],
-        "msci_world_net_of_etf_cost": series[MARKET],
-        "static_75_25_net_of_costs": series[STATIC],
-        f"static_{share}_{100 - share}_net_of_costs": series[MATCHED],
-        "risk_free_3m_euribor": fund["rf"],
-    }).rename_axis("month").to_csv().encode()
-
-
 def document(key: str, title: str, text: str):
     """One row of the list: what the document is on the left, a container for its buttons on the right."""
     row = st.container(horizontal=True, key=key, vertical_alignment="center", gap="medium")
@@ -566,36 +550,32 @@ def later(where):
 
 
 def render_documents():
-    """What a visitor can open: the prospectus, the notebook, the factsheet, the monthly returns and the code."""
-    st.html(heading("Documents", "everything behind this page", top=0))
+    """What a visitor can open: the prospectus and the factsheet, and for a closer look the notebook and the code."""
+    st.html(heading("Documents", level=2, top=0))
     prospectus, notebook = HERE / strategy.PROSPECTUS_FILE, HERE / strategy.NOTEBOOK_FILE
     where = document("doc_prospectus", "Investor prospectus (PDF)",
-                     "The fund's offering document for investors: strategy, risks and costs.")
+                     "The fund's offering document: strategy, risks and costs.")
     if prospectus.is_file():
         where.download_button("Download", data=prospectus.read_bytes(), file_name="prospectus.pdf",
                               mime="application/pdf", icon=":material/download:", on_click="ignore",
                               key="prospectus_button")
     else:
         later(where)
-    where = document("doc_notebook", "Notebook",
-                     "The group's Python notebook: the data, the backtest and the savings plan, step by step.")
+    document("doc_factsheet", "Factsheet (PDF)",
+             "Two pages: the key figures, the track record, the savings plan and the rule. The same download as at "
+             "the top of the page.").download_button(
+        "Download", data=factsheet_pdf, file_name="lifecycle-trend-factsheet.pdf", mime="application/pdf",
+        icon=":material/download:", on_click="ignore", key="factsheet_document")
+
+    st.html(heading("For a closer look", level=3, top=28))
+    where = document("doc_notebook", "Notebook", "The group's Python notebook: the data, the backtest and the "
+                                                  "savings plan, step by step.")
     if notebook.is_file():
         where.link_button("View on GitHub", NOTEBOOK_ON_GITHUB, icon=":material/code:")
         where.link_button("Open in Colab", NOTEBOOK_IN_COLAB, icon=":material/open_in_new:")
     else:
         later(where)
-    document("doc_factsheet", "Factsheet (PDF)",
-             "Two pages: the headline figures, the track record, the savings plan, the rule and the stress "
-             "periods. The same download as at the top of the page.").download_button(
-        "Download", data=factsheet_pdf, file_name="lifecycle-trend-factsheet.pdf", mime="application/pdf",
-        icon=":material/download:", on_click="ignore", key="factsheet_document")
-    document("doc_returns", "Monthly returns (CSV)",
-             f"The fund's rule and the three benchmarks month by month, {period_text}, with the equity share, "
-             "the ongoing cost and the risk-free rate.").download_button(
-        "Download", data=monthly_returns_csv, file_name="monthly_returns.csv", mime="text/csv",
-        icon=":material/download:", on_click="ignore", key="returns_button")
-    document("doc_code", "GitHub repository",
-             "The code of this page and its tests, on GitHub.").link_button(
+    document("doc_code", "Code on GitHub", "The code of this page and its tests.").link_button(
         "Open on GitHub", strategy.REPO_URL, icon=":material/open_in_new:")
     check = notebook_check()
     if check:

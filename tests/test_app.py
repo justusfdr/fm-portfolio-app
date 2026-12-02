@@ -365,18 +365,21 @@ def recorded_downloads(monkeypatch) -> dict:
     return downloads
 
 
-def test_documents_say_whether_the_monthly_returns_match_the_notebook():
-    assert "The page's monthly returns match the notebook's: 241 of 241 identical." in plain(text(open_page("Documents")))
+def test_documents_say_whether_the_monthly_returns_match_the_notebook(monkeypatch):
+    assert "The page's monthly returns match the notebook's: 241 of 241 identical." in plain(
+        text(open_page("Documents")))
 
 
 def test_documents_list_their_entries_and_wait_for_the_final_files():
     page = open_page("Documents")
-    whole = plain(text(page))
-    for entry in ("Investor prospectus (PDF)", "Notebook", "Factsheet (PDF)", "Monthly returns (CSV)",
-                  "GitHub repository"):
+    whole = plain(tab_text(page, "Documents"))
+    for entry in ("Investor prospectus (PDF)", "Factsheet (PDF)", "For a closer look", "Notebook", "Code on GitHub"):
         assert entry in whole, entry
+    assert "Monthly returns" not in whole and "CSV" not in whole
+    assert whole.index("Investor prospectus") < whole.index("Factsheet (PDF)") < whole.index("For a closer look")
     assert whole.count("Added with the final version") == 2          # the prospectus and the notebook
     assert [button.label for button in page.get("link_button")] == ["Open on GitHub"]
+    assert [button.label for button in page.get("download_button")][-1] == "Download"
 
 
 def test_documents_offer_the_prospectus_and_the_notebook_once_they_exist(monkeypatch, tmp_path):
@@ -402,19 +405,23 @@ def test_the_notebook_links_point_to_the_submission_notebook():
     assert strategy.PROSPECTUS_FILE == "documents/prospectus.pdf"
 
 
-def test_the_monthly_returns_say_what_each_column_holds(monkeypatch, notebook):
+def test_documents_say_so_when_the_monthly_returns_differ(monkeypatch, notebook, tmp_path):
+    """The page reads the notebook's export; here it reads a copy in which one month differs."""
+    changed = notebook.copy()
+    changed.loc["2015-03-31", "rule_100"] += 0.001
+    changed.to_csv(tmp_path / "notebook_monthly.csv")
+    original = pd.read_csv
+    monkeypatch.setattr(pd, "read_csv", lambda path, *args, **kwargs: original(
+        tmp_path / "notebook_monthly.csv" if str(path).endswith("notebook_monthly.csv") else path, *args, **kwargs))
+    assert "The page's monthly returns differ from the notebook's: 240 of 241 identical." in plain(
+        text(open_page("Documents")))
+
+
+def test_the_factsheet_is_offered_twice_and_builds_the_same_pdf(monkeypatch):
     downloads = recorded_downloads(monkeypatch)
     assert not open_page("Documents").exception
-    frame = pd.read_csv(io.BytesIO(downloads["returns_button"]()), index_col=0, parse_dates=True)
-    assert list(frame.columns) == ["strategy_net_of_all_costs", "strategy_before_all_costs", "strategy_ongoing_cost",
-                                   "strategy_equity_share", "msci_world_net_of_etf_cost", "static_75_25_net_of_costs",
-                                   "static_89_11_net_of_costs", "risk_free_3m_euribor"]
-    assert len(frame) == 241
-    mine, theirs = frame["strategy_net_of_all_costs"].align(notebook["rule_100"], join="inner")
-    assert len(mine) == 241 and (mine - theirs).abs().max() < 1e-12
-    # no trading cost in the base case: before all costs minus the ongoing cost is the net return
-    gap = frame["strategy_before_all_costs"] - frame["strategy_ongoing_cost"] - frame["strategy_net_of_all_costs"]
-    assert gap.abs().max() < 1e-12
+    first, second = read_pdf(downloads["factsheet_button"]()), read_pdf(downloads["factsheet_document"]())
+    assert first[0] == second[0] == 2 and first[1].replace("Generated", "") == second[1].replace("Generated", "")
 
 
 # ------------------------------------------------------------------ an update of the code
