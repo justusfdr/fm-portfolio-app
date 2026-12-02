@@ -1,8 +1,13 @@
 """Helpers for the tests that run the page headless with Streamlit's test harness."""
 
+import html
+import io
 import json
 import re
 from pathlib import Path
+
+import streamlit as st
+from pypdf import PdfReader
 
 from streamlit.testing.v1 import AppTest
 
@@ -23,6 +28,13 @@ def open_page(tab: str | None = None, **settings) -> AppTest:
 def text(page: AppTest) -> str:
     """Everything the page wrote as HTML, markdown or captions."""
     parts = [element.value for kind in ("html", "markdown", "caption") for element in page.get(kind)]
+    return "\n".join(str(part) for part in parts)
+
+
+def tab_text(page: AppTest, label: str) -> str:
+    """Everything the open tab `label` wrote as HTML, markdown or captions (the page's stylesheet is not part of it)."""
+    tab = next(tab for tab in page.tabs if tab.label == label)
+    parts = [element.value for kind in ("html", "markdown", "caption") for element in tab.get(kind)]
     return "\n".join(str(part) for part in parts)
 
 
@@ -54,7 +66,7 @@ def key_figures(page: AppTest) -> str:
 def small_cells(page: AppTest) -> dict[str, tuple[str, str]]:
     """The small figure cells of the open tab: label -> (value, note)."""
     pattern = r'<div class="kf-l">(.*?)</div><div class="kf-v small">(.*?)</div><div class="kf-r">(.*?)</div>'
-    return {label: (plain(value), plain(note))
+    return {label: (plain(value), html.unescape(plain(note)))
             for element in page.get("html") for label, value, note in re.findall(pattern, element.value)}
 
 
@@ -76,3 +88,27 @@ def widget_keys(page: AppTest) -> set[str]:
     return {widget.key for kind in ("button_group", "selectbox", "number_input", "slider", "select_slider",
                                     "radio", "checkbox", "toggle", "text_input")
             for widget in page.get(kind)}
+
+
+def group(page: AppTest, key: str):
+    """The choice (segmented control) with this key."""
+    return next(widget for widget in page.get("button_group") if widget.key == key)
+
+
+def read_pdf(pdf: bytes) -> tuple[int, str]:
+    """Number of pages and the text of the PDF with every run of white space as one space."""
+    reader = PdfReader(io.BytesIO(pdf))
+    return len(reader.pages), " ".join(" ".join(page.extract_text() for page in reader.pages).split())
+
+
+def factsheet_download(monkeypatch) -> dict:
+    """Records the data of the page's factsheet button: downloads["factsheet"]() builds the PDF."""
+    downloads, original = {}, st.download_button
+
+    def record(*args, **kwargs):
+        if kwargs.get("key") == "factsheet_button":
+            downloads["factsheet"] = kwargs["data"]
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(st, "download_button", record)
+    return downloads

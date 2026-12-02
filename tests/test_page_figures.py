@@ -53,36 +53,15 @@ def worst_twelve_months(returns: pd.Series) -> float:
 
 # ------------------------------------------------------------------ Savings plan
 
-def test_savings_plan_cells_and_tables(tables):
+def test_savings_plan_tiles_and_pension_as_in_the_notebook(tables):
+    """Plan B at 25, cautious: the notebook's wealth at 65 (rounded to thousands), the money paid in and the pension."""
     page = open_page("Savings plan")
     cells = small_cells(page)
     own = tables["plans"]["B|Strategie (Lebenszyklus)|fwd"]
-    assert cells["Paid in"] == (eur(own["Einzahlungen gesamt (€)"]), "Over 40 years")
-    assert cells["Typical outcome at 65"][0] == eur(own["Vermögen real Median (€)"])
-    assert cells["Weak outcome"][0] == eur(own["Vermögen real P10 (€)"])
-    assert cells["Strong outcome"][0] == eur(own["Vermögen real P90 (€)"])
-    assert cells["Pension a month"][0] == eur(own["Rente pro Monat real, Median-Kapital (€)"])
-    assert cells["Ends below paid in"][0] == pct(own["Wkt. real unter Einzahlungen"], 1)
-
-    header, *rows = table_under(page, "The same plan in four portfolios")
-    assert header == ["Portfolio", "Weak outcome", "Typical outcome", "Strong outcome", "Ends below paid in",
-                      "Lowest point", "Withdrawal rate", "Pension, weak", "Pension, typical"]
-    names = ("Strategie (Lebenszyklus)", "Strategie ohne Absenkung", "Statisch 75/25", "100 % Aktien")
-    for row, name in zip(rows, names):
-        reference = tables["plans"][f"B|{name}|fwd"]
-        assert row[1:5] + row[6:] == [
-            eur(reference["Vermögen real P10 (€)"]), eur(reference["Vermögen real Median (€)"]),
-            eur(reference["Vermögen real P90 (€)"]), pct(reference["Wkt. real unter Einzahlungen"], 1),
-            pct(reference["Sichere Entnahmerate"], 1), eur(reference["Rente pro Monat real, P10-Kapital (€)"]),
-            eur(reference["Rente pro Monat real, Median-Kapital (€)"])], name
-    # the lowest point reads as in the notebook's lifecycle comparison (0.82, 0.63 and 0.76 of the money paid in)
-    for row, name in ((rows[0], "F GEWÄHLT"), (rows[2], "Referenz: statisch 75/25"), (rows[3], "Referenz: 100 % Aktien")):
-        lowest = tables["lowest_point"][f"{name}|Plan B"]["Tiefster Stand/Einzahlungen, schlechte 10 %"]
-        assert row[5] == f"{pct(1 - round(lowest, 2), 0)} below", name
-
-    history = table_under(page, "The last 20 years as this savings plan")[1:]
-    for row, name in zip(history, ("Strategie (Lebenszyklus)", "100 % Aktien", "Statisch 75/25")):
-        reference = tables["historical_plan"][f"B: Staffel 200-500 €|{name}"]
-        lowest = reference["Tiefster Stand Wert/Einzahlungen"]
-        assert row[1:] == [eur(reference["Endwert nominal (T€)"] * 1e3), pct(reference["IRR p. a."], 1),
-                           f"{pct(1 - lowest, 0)} below" if lowest < 1 else "never below"], name
+    thousands = lambda x: eur(round(x, -3))
+    assert cells["Typical"][0] == thousands(own["Vermögen real Median (€)"]) == "329,000 €"
+    assert cells["If markets disappoint"][0] == thousands(own["Vermögen real P10 (€)"]) == "185,000 €"
+    assert cells["If markets deliver"][0] == thousands(own["Vermögen real P90 (€)"]) == "612,000 €"
+    assert cells["You paid in"][0] == eur(own["Einzahlungen gesamt (€)"]) == "186,000 €"
+    pension = own["Rente pro Monat real, Median-Kapital (€)"]
+    assert f"about <b>{eur(round(pension, -1))}</b> a month until" in text(page) and round(pension, -1) == 1490

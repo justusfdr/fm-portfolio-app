@@ -126,6 +126,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .legend span { white-space: nowrap; }
 .legend b { color: var(--ink); font-weight: 700; margin-left: 6px; }
 .legend .k { display: inline-block; width: 14px; height: 0; border-top: 3px solid; border-radius: 2px; vertical-align: middle; margin-right: 7px; }
+.legend .k.band { border-top: 0; height: 10px; width: 14px; }
 .legend .k.dash { border-top-style: dashed; border-top-width: 2px; }
 .st-key-main_legend .legend { gap: 8px; }
 .st-key-main_legend .legend span { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px;
@@ -193,19 +194,16 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   .kf-n { white-space: normal; }
 }
 
-/* small figure cells in the tabs */
-.kf-c.short { border: 0; background: var(--bg); border-radius: var(--r-sm); padding: 12px 14px; }
-.kf-c.short .kf-l { color: var(--ink-3); font-size: 12px; line-height: 16px; white-space: normal; }
-.kf-c.short .kf-r { white-space: normal; line-height: 16px; }
-.kf-v.small { font-size: 21px; line-height: 28px; margin-top: 4px; }
-.kf-c.short .kf-r { font-size: 12px; margin-top: 3px; }
+/* the four figure tiles of the savings plan */
+.kf-c.short { border: 0; background: var(--bg); border-radius: var(--r-sm); padding: 14px 16px; }
+.kf-c.short .kf-l { color: var(--ink-3); font-size: 12.5px; line-height: 16px; white-space: normal; }
+.kf-c.short .kf-r { white-space: normal; font-size: 12px; line-height: 16px; margin-top: 3px; }
+.kf-v.small { font-size: 26px; line-height: 32px; margin-top: 4px; }
 .kf-c.hl { background: linear-gradient(135deg, #2A4BDE, #4A68F0); box-shadow: 0 10px 24px -12px rgba(42, 75, 222, .7); }
 .kf-c.hl .kf-l, .kf-c.hl .kf-r { color: rgba(255, 255, 255, .78); }
-.kf-c.hl .kf-v { color: #fff; font-size: 28px; line-height: 34px; }
-.kf-grid.tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
-.kf-grid.tiles .kf-c.hl, .kf-grid.tiles .kf-c:last-child { grid-column: span 2; }
-@container (max-width: 980px) { .kf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (max-width: 520px) { .kf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kf-v.small { font-size: 19px; } }
+.kf-c.hl .kf-v { color: #fff; }
+.kf-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 16px; }
+@container (max-width: 700px) { .kf-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kf-v.small { font-size: 22px; } }
 
 /* ================================================================ tabs: a pill bar, the open tab in a card */
 .st-key-tour-nav { margin-top: 10px; }
@@ -267,6 +265,21 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .plan-text span { display: block; }
 .st-key-plan_inputs { background: var(--bg); border: 0 !important; border-radius: 16px; padding: 18px 20px; }
 [data-testid="stTabs"] [role="tabpanel"] h4 { font-size: 16px; font-weight: 700; }
+
+/* the pension line of the savings plan, and the small "i" that explains a figure */
+.st-key-pension { flex-wrap: wrap; row-gap: 4px; margin-top: 20px; padding: 14px 18px; background: var(--acc-50);
+  border-radius: var(--r-sm); }
+.pension-text { font-size: 16px; line-height: 24px; color: var(--ink-2); }
+.pension-text b { color: var(--acc-6); font-weight: 800; }
+.tip { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px;
+  margin-left: 6px; border-radius: 50%; border: 1px solid currentColor; font-size: 10px; font-weight: 700; line-height: 1;
+  font-style: normal; color: var(--ink-3); cursor: help; vertical-align: 1px; }
+.tip:hover, .tip:focus { color: var(--acc); outline: none; }
+.tip:hover::after, .tip:focus::after { content: attr(data-tip); position: absolute; z-index: 20; left: 50%; top: 150%;
+  width: max-content; max-width: 260px; transform: translateX(-50%); padding: 9px 12px; border-radius: 10px;
+  background: rgba(14, 21, 37, .94); color: #fff; font-size: 12.5px; font-weight: 500; line-height: 18px;
+  text-align: left; white-space: normal; letter-spacing: 0; box-shadow: 0 10px 30px -8px rgba(14, 21, 37, .5); }
+.tip.end:hover::after, .tip.end:focus::after { left: auto; right: -8px; transform: none; }
 
 /* ================================================================ documents */
 [class*="st-key-doc_"] { padding: 14px 0; border-bottom: 1px solid var(--line-2); flex-wrap: wrap; row-gap: 10px; }

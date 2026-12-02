@@ -9,6 +9,7 @@ import os
 import re
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import streamlit as st
@@ -16,8 +17,10 @@ from streamlit.testing.v1 import AppTest
 
 import data
 import explain as ex
+import plan
 import strategy
-from pagetools import APP, TABS, chart_specs, hero, intro, open_page, plain, small_cells, table_under, text, widget_keys
+from pagetools import (APP, TABS, block, chart_specs, factsheet_download, group, hero, intro, open_page, plain, read_pdf,
+                       small_cells, tab_text, table_under, text, widget_keys)
 
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
@@ -35,9 +38,9 @@ def test_every_tab_runs_without_an_error(tab):
 
 def test_only_the_savings_plan_can_be_changed():
     """No trading cost, life stage or benchmark to choose: only the plan's inputs."""
-    plan_inputs = {"p_plan", "p_age", "p_saved", "p_kind"}
+    plan_inputs = {"p_plan", "p_age", "p_saved", "p_retire", "p_kind", "p_until"}
     assert widget_keys(open_page()) == plan_inputs
-    assert widget_keys(open_page("Savings plan", p_plan="Own plan")) == plan_inputs | {"p_first", "p_step", "p_every"}
+    assert widget_keys(open_page("Savings plan", p_plan="Own amount")) == plan_inputs | {"p_amount"}
     assert widget_keys(open_page("Documents")) == set()
     whole = plain(text(open_page()))
     for gone in ("life stage", "Life stage", "Change an assumption", "Your scenario", "Prospectus settings",
@@ -149,71 +152,114 @@ def test_no_text_says_that_the_client_checks_the_signal_or_trades():
 
 # ------------------------------------------------------------------ the savings plan: the visitor's own
 
-def test_the_savings_plan_opens_on_plan_b_and_states_its_amounts():
-    page = open_page()
-    whole = text(page)
-    assert "200 € a month from age 25, 300 € from 30, 400 € from 40, 500 € from 50." in whole
-    assert "lasted to age 85 in 90% of the simulated retirements" in whole
-    assert "chosen above" not in whole and "is laid out from age" not in whole
-    assert page.number_input(key="p_age").value == 25 and page.number_input(key="p_saved").value == 0
-
-
-@pytest.mark.parametrize("age", [18, 25, 35, 59, 60])
-@pytest.mark.parametrize("saved", [0, 5_000])
-def test_age_and_savings_at_the_edges(age, saved):
-    """Every age on offer runs, the replay and the charts follow the saving years."""
-    page = open_page("Savings plan", p_age=age, p_saved=saved)
-    assert not page.exception
-    years = 65 - age
-    replayed = min(years, 20)
-    whole = plain(text(page))
-    paid = small_cells(page)["Paid in"][1]
-    assert paid == f"Over {ex.count(years, 'year')}" + (f", {ex.euros(saved)} of it at the start" if saved else "")
-    assert f"The last {ex.count(replayed, 'year')} as this savings plan" in whole
-    assert (f"Your whole plan, replayed" in whole) == (years <= 20)
-    assert f"Wealth in today's euros, age {age} to 65" in whole
-    fan = next(spec for spec in chart_specs(page) if "Paid in (today's euros)" in str(spec))
-    low, high = fan["layer"][-1]["encoding"]["x"]["scale"]["domain"]
-    assert age < low < age + 0.5 and high == 65
-    if age > 25:
-        assert f"Plan B is laid out from age 25; starting at {age}, you pay the amounts it sets from {age} on." in whole
-    if age < 25:
-        assert "Plan B is laid out from age 25; until then you pay its first amount." in whole
-
-
-@pytest.mark.parametrize("plan_name", [*strategy.PLANS, "Own plan"])
-@pytest.mark.parametrize("kind", ["cautious", "historical"])
-def test_every_plan_and_assumption_runs_for_an_older_saver(plan_name, kind):
-    page = open_page("Savings plan", p_plan=plan_name, p_kind=kind, p_age=35, p_saved=5_000)
-    assert not page.exception
-    assert small_cells(page)["Paid in"][1] == "Over 30 years, 5,000 € of it at the start"
-
-
-def test_an_own_plan_is_paid_in_as_entered():
-    page = open_page("Savings plan", p_plan="Own plan", p_first=300, p_step=0)
-    assert small_cells(page)["Paid in"] == (ex.euros(300 * 12 * 40), "Over 40 years")
-    only_saved = open_page("Savings plan", p_plan="Own plan", p_first=0, p_step=0, p_saved=5_000, p_age=35)
-    assert not only_saved.exception and not only_saved.warning
-    assert "5,000 € invested at age 35 and left for 30 years." in text(only_saved)
-    empty = open_page("Savings plan", p_plan="Own plan", p_first=0, p_step=0)
-    assert not empty.exception
-    assert any("Enter a monthly amount or an amount already saved" in note.value for note in empty.warning)
-
-
-def test_an_age_outside_the_range_in_the_address_falls_back_to_the_default():
-    page = AppTest.from_file(APP, default_timeout=120)
-    page.query_params["p_age"] = "99"
-    page.run()
-    assert not page.exception and page.number_input(key="p_age").value == 25
-
-
-def test_the_last_20_years_say_that_the_plan_ended_below_the_market():
+def test_the_savings_plan_opens_on_plan_b():
     page = open_page("Savings plan")
-    rows = {row[0]: row[1:] for row in table_under(page, "The last 20 years as this savings plan")[1:]}
-    assert rows["The fund"][0] == "207,592 €" and rows["MSCI World"][0] == "243,890 €"
-    assert "As a monthly plan the fund ended below MSCI World over these years" in text(page)
-    late = open_page("Savings plan", p_age=60)          # 2021 to 2026: no crash of 2008 to explain anything
-    assert "because little money was invested" not in text(late)
+    assert page.selectbox(key="p_plan").value == strategy.PLAN
+    assert page.slider(key="p_age").value == 25 and page.slider(key="p_retire").value == 65
+    assert page.number_input(key="p_saved").value == 0
+    assert group(page, "p_kind").value == "cautious" and group(page, "p_until").value == 85
+    assert small_cells(page) == {
+        "Typical": ("329,000 €", "at 65, in today's money"),
+        "If markets disappoint": ("185,000 €", "1 in 10 simulated outcomes was lower"),
+        "If markets deliver": ("612,000 €", "1 in 10 simulated outcomes was higher"),
+        "You paid in": ("186,000 €", "over 40 years")}
+    whole = plain(tab_text(page, "Savings plan"))
+    assert "See what you could build by retirement." in whole
+    assert "Your capital could support about 1,490 € a month until" in whole
+    assert "How you take your money out is up to you." in whole
+
+
+def test_the_savings_plan_uses_none_of_the_analysts_words():
+    whole = plain(tab_text(open_page("Savings plan"), "Savings plan")).lower()
+    for word in ("paths", "percentage points", "withdrawal rate", "saving every month until 65"):
+        assert word not in whole, word
+
+
+def test_every_control_of_the_savings_plan_changes_the_result():
+    page = open_page("Savings plan")
+    assert [widget.key for widget in page.slider] == ["p_age", "p_retire"]           # no amount for a preset plan
+    page.selectbox(key="p_plan").select(next(name for name in strategy.PLANS if name != strategy.PLAN)).run()
+    assert small_cells(page)["You paid in"] == ("96,000 €", "over 40 years")              # 200 € for 480 months
+    page.selectbox(key="p_plan").select("Own amount").run()
+    assert page.slider(key="p_amount").value == 300
+    assert small_cells(page)["You paid in"][0] == "144,000 €"
+    page.slider(key="p_amount").set_value(500).run()
+    assert small_cells(page)["You paid in"][0] == "240,000 €"
+    page.slider(key="p_age").set_value(35).run()
+    assert small_cells(page)["You paid in"] == ("180,000 €", "over 30 years")
+    page.number_input(key="p_saved").set_value(10_000).run()
+    assert small_cells(page)["You paid in"] == ("190,000 €", "over 30 years, 10,000 € of it at the start")
+    page.slider(key="p_retire").set_value(67).run()
+    assert small_cells(page)["Typical"][1] == "at 67, in today's money"
+    assert small_cells(page)["You paid in"][0] == "202,000 €"
+    cautious = small_cells(page)["Typical"][0]
+    group(page, "p_kind").set_value("historical").run()
+    assert small_cells(page)["Typical"][0] != cautious
+    tiles = small_cells(page)
+    pension = lambda: re.search(r"about ([\d,]+) € a month until", plain(text(page))).group(1)
+    before = pension()
+    group(page, "p_until").set_value(95).run()
+    assert pension() != before and small_cells(page) == tiles          # the age only moves the pension
+    assert not page.exception
+
+
+@pytest.mark.parametrize("plan_name, amount, age, saved, retire, kind", [
+    (strategy.PLAN, 300, 25, 0, 65, "cautious"), (strategy.PLAN, 300, 18, 0, 60, "cautious"),
+    (strategy.PLAN, 300, 59, 0, 60, "cautious"), (strategy.PLAN, 300, 35, 25_000, 70, "historical"),
+    ("Own amount", 50, 25, 0, 65, "cautious"), ("Own amount", 2_000, 40, 5_000, 65, "historical"),
+    ("Own amount", 50, 59, 0, 60, "cautious")])
+def test_the_tiles_equal_the_engine(blocks, returns, curve, plan_name, amount, age, saved, retire, kind):
+    n = (retire - age) * 12
+    paid = np.full(n, float(amount)) if plan_name == "Own amount" else plan.contributions(n, age, strategy.PLANS[plan_name])
+    result = plan.simulate_plan(blocks.returns, blocks.shares, blocks.fees, paid=paid, kind=kind, start_age=age,
+                                start_capital=saved, retirement_age=retire, bond_return=data.expected_bond_return(curve))
+    page = open_page("Savings plan", p_plan=plan_name, p_amount=amount, p_age=age, p_saved=saved, p_retire=retire,
+                     p_kind=kind)
+    assert not page.exception
+    cells = small_cells(page)
+    for label, key in (("Typical", "wealth_median"), ("If markets disappoint", "wealth_low"),
+                       ("If markets deliver", "wealth_high")):
+        step = -3 if result[key] >= 10_000 else -2          # small plans are rounded to hundreds, not to 0
+        assert cells[label][0] == ex.euros(round(result[key], step)), label
+    assert cells["You paid in"][0] == ex.euros(result["paid_in"])
+    assert re.search(r"about ([\d,]+) €", plain(text(page))).group(1) == f"{round(result['pension_median'], -1):,.0f}"
+
+
+def test_the_chart_shows_the_fund_only():
+    page = open_page("Savings plan")
+    spec = next(spec for spec in chart_specs(page) if "You paid in" in str(spec))
+    assert "MSCI" not in str(spec) and "Typical" in str(spec)
+    legend = plain(block(page, 'class="k band"'))
+    assert legend == "Your wealth by age in today's money Typical Between “If markets disappoint” and “If markets deliver” You paid in"
+    assert "[4, 3]" in str(spec)                                                      # the money paid in is dashed
+
+
+def test_an_older_saver_runs_with_every_plan_and_assumption():
+    for plan_name in (*strategy.PLANS, "Own amount"):
+        for kind in ("cautious", "historical"):
+            page = open_page("Savings plan", p_plan=plan_name, p_kind=kind, p_age=35, p_saved=5_000)
+            assert not page.exception
+            assert small_cells(page)["You paid in"][1] == "over 30 years, 5,000 € of it at the start"
+
+
+def test_out_of_range_values_in_the_address_fall_back_to_the_defaults():
+    page = AppTest.from_file(APP, default_timeout=120)
+    for key, value in dict(tab="Savings plan", p_age="99", p_retire="12", p_amount="5", p_until="70", p_kind="x",
+                           p_plan="Own plan", p_saved="-5").items():
+        page.query_params[key] = value
+    page.run()
+    assert not page.exception
+    assert page.slider(key="p_age").value == 25 and page.slider(key="p_retire").value == 65
+    assert group(page, "p_until").value == 85 and group(page, "p_kind").value == "cautious"
+    assert page.selectbox(key="p_plan").value == strategy.PLAN
+
+
+def test_the_factsheet_gets_the_plan_the_visitor_set_up(monkeypatch):
+    downloads = factsheet_download(monkeypatch)
+    open_page("Savings plan", p_plan="Own amount", p_amount=400, p_age=30, p_saved=5_000, p_retire=67, p_until=90)
+    _, content = read_pdf(downloads["factsheet"]())
+    assert "SAVINGS PLAN: 400 € A MONTH" in content
+    assert "age 30 to 67, then withdrawals to 90" in content and "5,000 € already saved" in content
 
 
 # ------------------------------------------------------------------ documents

@@ -6,10 +6,8 @@ and check that the factsheet prints the same figures and follows the savings pla
 """
 
 import datetime as dt
-import io
 
 import pytest
-from pypdf import PdfReader
 
 import backtest as bt
 import data
@@ -17,7 +15,7 @@ import explain as ex
 import factsheet as fs
 import plan
 import strategy
-from pagetools import hero, open_page
+from pagetools import factsheet_download, hero, open_page, read_pdf as read
 
 DAY = dt.date(2026, 11, 27)
 OWN = "Own plan"
@@ -37,12 +35,6 @@ def savings_plan(returns, curve, age: int = 25, saved: float = 0.0, name: str = 
                for variant in (plan.LIFECYCLE, plan.EQUITY, plan.STATIC)}
     return fs.SavingsPlan(results, name, age, strategy.RETIREMENT_AGE, strategy.END_AGE, strategy.SAFETY_LEVEL,
                           start_capital=saved, schedule=ex.schedule_text(paid, age), history=history)
-
-
-def read(pdf: bytes) -> tuple[int, str]:
-    """Number of pages and the text of the PDF with every run of white space as one space."""
-    reader = PdfReader(io.BytesIO(pdf))
-    return len(reader.pages), " ".join(" ".join(page.extract_text() for page in reader.pages).split())
 
 
 def shown(value: str) -> str:
@@ -181,19 +173,6 @@ def test_printable_text_keeps_the_euro_and_prints_the_minus_as_an_en_dash():
 
 
 # ------------------------------------------------------------------ the page's download
-
-def factsheet_download(monkeypatch) -> dict:
-    import streamlit as st
-    downloads, original = {}, st.download_button
-
-    def record(*args, **kwargs):
-        if kwargs.get("key") == "factsheet_button":
-            downloads["factsheet"] = kwargs["data"]
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(st, "download_button", record)
-    return downloads
-
 
 @pytest.mark.usefixtures("offline")
 def test_the_download_has_the_pages_figures_and_ignores_the_what_if(monkeypatch):
