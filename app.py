@@ -15,7 +15,6 @@ builds the PDF and style.css gives the page its look.
 
 from __future__ import annotations
 
-import json
 import sys
 from html import escape
 from pathlib import Path
@@ -831,129 +830,22 @@ def render_track_record():
 
 
 # ==========================================================================
-# Method & data
-# ==========================================================================
-
-def notebook_check() -> tuple[list[list[str]], int, int] | None:
-    """The fund's rule as the notebook exported it, against what this page calculates.
-
-    Returns the rows of the comparison table, the number of monthly returns compared and how many
-    of them are identical; None if the reference files are not there.
-    """
-    try:
-        tables = json.loads((REFERENCE / "notebook_tables.json").read_text(encoding="utf-8"))
-        monthly = pd.read_csv(REFERENCE / "notebook_monthly.csv", index_col=0, parse_dates=True)
-        theirs = tables["measures"]["Gewählte Strategie (Filter, Basis 100 %)"]
-    except (OSError, KeyError, ValueError):
-        return None
-    own, own_rel = fund["metrics"]["strategy"], fund["relative"][MARKET]["strategy"]
-    pairs = [("Average return p.a.", theirs["Ø Rendite p.a."], own["Average return"], True),
-             ("Volatility p.a.", theirs["Vola p.a."], own["Volatility"], True),
-             ("Sharpe ratio", theirs["Sharpe"], own["Sharpe ratio"], False),
-             ("Alpha p.a.", theirs["Alpha p.a."], own_rel["Alpha"], True),
-             ("Information ratio", theirs["Information Ratio"], own_rel["Information ratio"], False),
-             ("Beta", theirs["Beta (nicht annualisiert)"], own_rel["Beta"], False)]
-    rows = [[f'<span class="tn">{label}</span>', pct(a, 4) if percent else num(a, 4),
-             pct(b_, 4) if percent else num(b_, 4), "identical" if abs(a - b_) < 1e-9 else "differs"]
-            for label, a, b_, percent in pairs]
-    mine, theirs_monthly = fund["run"]["net"].align(monthly["rule_100"].dropna(), join="inner")
-    return rows, len(mine), int((abs(mine - theirs_monthly) < 1e-9).sum())
-
-
-def check_sentence(rows: list[list[str]], n_compared: int, n_same: int) -> str:
-    """What the comparison with the notebook found, in one sentence."""
-    same = sum(row[-1] == "identical" for row in rows)
-    measures = ("and so are the six required measures" if same == len(rows) else
-                f"and {same} of the {len(rows)} required measures")
-    return f"{n_same} of {n_compared} monthly returns of the strategy are identical to the notebook's, {measures}."
-
-
-def render_method():
-    """How the backtest works, what trading would cost, its limits, the data and the check against the notebook."""
-    sim = fund["run"]
-    window = dict(first_month=strategy.FIRST_MONTH, last_month=strategy.LAST_MONTH)
-    left, right = st.columns([5, 4], gap="large")
-    with left:
-        st.markdown(f"""
-#### How the backtest works
-- **Timing.** The trend signal of a month-end sets the equity share held during the following month, so no decision uses information from the month in which the return is earned. The simulation starts in January 2006; results are reported from {MONTH_LABELS[0]}.
-- **Benchmarks.** 100% MSCI World, held as the same ETF as the fund's equities; a static {strategy.STATIC_EQUITY_SHARE:.0%} / {1 - strategy.STATIC_EQUITY_SHARE:.0%} mix of the same building blocks, which has a similar volatility; and a static mix at the strategy's average equity share ({fund["matched_share"]:.0%}), which separates the timing of the filter from the effect of holding fewer equities. Both mixes trade within the same band and pay their own ongoing costs.
-- **Risk-free rate.** 3-month Euribor (ECB, monthly average) ÷ 12 for each month.
-- **Measures.** Monthly simple returns in euros. Average return = 12 × mean monthly return; volatility = √12 × standard deviation. Sharpe ratio = annualised mean return above the risk-free rate ÷ annualised volatility. Beta and alpha come from regressing the strategy's return above the risk-free rate on the benchmark's; alpha × 12, beta not annualised, t-statistic with Newey-West standard errors (4 lags). Information ratio = annualised mean return above the benchmark ÷ tracking error; the appraisal ratio (alpha ÷ residual risk) is shown next to it.
-- **Costs.** Every return is net of the ongoing costs of its building blocks at the weights held: {strategy.ONGOING_COST_EQUITY:.2%} a year for the MSCI World ETF, {strategy.ONGOING_COST_GOLD:.2%} for the gold ETC, nothing for the bonds held directly; about {fund["trading"]["ongoing_cost_per_year"]:.2%} a year for the strategy. No fund fee on top, no trading cost in the base case, no taxes.
-""")
-        costs = bt.variation(returns, "cost_bps", strategy.COST_SENSITIVITY_BPS, base=BASE, **rule(FUND_MONTHS),
-                             **window)
-        free = costs.loc[0, "Compound growth"]
-        crow = [[f'<span class="tn">{bps:g} bp</span>' + (' <span class="tw" style="display:inline">· base case'
-                                                         '</span>' if bps == strategy.COST_BPS else ''),
-                 pct(row["Compound growth"]), pct(free - row["Compound growth"]), num(row["Sharpe ratio"]),
-                 pct(row["Maximum drawdown"], 1)] for bps, row in costs.iterrows()]
-        st.html(heading("What if trading cost money?", "per euro bought or sold · 100 bp = 1%",
-                        f"The backtest assumes no trading cost. The strategy trades {int(costs.iloc[0]['Trades'])} "
-                        f"times from {MONTH_LABELS[0]} to {MONTH_LABELS[-1]}; this is what a cost per trade would have "
-                        "taken from its growth.")
-                + table(["Trading cost", "Growth p.a.", "Growth lost a year", "Sharpe ratio", "Max. drawdown"],
-                        crow, row_classes=["sel" if bps == strategy.COST_BPS else "" for bps in costs.index]))
-
-        lags = bt.variation(returns, "lag", [0, 1, 2], base=BASE, **rule(FUND_MONTHS), **window)
-        lag_names = {0: "Same month-end (looks ahead)", 1: "Previous month-end (the rule)", 2: "One month older"}
-        lrow = [[f'<div class="tn">{lag_names[lag]}</div>', pct(row["Compound growth"]),
-                 pct(row["Maximum drawdown"], 1), num(row["Sharpe ratio"])] for lag, row in lags.iterrows()]
-        st.html(heading("Does the backtest look ahead?", "which month-end the signal comes from")
-                + table(["Signal from", "Growth p.a.", "Max. drawdown", "Sharpe ratio"], lrow,
-                        row_classes=["rest", "sel", ""])
-                + '<div class="note">The first row is a deliberate error: it uses the month-end at which the '
-                  'return is already known. The gap to the second row shows how much such a mistake would '
-                  'flatter the result, and that the rule does not make it.</div>')
-        st.markdown("""
-#### Limitations
-- **Approximated building blocks.** The MSCI World series is a price index with a flat 2% dividend yield added. Bond returns are approximated from yields with a constant duration and convexity, not taken from traded funds.
-- **One sample, and its start matters.** Twenty years with one very large crash close to the start. The lead over MSCI World comes from 2008; in the second half of the period the strategy trailed it.
-- **Chosen with hindsight.** The rule was selected after comparing variants on the same data, and the building blocks are markets known today to have come through these twenty years. Both flatter the backtest.
-- **Month-end data.** Losses within a month are larger than month-end values show.
-""")
-    with right:
-        check = notebook_check()
-        if check:
-            rows, n_compared, n_same = check
-            st.html(heading("Checked against the notebook", "the fund's rule, recalculated on this page",
-                            check_sentence(rows, n_compared, n_same), top=0)
-                    + table(["Measure", "Notebook", "This page", ""], rows, text_last=True))
-        last_rate = market["inputs"]["euribor_3m"].last_valid_index()
-        st.markdown(f"""
-#### Data
-All series are downloaded through free APIs, from {strategy.DATA_START} to {strategy.DATA_END}, and turned into monthly euro returns. Sample shown: **{period_text}**, {len(sim)} monthly returns.
-""")
-        source_rows = [
-            ["MSCI World price index, USD", "Yahoo Finance <code>^990100-USD-STRD</code>", "monthly bar, close"],
-            ["Gold future, USD", "Yahoo Finance <code>GC=F</code>", "last daily close of the month"],
-            ["EUR/USD", "Yahoo Finance <code>EURUSD=X</code>", "monthly bar, close"],
-            ["Bund 10Y yield", "FRED <code>IRLTLT01DEM156N</code>", "monthly average"],
-            ["Euro 2Y yield", "ECB yield curve, AAA governments", "average of daily values"],
-            ["3-month Euribor", "ECB <code>FM/M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA</code>",
-             f"monthly average; published to {last_rate:%b %Y}"],
-            ["Euro 30Y spot rate", "ECB yield curve", f"on {market['curve']['date']}"],
-        ]
-        st.html(table(["Series", "Source", "Value used"], source_rows, right_from=9))
-        status = {
-            "live": "Loaded live from the sources. They deliver exactly the same monthly returns as the copy "
-                    f"saved in the repository on {saved_on}.",
-            "revised": f"The copy saved in the repository on {saved_on} is shown, because a source now delivers "
-                       "other values.",
-            "unreachable": f"The copy saved in the repository on {saved_on} is shown, because a source could "
-                           "not be reached.",
-        }[market["status"]]
-        st.caption(status)
-        st.markdown(f"#### Source code\n[GitHub repository]({strategy.REPO_URL})")
-        st.caption("The app was built with AI coding assistance (Claude Code). Its calculations are checked by "
-                   "the tests in the repository: against numbers worked out by hand and against the monthly "
-                   "returns and tables of the group's notebook.")
-
-
-# ==========================================================================
 # Documents
 # ==========================================================================
+
+def notebook_check() -> tuple[int, int] | None:
+    """The fund's monthly returns as the notebook exported them, against what this page calculates.
+
+    Returns the number of monthly returns compared and how many of them are identical;
+    None if the reference file is not there.
+    """
+    try:
+        theirs = pd.read_csv(REFERENCE / "notebook_monthly.csv", index_col=0, parse_dates=True)["rule_100"].dropna()
+    except (OSError, KeyError, ValueError):
+        return None
+    mine, theirs = fund["run"]["net"].align(theirs, join="inner")
+    return len(mine), int((abs(mine - theirs) < 1e-9).sum())
+
 
 NOTEBOOK_ON_GITHUB = f"{strategy.REPO_URL}/blob/main/{strategy.NOTEBOOK_FILE}"
 NOTEBOOK_IN_COLAB = (strategy.REPO_URL.replace("https://github.com/", "https://colab.research.google.com/github/")
@@ -1019,16 +911,19 @@ def render_documents():
     document("doc_code", "GitHub repository",
              "The code of this page and its tests, on GitHub.").link_button(
         "Open on GitHub", strategy.REPO_URL, icon=":material/open_in_new:")
+    check = notebook_check()
+    if check:
+        compared, identical = check
+        st.html(f'<div class="note">The page\'s monthly returns {"match" if identical == compared else "differ from"} '
+                f'the notebook\'s: {identical} of {compared} identical.</div>')
 
 
 # ==========================================================================
 # Tabs: one function per tab (only the open tab is calculated)
 # ==========================================================================
 
-TABS = {"Savings plan": render_plan, "Track record": render_track_record, "Method & data": render_method,
-        "Documents": render_documents}
-PANELS = {"Savings plan": "panel-plan", "Track record": "panel-track", "Method & data": "panel-method",
-          "Documents": "panel-documents"}
+TABS = {"Savings plan": render_plan, "Track record": render_track_record, "Documents": render_documents}
+PANELS = {"Savings plan": "panel-plan", "Track record": "panel-track", "Documents": "panel-documents"}
 with st.container(key="tour-nav"):
     for name, tab, render in zip(TABS, st.tabs(list(TABS), key="tab", on_change="rerun", bind=BIND), TABS.values()):
         with tab:

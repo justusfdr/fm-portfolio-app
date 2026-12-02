@@ -41,7 +41,6 @@ def test_only_the_savings_plan_and_the_what_if_can_be_changed():
     assert widget_keys(open_page()) == plan_inputs
     assert widget_keys(open_page("Savings plan", p_plan="Own plan")) == plan_inputs | {"p_first", "p_step", "p_every"}
     assert widget_keys(open_page("Track record")) == {"filter"}
-    assert widget_keys(open_page("Method & data")) == set()
     assert widget_keys(open_page("Documents")) == set()
     whole = plain(text(open_page()))
     for gone in ("life stage", "Life stage", "Change an assumption", "Your scenario", "Prospectus settings",
@@ -50,9 +49,7 @@ def test_only_the_savings_plan_and_the_what_if_can_be_changed():
 
 
 def test_saved_copy_is_used_and_announced_when_the_sources_fail():
-    page = open_page("Method & data")
-    assert any("could not be reached" in note.value for note in page.info)
-    assert "because a source could not be reached" in text(page)
+    assert any("could not be reached" in note.value for note in open_page().info)
 
 
 @pytest.fixture
@@ -75,7 +72,6 @@ def test_live_data_is_used_without_a_notice(live):
         st.cache_data.clear()
         page = open_page(tab)
         assert not page.exception and not page.info, tab
-    assert "exactly the same monthly returns as the copy" in text(open_page("Method & data"))
 
 
 def test_revised_source_data_does_not_move_the_figures(live):
@@ -318,6 +314,10 @@ def recorded_downloads(monkeypatch) -> dict:
     monkeypatch.setattr(DeltaGenerator, "download_button", record)
     monkeypatch.setattr(st, "download_button", lambda *args, **kwargs: record(st._main, *args, **kwargs))
     return downloads
+
+
+def test_documents_say_whether_the_monthly_returns_match_the_notebook():
+    assert "The page's monthly returns match the notebook's: 241 of 241 identical." in plain(text(open_page("Documents")))
 
 
 def test_documents_list_their_entries_and_wait_for_the_final_files():
