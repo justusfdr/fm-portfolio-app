@@ -40,7 +40,7 @@ One page, top to bottom:
     position at the end of the sample, and the equity share by age as a chart.
   - *Savings plan*: monthly savings (Plan A, Plan B or an own amount), the visitor's age (18 to 59),
     what they have already saved, the retirement start (60 to 70) and a cautious or historical return
-    assumption. Four tiles (paid in, typical, if markets disappoint, if markets deliver), a chart of
+    assumption. Four tiles (typical, if markets disappoint, if markets deliver, and the money paid in with its worth in today's money), a chart of
     the wealth by age, and the monthly pension the wealth could support until 85, 90 or 95.
   - *Fund data*: the key facts (risk class, costs, ISIN), the characteristics against MSCI World
     (return, volatility, maximum drawdown, beta, alpha, worst 12 months and more) and a performance
@@ -51,8 +51,9 @@ One page, top to bottom:
     prospectus and the notebook are offered as soon as `documents/prospectus.pdf` and
     `notebook/FM_Submission_Notebook.ipynb` are in the repository.
 - **Footer:** the disclaimer, and the date of the market data.
-- **Factsheet (PDF):** two pages on the fund's rule with the savings plan set up on the page. It uses
-  the same subtitle, step names, labels and footer sentence as the page.
+- **Factsheet (PDF):** two pages on the fund's rule with the savings plan set up on the page, from
+  whichever tab the visitor is on. It uses the same subtitle, step names, labels, rounding and footer
+  sentence as the page; the key-figures table keeps two decimals.
 
 ## What you can change
 
@@ -94,7 +95,8 @@ sources, adjustments and formulas of the group's notebook, and the tests prove i
   data. It checks the header and footer on every tab, that every control of the savings plan and of
   the performance chart changes what it should (and nothing else), that every tile equals the
   engine's figure, that old and out-of-range addresses open without an error, and the documents with
-  and without the final files. `tests/test_factsheet.py` reads the PDF back.
+  and without the final files. `tests/test_factsheet.py` reads the PDF back and checks that it prints the page's plan figures
+  the same way.
   `tests/test_data.py` checks the download functions against recorded answers of the three
   sources. `tests/test_engine.py` and `tests/test_explain.py` check the formulas and the wording
   against cases worked out by hand.
@@ -137,7 +139,7 @@ always deliver the same values as the saved copy in `data/`. If a source cannot 
 delivers other values than the copy, the app uses the copy and says so on the page, so the figures
 stay those of the prospectus. Refresh the copy with `python update_snapshot.py`.
 
-Run the tests (188 tests, about 30 seconds):
+Run the tests (206 tests, about 35 seconds):
 
 ```bash
 pip install -r requirements-dev.txt
