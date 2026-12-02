@@ -390,7 +390,7 @@ def build_factsheet(scenario: dict, *, amount: float = 10_000, savings_plan: Sav
     """The factsheet of the fund as PDF bytes (A4, two pages).
 
     scenario      backtest.evaluate_scenario(...) with the fund's rule (the page's `fund`)
-    amount        the one-off amount invested at the start, for the headline figure and the growth chart
+    amount        the one-off amount invested at the start, for the growth chart
     savings_plan  the savings plan as the Savings plan tab shows it, or None to leave it out
     generated     date printed as "generated" (default: today)
     app_url       link to the deployed app, printed in the footer if given
@@ -440,13 +440,11 @@ def compose(scenario: dict, *, amount: float = 10_000, savings_plan: SavingsPlan
          f"{strategy.TOLERANCE_BAND * 100:.0f}-point band · ongoing costs {ex.percent(trading['ongoing_cost_per_year'])} "
          "a year, no fund fee, no trading cost assumed.", "", INK_2)], 7.6, line=3.7)
     wealth = bt.growth_of_one(series)
-    start = sim.index[0] - pd.offsets.MonthEnd(1)
-    y = pdf.tiles(y + 2.6, [
+    y = pdf.tiles(y + 2.6, [                           # the page's four figures, in the page's order
+        ("Return a year", ex.percent(m["Compound growth"], 1), f"{short[MARKET]} {ex.percent(b['Compound growth'], 1)}"),
         ("Maximum drawdown", ex.percent(m["Maximum drawdown"], 1),
          f"{short[MARKET]} {ex.percent(b['Maximum drawdown'], 1)}"),
-        ("Return a year", ex.percent(m["Compound growth"], 1), f"{short[MARKET]} {ex.percent(b['Compound growth'], 1)}"),
-        (f"One-off {ex.euros(amount)} from end of {start:%b %Y}", ex.euros(amount * wealth["strategy"].iloc[-1]),
-         f"{short[MARKET]} {ex.euros(amount * wealth[MARKET].iloc[-1])}"),
+        ("Volatility", ex.percent(m["Volatility"], 1), f"{short[MARKET]} {ex.percent(b['Volatility'], 1)}"),
         ("Ongoing costs a year", ex.percent(trading["ongoing_cost_per_year"]), "No extra fund fee"),
     ])
 
@@ -685,7 +683,7 @@ def _history_runs(history: dict) -> list[tuple[str, str, str]]:
 
 
 def _range_chart(pdf: _Document, y0: float, rows: dict, paid_in: float) -> float:
-    """One bar per portfolio from the weak to the strong outcome, with a dot at the typical one."""
+    """One bar per portfolio from "if markets disappoint" to "if markets deliver", with a dot at the typical outcome."""
     label_w, row_h = 40.0, 7.6
     left, right = MARGIN + label_w, PAGE_W - MARGIN - 12.0
     high = max(result["wealth_high"] for result, _ in rows.values()) * 1.04

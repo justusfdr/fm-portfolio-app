@@ -122,10 +122,10 @@ def test_the_notebooks_figures_written_out(factsheet):
     _, content = factsheet
     for row in ("Average return a year 9.77%", "Volatility 10.65%", "Sharpe ratio 0.81", "Alpha a year 2.38%",
                 "(t 2.18, p 0.029)", "Information ratio 0.02", "Maximum drawdown –25.12%",
-                "Return a year 9.60%", "Maximum drawdown –25.1% MSCI World –49.1%",
-                "Return a year 9.6% MSCI World 9.1%",
-                "One-off 10,000 € from end of Sep 2006 63,034 € MSCI World 57,425 €",
-                "Ongoing costs a year 0.18% No extra fund fee"):
+                "Return a year 9.60%",
+                "Return a year 9.6% MSCI World 9.1% Maximum drawdown –25.1% MSCI World –49.1% "
+                "Volatility 10.7% MSCI World 13.6% Ongoing costs a year 0.18% No extra fund fee",
+                "Growth of a one-off 10,000 €".upper(), "63,034 €", "57,425 €"):
         assert row in content, row
     assert "A higher return a year than MSCI World, with smaller swings; its largest loss was 25.1% against 49.1%." in content
     assert "Per unit of risk it earned more: Sharpe ratio 0.81 vs 0.62." in content
