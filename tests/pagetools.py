@@ -7,7 +7,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).parent.parent / "app.py")
-TABS = ["Savings plan", "Track record", "Documents"]
+TABS = ["Savings plan", "Documents"]
 
 
 def open_page(tab: str | None = None, **settings) -> AppTest:

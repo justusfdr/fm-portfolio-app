@@ -14,12 +14,10 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-import charts
 import data
 import explain as ex
 import strategy
-from pagetools import (APP, TABS, chart_specs, hero, intro, key_figures, open_page, plain, small_cells, table_under,
-                       text, widget_keys)
+from pagetools import APP, TABS, chart_specs, hero, intro, open_page, plain, small_cells, table_under, text, widget_keys
 
 pytestmark = pytest.mark.usefixtures("offline")
 STRATEGY = "Gewählte Strategie (Filter, Basis 100 %)"
@@ -35,12 +33,11 @@ def test_every_tab_runs_without_an_error(tab):
     assert [t.label for t in page.tabs] == TABS
 
 
-def test_only_the_savings_plan_and_the_what_if_can_be_changed():
-    """No trading cost, life stage or benchmark to choose: the plan's inputs, and one what-if in the track record."""
+def test_only_the_savings_plan_can_be_changed():
+    """No trading cost, life stage or benchmark to choose: only the plan's inputs."""
     plan_inputs = {"p_plan", "p_age", "p_saved", "p_kind"}
     assert widget_keys(open_page()) == plan_inputs
     assert widget_keys(open_page("Savings plan", p_plan="Own plan")) == plan_inputs | {"p_first", "p_step", "p_every"}
-    assert widget_keys(open_page("Track record")) == {"filter"}
     assert widget_keys(open_page("Documents")) == set()
     whole = plain(text(open_page()))
     for gone in ("life stage", "Life stage", "Change an assumption", "Your scenario", "Prospectus settings",
@@ -217,86 +214,6 @@ def test_the_last_20_years_say_that_the_plan_ended_below_the_market():
     assert "As a monthly plan the fund ended below MSCI World over these years" in text(page)
     late = open_page("Savings plan", p_age=60)          # 2021 to 2026: no crash of 2008 to explain anything
     assert "because little money was invested" not in text(late)
-
-
-# ------------------------------------------------------------------ the what-if lives in the Track record tab
-
-def test_the_what_if_changes_the_track_record_and_nothing_else():
-    fund, whatif = open_page("Track record"), open_page("Track record", filter=6)
-    assert key_figures(whatif) != key_figures(fund)
-    assert hero(whatif) == hero(fund) and intro(whatif) == intro(fund)
-    assert "What-if: 6-month filter" in text(whatif) and "What-if" not in plain(text(fund))
-    header = table_under(whatif, "All measures")[0]
-    assert header[:3] == ["Measure", "What-if", "The fund's rule"]
-    assert table_under(fund, "All measures")[0][:3] == ["Measure", "Strategy", "MSCI World"]
-    assert "The fund&#x27;s rule<b>" in text(whatif)               # the dashed line of the fund's rule in the chart
-    plan_fund, plan_whatif = open_page("Savings plan"), open_page("Savings plan", filter=6)
-    assert small_cells(plan_whatif) == small_cells(plan_fund)
-
-
-@pytest.mark.parametrize("months", [0, 8, 12])
-def test_every_filter_length_runs(months):
-    page = open_page("Track record", filter=months)
-    assert not page.exception
-    assert f"What-if: {'No trend filter' if months == 0 else f'{months}-month filter'}" in text(page)
-
-
-def test_without_a_filter_no_month_is_marked_as_trend_down():
-    """The red bands mark the months in which the rule held less equity; without a filter there are none."""
-    def growth(page) -> str:
-        return str(next(spec for spec in chart_specs(page) if "Equity share held" in str(spec)))
-
-    fund, off = open_page("Track record"), open_page("Track record", filter=0)
-    assert charts.DOWN in growth(fund) and "Months in which the trend was down" in text(fund)
-    assert "trend down in" in text(fund)
-    assert charts.DOWN not in growth(off) and "trend was down" not in text(off) and "trend down in" not in text(off)
-    assert "Equity share held; the rest is in the defensive part" in text(off)
-
-
-def test_a_link_with_the_filter_switched_off_works():
-    """The address carries the label of the choice: "Off" for the filter switched off."""
-    page = AppTest.from_file(APP, default_timeout=120)
-    page.query_params["tab"] = "Track record"
-    page.query_params["filter"] = "Off"
-    page.run()
-    assert page.session_state["filter"] == 0 and "What-if: No trend filter" in text(page)
-
-
-def test_a_link_with_the_what_if_works_and_the_value_survives_a_tab_switch():
-    page = AppTest.from_file(APP, default_timeout=120)
-    page.query_params["tab"] = "Track record"
-    page.query_params["filter"] = "6"
-    page.run()
-    assert page.session_state["filter"] == 6 and "What-if: 6-month filter" in text(page)
-    for tab in ("Savings plan", "Track record"):           # as a click on a tab: the address and the state change
-        page.query_params["tab"] = page.session_state["tab"] = tab
-        page.run()
-        assert not page.exception
-        assert ("What-if: 6-month filter" in text(page)) == (tab == "Track record"), tab
-    assert page.session_state["filter"] == 6
-    page.button(key="reset").click().run()
-    assert page.session_state["filter"] == 10 and "What-if" not in plain(text(page))
-
-
-def test_the_track_record_shows_the_four_portfolios():
-    page = open_page("Track record")
-    assert table_under(page, "All measures")[0][1:5] == ["Strategy", "MSCI World", "75/25 mix", "89/11 mix"]
-    rows = table_under(page, "The strategy against each benchmark")
-    assert [row[0] for row in rows[1:]] == ["Against MSCI World", "Against the 75/25 mix", "Against the 89/11 mix"]
-    whole = plain(text(page))
-    assert "The Static 89/11 mix is there to separate the timing from the amount of equities" in whole
-    assert "same equity share" not in whole and "same-share" not in whole
-    assert table_under(page, "Stress periods")[0][1:5] == ["Strategy", "MSCI World", "75/25 mix", "89/11 mix"]
-    assert "The strategy is about loss protection, not about beating the market" in whole
-    assert "about loss protection" not in plain(text(open_page("Track record", filter=6)))
-
-
-def test_trades_are_also_shown_as_the_notebook_counts_them(tables):
-    """The notebook counts from January 2006, when the simulation starts; the page shows both counts."""
-    trades = tables["trading"]["Umschichtungen"]
-    assert trades == 33
-    assert f"<b>31</b> trades ({trades} counted from January 2006, when the simulation starts)" in \
-        text(open_page("Track record"))
 
 
 # ------------------------------------------------------------------ documents
