@@ -56,8 +56,6 @@ EURO_GAP = 0.15                       # extra room after a euro sign, in font si
 
 DATA_SOURCES = ("MSCI World price index, gold future and EUR/USD from Yahoo Finance; Bund 10Y yield from FRED; "
                 "euro government yields and 3-month Euribor from the ECB Data Portal. Monthly, in euros.")
-DISCLAIMER = ("Backtest, not a forecast; past performance is not a reliable indicator of future results. "
-              "Net of ongoing costs, before taxes. A university project, not investment advice.")
 
 
 @dataclass
@@ -131,7 +129,7 @@ def key_figure_rows(scenario: dict) -> list[tuple[str, list[str], str]]:
         ("Alpha p.a.", relative("Alpha", pct), alpha_note),
         ("Information ratio", relative("Information ratio", num), notes["Information ratio"]),
         ("Beta", relative("Beta", num, itself="1.00"), notes["Beta"]),
-        ("Compound growth p.a.", metric("Compound growth", pct), notes["Compound growth p.a."]),
+        ("Return a year", metric("Compound growth", pct), notes["Compound growth p.a."]),
         ("Maximum drawdown", metric("Maximum drawdown", pct), notes["Maximum drawdown"]),
     ]
 
@@ -299,9 +297,10 @@ class _Document(FPDF):
     def footer(self):
         self.hline(FOOTER_TOP, color=LINE_2)
         y = FOOTER_TOP + 2.0
-        self.write_at(MARGIN, y, DISCLAIMER, 6.3, "I", BRAND)
-        end = self.write_at(MARGIN, y + 4.2, f"{strategy.NAME} · {self.footer_note} · Code: ", 6.3, "", INK_3)
-        self.write_at(end, y + 4.2, strategy.REPO_URL.removeprefix("https://"), 6.3, "", BRAND,
+        sentence = ex.disclaimer(strategy.FIRST_MONTH, strategy.LAST_MONTH)
+        after = self.paragraph(MARGIN, y, WIDTH - 14.0, [(sentence, "I", BRAND)], 6.3, line=2.9)
+        end = self.write_at(MARGIN, after + 0.8, f"{strategy.NAME} · {self.footer_note} · Code: ", 6.3, "", INK_3)
+        self.write_at(end, after + 0.8, strategy.REPO_URL.removeprefix("https://"), 6.3, "", BRAND,
                       link=strategy.REPO_URL)
         self.write_at(MARGIN, y + 1.2, f"{self.page_no():02d}", 13, "B", BRAND, align="R", width=WIDTH,
                       family="Times")
@@ -427,7 +426,7 @@ def compose(scenario: dict, *, amount: float = 10_000, savings_plan: SavingsPlan
     pdf.write_at(MARGIN, 6.6, f"FACTSHEET · BACKTEST · {strategy.CURRENCY} · MONTHLY DATA", 6.4, "B", BRAND_LINE)
     pdf.set_char_spacing(0)
     right = PAGE_W - MARGIN - 62
-    pdf.fitted(MARGIN, 21.4, strategy.TAGLINE + ".", 8.6, right - MARGIN - 4, "", "#FFFFFF")
+    pdf.paragraph(MARGIN, 20.4, right - MARGIN - 4, strategy.TAGLINE, 8.0, "", "#FFFFFF", line=3.7)
     pdf.write_at(right, 15.6, f"{strategy.GROUP_NAME} · {strategy.COURSE}", 8, "B", "#FFFFFF", align="R", width=62)
     pdf.write_at(right, 20.2, f"Generated {generated:%d %B %Y}", 7.2, "", BRAND_LINE, align="R", width=62)
 
@@ -444,10 +443,9 @@ def compose(scenario: dict, *, amount: float = 10_000, savings_plan: SavingsPlan
     wealth = bt.growth_of_one(series)
     start = sim.index[0] - pd.offsets.MonthEnd(1)
     y = pdf.tiles(y + 2.6, [
-        ("Largest loss in 20 years", ex.percent(m["Maximum drawdown"], 1),
+        ("Maximum drawdown", ex.percent(m["Maximum drawdown"], 1),
          f"{short[MARKET]} {ex.percent(b['Maximum drawdown'], 1)}"),
-        ("Growth a year, compounded", ex.percent(m["Compound growth"]),
-         f"{short[MARKET]} {ex.percent(b['Compound growth'])}"),
+        ("Return a year", ex.percent(m["Compound growth"], 1), f"{short[MARKET]} {ex.percent(b['Compound growth'], 1)}"),
         (f"One-off {ex.euros(amount)} from end of {start:%b %Y}", ex.euros(amount * wealth["strategy"].iloc[-1]),
          f"{short[MARKET]} {ex.euros(amount * wealth[MARKET].iloc[-1])}"),
         ("Ongoing costs a year", ex.percent(trading["ongoing_cost_per_year"]), "No extra fund fee"),
@@ -727,34 +725,25 @@ def _rule_section(pdf: _Document, y: float, trading: dict) -> float:
     """The rule in four steps at the left, the equity share by age at the right."""
     path = strategy.GLIDE_PATH
     keep = strategy.RISK_OFF_FACTOR
-    defensive = bt.defensive_weights()
     gap, chart_w = 8.0, 74.0
     text_w = WIDTH - gap - chart_w
     chart_x = MARGIN + text_w + gap
     top = y
     y = pdf.heading(y, "How it works", "the fund decides at each month-end", width=text_w)
     pdf.heading(top, "Equity share by age", "the glide path", x=chart_x, width=chart_w)
-    items = [
-        ("Mostly equities while retirement is far away.",
-         f"{path[0][1]:.0%} global equities up to {path[0][0]:.0f}, {path[1][1]:.0%} at {path[1][0]:.0f} and "
-         f"{path[2][1]:.0%} from {path[2][0]:.0f}, in a straight line in between."),
-        ("A trend filter for long downturns.",
-         f"If the MSCI World ends a month below its average of the last {strategy.TREND_MONTHS} month-ends, the fund "
-         "halves the equity share for the next month; once the index is back above, the full share returns."),
-        ("A defensive part.", f"The rest: {defensive['bund_10y']:.0%} Bund 10Y, {defensive['euro_2y']:.0%} euro "
-                              f"government bonds 2Y, both held directly, {defensive['gold']:.0%} gold as a physical ETC."),
-        ("The fund does the trading.",
-         f"Only when the equity share is more than {strategy.TOLERANCE_BAND * 100:.0f} points from its target: "
-         f"{ex.count(trading['trades'], 'trade')} in the period, average equity share "
-         f"{ex.percent(trading['average_equity_share'], 0)}, trend down in "
-         f"{ex.percent(trading['share_of_months_trend_down'], 0)} of the months. No trading cost assumed."),
-    ]
     y += 0.6
-    for number, (title, text) in enumerate(items, start=1):
+    for number, (title, text) in enumerate(ex.rule_steps(), start=1):
         pdf.color(fill=BRAND)
         pdf.circle(MARGIN + 1.7, y + 1.5, 1.7, style="F")
         pdf.write_at(MARGIN, y + 0.45, str(number), 6.2, "B", "#FFFFFF", align="C", width=3.4)
-        y = pdf.paragraph(MARGIN + 5.2, y, text_w - 5.2, [(title, "B", BRAND), (text, "", INK_2)], 7.4, line=3.5) + 1.4
+        y = pdf.paragraph(MARGIN + 5.2, y, text_w - 5.2, [(title + ".", "B", BRAND), (text, "", INK_2)], 7.4,
+                          line=3.5) + 1.4
+    y = pdf.paragraph(MARGIN, y + 0.4, text_w, [
+        (ex.trading_line(trading["trades_per_year"]), "", INK_2),
+        (f"In the period: {ex.count(trading['trades'], 'trade')}, average equity share "
+         f"{ex.percent(trading['average_equity_share'], 0)}, trend down in "
+         f"{ex.percent(trading['share_of_months_trend_down'], 0)} of the months. No trading cost assumed.", "", INK_3)],
+        6.8, line=3.2) + 1.4
     chart_h = max(y - 1.4 - (top + 6.6), 30.0)
     _glide_chart(pdf, chart_x, top + 6.6, chart_w, chart_h, path, keep)
     return max(y - 1.4, top + 6.6 + chart_h)

@@ -68,7 +68,7 @@ def test_the_factsheet_is_a_valid_pdf_of_two_pages(factsheet):
     assert content.startswith(strategy.NAME)
     for part in (strategy.TAGLINE, strategy.GROUP_NAME, strategy.COURSE, "Generated 27 November 2026",
                  strategy.REPO_URL.removeprefix("https://"), "Who it is for.", "it does all the trading",
-                 "past performance is not a reliable indicator", "Yahoo Finance", "Bund 10Y yield from FRED",
+                 ex.disclaimer(strategy.FIRST_MONTH, strategy.LAST_MONTH), "Yahoo Finance", "Bund 10Y yield from FRED",
                  "3-month Euribor from the ECB Data Portal", "The fund's rule · Oct 2006 – Oct 2026"):
         assert part in content, part
 
@@ -78,7 +78,12 @@ def test_it_states_the_funds_rule_and_no_choices(factsheet):
     assert ("The rule. Trend filter of 10 months · equity share 100% up to 50, 90% at 60, 80% from 65, halved while "
             "the trend is down · trades only beyond a 5-point band · ongoing costs 0.18% a year, no fund fee, no "
             "trading cost assumed.") in content
-    assert "HOW IT WORKS" in content and "The fund does the trading." in content
+    assert "HOW IT WORKS" in content
+    for name, text in ex.rule_steps():                              # the page's four steps, word for word
+        assert shown(f"{name}. {text}") in content, name
+    positions = [content.index(shown(f"{name}. {text}")) for name, text in ex.rule_steps()]
+    assert positions == sorted(positions)
+    assert shown(ex.trading_line(1.5)) in content
     for gone in ("Custom scenario", "Prospectus settings", "Cost per trade", "Life stage", "Shown here", "bps",
                  "Tolerance band", "Benchmark"):
         assert gone not in content, gone
@@ -115,7 +120,7 @@ def test_key_figures_row_by_row(factsheet, fund, tables):
                                                          "Statisch 89/11")]
     pct = ex.percent
     for label, key in (("Average return p.a.", "Ø Rendite p.a."), ("Volatility p.a.", "Vola p.a."),
-                       ("Compound growth p.a.", "CAGR"), ("Maximum drawdown", "MaxDD")):
+                       ("Return a year", "CAGR"), ("Maximum drawdown", "MaxDD")):
         assert shown(f"{label} {' '.join(pct(x[key]) for x in portfolios)}") in content, label
     assert shown("Beta 0.73 1.00 0.75 0.90") in content
 
@@ -125,13 +130,13 @@ def test_the_notebooks_figures_written_out(factsheet):
     _, content = factsheet
     for row in ("Average return p.a. 9.77%", "Volatility p.a. 10.65%", "Sharpe ratio 0.81", "Alpha p.a. 2.38%",
                 "(t 2.18, p 0.029)", "Information ratio 0.02", "Maximum drawdown –25.12%",
-                "Compound growth p.a. 9.60%", "Largest loss in 20 years –25.1% MSCI World –49.1%",
-                "Growth a year, compounded 9.60% MSCI World 9.09%",
+                "Return a year 9.60%", "Maximum drawdown –25.1% MSCI World –49.1%",
+                "Return a year 9.6% MSCI World 9.1%",
                 "One-off 10,000 € from end of Sep 2006 63,034 € MSCI World 57,425 €",
                 "Ongoing costs a year 0.18% No extra fund fee"):
         assert row in content, row
     assert "About the same average yearly return as MSCI World, with smaller swings" in content
-    assert "31 trades in the period, average equity share 89%, trend down in 22% of the months" in content
+    assert "In the period: 31 trades, average equity share 89%, trend down in 22% of the months" in content
 
 
 def test_stress_periods_with_the_four_portfolios(factsheet, fund):
@@ -198,7 +203,8 @@ def test_the_download_has_the_pages_figures_and_ignores_the_what_if(monkeypatch)
     pages, content = read(downloads["factsheet"]())
     assert pages == 2
     for figure in ("Largest loss in 20 years −25.1% MSCI World −49.1%", "Growth a year, compounded 9.60% MSCI World 9.09%"):
-        assert figure in hero(page) and shown(figure) in content, figure
+        assert figure in hero(page), figure
+    assert "Maximum drawdown –25.1% MSCI World –49.1%" in content and "Return a year 9.6% MSCI World 9.1%" in content
     assert "Average return p.a. 9.77%" in content and "6-month" not in content
     assert f"Savings plan: {strategy.PLAN}".upper() in content                  # the plan of the prospectus
     assert "The fund 184,728 € 329,139 € 611,704 €" in content
