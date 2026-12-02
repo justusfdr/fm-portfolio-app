@@ -254,8 +254,11 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
   .legend span { white-space: normal; }
 
   .st-key-tour-nav [role="tabpanel"] { padding: 18px 16px; border-radius: 18px; }
-  .st-key-tour-nav [data-testid="stTab"] { height: 34px; padding: 0 12px; }
-  .st-key-tour-nav [data-testid="stTab"] p { font-size: 13px; }
+  .st-key-tour-nav [data-testid="stTabs"] [role="tablist"] { gap: 0; padding: 4px; }
+  .st-key-tour-nav [data-testid="stTab"] { height: 34px; padding: 0 9px; }
+  .st-key-tour-nav [data-testid="stTab"] p { font-size: 12.5px; }
+  .st-key-plan_inputs { padding: 14px 14px; }
+  .st-key-plan_inputs [data-testid="stHorizontalBlock"] { gap: 8px; }
   .tbl { font-size: 13px; }
   .tbl.chars thead { display: none; }
   .tbl.chars tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line-2); }
