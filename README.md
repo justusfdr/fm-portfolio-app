@@ -3,8 +3,8 @@
 Streamlit app for the 2270 Financial Modeling group assignment (Group BH). It presents the group's
 fund to the person it is made for: a saver in their mid-20s without investing experience who wants
 to know what the fund does and what their own monthly savings could become. The fund's rule is
-fixed, as in the prospectus; the visitor sets up their own savings plan and can try one what-if on
-the track record.
+fixed, as in the prospectus; the visitor sets up their own savings plan and picks the period of one
+performance chart.
 
 - Deployed app: https://fm-portfolio-app-7kc3mhtxwxj62mflsghcj5.streamlit.app
 - Notebook: _to be added_
@@ -23,54 +23,49 @@ the track record.
 - **Costs:** every month the ongoing costs of the building blocks are deducted at the weights
   held: 0.20% a year for the MSCI World ETF, 0.12% for the gold ETC, nothing for the bonds. That is
   about 0.18% a year for the strategy and 0.20% for 100% MSCI World. No fund margin.
-- **Benchmarks:** 100% MSCI World, held as the same ETF and net of its cost; a static 75/25 mix of
-  the same building blocks with a similar volatility; and a static mix at the strategy's average
+- **Benchmark:** the page compares the fund with 100% MSCI World, held as the same ETF and net of
+  its cost. The engine also runs a static 75/25 mix and a static mix at the strategy's average
   equity share (89/11 with the prospectus settings), both with the same 5-point band and their own
-  ongoing costs. The 89/11 mix separates the timing of the filter from the effect of holding fewer
-  equities.
+  ongoing costs; the tests check them against the notebook.
 - **Sample:** monthly data, October 2006 to October 2026, in euros.
 
 ## What the app shows
 
 One page, top to bottom:
 
-- **Header:** the fund's name and line, and four figures next to MSCI World: the largest loss in 20
-  years, growth a year, what a one-off 10,000 € became, and the ongoing costs (no extra fund fee).
-  The "Factsheet (PDF)" button is here.
-- **What the fund aims for and how it works:** three aims in plain words, one line on what the fund
-  does not promise (taken from the backtest's figures), the rule in four steps, the position at the
-  end of the sample, and the equity share by age as a chart.
+- **Header:** the fund's name and line, and four key figures: the return a year, the maximum
+  drawdown, the volatility and the ongoing costs. The "Factsheet (PDF)" button is here.
 - **Four tabs:**
-  - *Savings plan* (opens first): monthly savings (Plan A, Plan B or an own plan), the visitor's age
-    (18 to 60) and what they have already saved, and cautious or historical returns. The plan is
-    simulated to retirement at 65 and through the withdrawal years to 85, in the fund and in three
-    other portfolios, and replayed over the last years as they were (20 at most, fewer if the saving
-    years are fewer). A preset plan started later than 25 pays the amounts its schedule sets from that
-    age on.
-  - *Track record*: the backtest of October 2006 to October 2026. Growth of 1 € for the strategy and
-    its three benchmarks (100% MSCI World, the static 75/25 mix, the static 89/11 mix), the equity
-    share held, the six required measures against MSCI World, a table with every measure of the four
-    portfolios, the two halves of the period, drawdowns, stress periods and how large losses got. One
-    control: the length of the trend filter (off, 6, 8, 10 or 12 months) as a what-if; the fund's rule
-    stays visible as a dashed line and a column. The what-if reaches nothing outside this tab.
-  - *Method & data*: how the backtest works, what a trading cost of 3, 10 or 25 bp would have cost,
-    the look-ahead check, the limitations, the data sources and the page's own check against the
-    notebook.
-  - *Documents*: the investor prospectus, the notebook (on GitHub and in Colab), the factsheet, the
-    monthly returns as CSV and the repository. The prospectus and the notebook are offered as soon as
-    `documents/prospectus.pdf` and `notebook/FM_Submission_Notebook.ipynb` are in the repository.
-- **Factsheet (PDF):** two pages on the fund's rule with the savings plan set up on the page.
+  - *Overview* (opens first): what the fund aims for, the rule in four steps, the trading rule, the
+    position at the end of the sample, and the equity share by age as a chart.
+  - *Savings plan*: monthly savings (Plan A, Plan B or an own amount), the visitor's age (18 to 59),
+    what they have already saved, the retirement start (60 to 70) and a cautious or historical return
+    assumption. Four tiles (paid in, typical, if markets disappoint, if markets deliver), a chart of
+    the wealth by age, and the monthly pension the wealth could support until 85, 90 or 95.
+  - *Fund data*: the key facts (risk class, costs, ISIN), the characteristics against MSCI World
+    (return, volatility, maximum drawdown, beta, alpha, worst 12 months and more) and a performance
+    chart for a start and an end month of the visitor's choice, as a value of 100 or as the falls
+    from the high.
+  - *Documents*: the investor prospectus, the factsheet, the notebook (on GitHub) and the repository.
+    One line states how many of the page's monthly returns are identical with the notebook's. The
+    prospectus and the notebook are offered as soon as `documents/prospectus.pdf` and
+    `notebook/FM_Submission_Notebook.ipynb` are in the repository.
+- **Footer:** the disclaimer, and the date of the market data.
+- **Factsheet (PDF):** two pages on the fund's rule with the savings plan set up on the page. It uses
+  the same subtitle, step names, labels and footer sentence as the page.
 
 ## What you can change
 
 | Where | Input |
 |---|---|
-| Savings plan tab | Monthly savings (Plan A, Plan B or your own), your age, what you have already saved, cautious or historical returns |
-| Track record tab | Length of the trend filter as a what-if (off, 6, 8, 10 or 12 months; the fund uses 10) |
+| Savings plan tab | Monthly savings (Plan A, Plan B or your own amount), your age, what you have already saved, retirement start, cautious or historical returns, how long the pension should last |
+| Fund data tab | Start and end month of the performance chart, and its view (value or biggest falls) |
 
 Everything else is fixed at the fund's rule: the glide path, the share kept while the trend is down
-(50%), the tolerance band (5 percentage points), no trading cost, and the three benchmarks. The
-inputs are kept in the page address, so a link reproduces the plan and the what-if.
+(50%), the tolerance band (5 percentage points) and no trading cost. The savings plan and the open
+tab are kept in the page address (`tab`, `p_plan`, `p_amount`, `p_age`, `p_saved`, `p_retire`,
+`p_kind`, `p_until`), so a link reproduces them. Old links with other parameters or tab names open
+the Overview with the defaults. The performance period is not part of the address.
 
 ## Same numbers as the notebook
 
@@ -92,20 +87,20 @@ sources, adjustments and formulas of the group's notebook, and the tests prove i
   a plan and the crash test. The return series are already net of ongoing costs, so the plan
   deducts no cost a second time; a test checks that too.
 - `tests/test_page_figures.py` runs the page and reads every figure of the fund's rule from its
-  own cell, the four portfolios of the track record and the notebook's trading-cost table included. Each one is compared with the notebook's table, or with a value worked out in the test
-  from the notebook's monthly returns.
+  own cell: the savings plan tiles, the characteristics, the risk class, the key facts and the
+  performance chart. Each one is compared with the notebook's table, or with a value worked out in
+  the test from the notebook's monthly returns.
 - `tests/test_app.py` runs the page with every tab open and with live, revised and unreachable
-  data. It checks that the rule offers no choices, that the top of the page states the aims and the
-  four steps, that ages 18 to 60 and money already saved run with sensible text and charts, that the
-  what-if changes the track record and nothing else (also after a tab switch and from a link), and
-  the documents with and without the final files. `tests/test_factsheet.py` reads the PDF back.
+  data. It checks the header and footer on every tab, that every control of the savings plan and of
+  the performance chart changes what it should (and nothing else), that every tile equals the
+  engine's figure, that old and out-of-range addresses open without an error, and the documents with
+  and without the final files. `tests/test_factsheet.py` reads the PDF back.
   `tests/test_data.py` checks the download functions against recorded answers of the three
   sources. `tests/test_engine.py` and `tests/test_explain.py` check the formulas and the wording
   against cases worked out by hand.
 
-The page shows the check too: the *Method & data* tab recalculates the fund's rule on every
-visit and puts the six required measures next to the values the notebook exported, together with
-the number of monthly returns that are identical.
+The page shows the check too: the *Documents* tab recalculates the fund's rule on every visit and
+states how many of the monthly returns are identical with the ones the notebook exported.
 
 Four conventions matter when a figure is compared with the notebook:
 
@@ -115,7 +110,7 @@ Four conventions matter when a figure is compared with the notebook:
   equity share it held on average instead of its 75% target; with that share the app gives the
   notebook's values exactly, and with the target, as on the page, the same two decimals.
 - **Trades.** The notebook counts from January 2006, when the simulation starts (33 trades). The
-  page counts inside the period shown (31 trades) and names the notebook's count next to it.
+  page counts inside the period shown (31 trades).
 - **Differences** between two figures are calculated before rounding, so they can deviate by one
   unit in the last digit from the difference of the rounded figures.
 - **Drawdowns** are measured at month-ends from the highest value reached since the start of the
@@ -142,7 +137,7 @@ always deliver the same values as the saved copy in `data/`. If a source cannot 
 delivers other values than the copy, the app uses the copy and says so on the page, so the figures
 stay those of the prospectus. Refresh the copy with `python update_snapshot.py`.
 
-Run the tests (187 tests, about 40 seconds):
+Run the tests (188 tests, about 30 seconds):
 
 ```bash
 pip install -r requirements-dev.txt
@@ -159,7 +154,7 @@ pytest
 | `plan.py` | The savings plan: simulation, historical run and crash test. |
 | `app.py` | The Streamlit page. It only compares and formats what the modules above calculate. |
 | `charts.py` | The Altair charts. |
-| `explain.py` | The sentences that explain the numbers. |
+| `explain.py` | The sentences the page and the factsheet share. |
 | `style.css` | The look of the page (loaded by `app.py`). Avoid angle brackets in it: Streamlit's HTML filter drops the whole stylesheet otherwise. |
 | `tests/` | Tests against hand-worked numbers, against the notebook, of the downloads and of the page itself. |
 | `update_snapshot.py`, `data/` | The saved copy of the market data. |
@@ -178,9 +173,9 @@ pytest
   the data off at several dates and checks that earlier months do not change.
 - **Costs.** Every month the ongoing costs of the building blocks are deducted at the weights
   actually held (0.20% a year for the equity ETF, 0.12% for the gold ETC, nothing for the bonds held
-  directly), for the strategy and for every benchmark. No trading cost in the base case; the
-  *Method & data* tab shows what 3, 10 or 25 bps on every euro bought or sold would have cost (the
-  first purchase is free). Taxes are not included. The savings plan uses the same series, net of these costs.
+  directly), for the strategy and for every benchmark. No trading cost in the base case; the engine
+  can also charge 3, 10 or 25 bps on every euro bought or sold (the first purchase is free), and the
+  tests check these figures against the notebook. Taxes are not included. The savings plan uses the same series, net of these costs.
 - **Performance measures.** Average return = 12 × mean monthly return; volatility = √12 × standard
   deviation; Sharpe ratio = annualised mean return above the risk-free rate (3-month euro rate) ÷
   annualised volatility; beta and alpha from regressing the return above the risk-free rate on the
