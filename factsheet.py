@@ -676,8 +676,8 @@ def _history_runs(history: dict) -> list[tuple[str, str, str]]:
         (f"The last {years} years as this plan, with the returns as they were:", "B", BRAND),
         (f"{ex.euros(own['paid_in'][-1])} paid in became", "", INK_2),
         (ex.euros(own["end_value"]), "B", INK),
-        (f"in the strategy, {ex.euros(market['end_value'])} in {short[MARKET]} and {ex.euros(static['end_value'])} "
-         f"in the {short[STATIC]}. Lowest point against the money paid in: strategy", "", INK_2),
+        (f"in the fund, {ex.euros(market['end_value'])} in {short[MARKET]} and {ex.euros(static['end_value'])} "
+         f"in the {short[STATIC]}. Lowest point against the money paid in: the fund", "", INK_2),
         (lowest_point(own["lowest_ratio"]) + ",", "B", INK),
         (f"{short[MARKET]} {lowest_point(market['lowest_ratio'])}, {short[STATIC]} "
          f"{lowest_point(static['lowest_ratio'])}.", "", INK_2),

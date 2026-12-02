@@ -510,9 +510,10 @@ def render_plan():
 
     below = ex.below_paid_in
     short = ex.benchmark_names()[1]
-    variant_names = {plan.LIFECYCLE: "The fund", plan.CONSTANT: "The fund without the step-down from 50",
+    variant_names = {plan.LIFECYCLE: plan.VARIANTS[plan.LIFECYCLE], plan.CONSTANT: plan.VARIANTS[plan.CONSTANT],
                      plan.STATIC: strategy.BENCHMARKS[STATIC][0], plan.EQUITY: strategy.BENCHMARKS[MARKET][0]}
-    narrow_names = {plan.LIFECYCLE: "The fund", plan.STATIC: short[STATIC], plan.EQUITY: short[MARKET]}
+    narrow_names = {plan.LIFECYCLE: plan.VARIANTS[plan.LIFECYCLE], plan.STATIC: short[STATIC],
+                    plan.EQUITY: short[MARKET]}
     vrows = [[f'<span class="tn">{escape(variant_names[v])}</span>', eur(r["wealth_low"]), eur(r["wealth_median"]),
               eur(r["wealth_high"]), pct(r["probability_below_paid_in"], 1), below(r["lowest_ratio_low"]),
               pct(r["safe_rate"], 1), eur(r["pension_low"]), eur(r["pension_median"])] for v, r in results.items()]

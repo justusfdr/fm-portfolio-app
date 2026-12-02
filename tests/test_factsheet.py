@@ -155,11 +155,11 @@ def test_savings_plan_summary(factsheet, returns, curve):
                   ex.euros(mine["pension_low"]), ex.euros(mine["pension_median"])):
         assert value in content, value
     # the row of the strategy in the table of four portfolios: the notebook's Plan B (lowest point 0.82)
-    assert "Strategy with glide path 184,728 € 329,139 € 611,704 € 1.3% 18% below 5.4% 839 € 1,495 €" in content
+    assert "The fund 184,728 € 329,139 € 611,704 € 1.3% 18% below 5.4% 839 € 1,495 €" in content
     assert "Paid in over 40 years 186,000 € 121k in today's euros" in content
-    assert ("72,000 € paid in became 207,592 € in the strategy, 243,890 € in MSCI World and 186,710 € in the "
+    assert ("72,000 € paid in became 207,592 € in the fund, 243,890 € in MSCI World and 186,710 € in the "
             "75/25 mix") in content
-    assert "strategy 16% below, MSCI World 38% below, 75/25 mix 27% below." in content
+    assert "the fund 16% below, MSCI World 38% below, 75/25 mix 27% below." in content
 
 
 def test_lowest_point_reads_as_on_the_savings_plan_tab():
@@ -201,7 +201,7 @@ def test_the_download_has_the_pages_figures_and_ignores_the_what_if(monkeypatch)
         assert figure in hero(page) and shown(figure) in content, figure
     assert "Average return p.a. 9.77%" in content and "6-month" not in content
     assert f"Savings plan: {strategy.PLAN}".upper() in content                  # the plan of the prospectus
-    assert "Strategy with glide path 184,728 € 329,139 € 611,704 €" in content
+    assert "The fund 184,728 € 329,139 € 611,704 €" in content
 
 
 @pytest.mark.usefixtures("offline")

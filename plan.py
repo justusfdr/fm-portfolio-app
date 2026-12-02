@@ -30,9 +30,9 @@ import strategy
 from backtest import block_name
 
 LIFECYCLE, CONSTANT, EQUITY, STATIC = "lifecycle", "constant", "equity", "static"
-VARIANTS = {                          # key: name on the page
-    LIFECYCLE: "Strategy with glide path",
-    CONSTANT: "Strategy without glide path",
+VARIANTS = {                          # key: name on the page and in the factsheet
+    LIFECYCLE: "The fund",
+    CONSTANT: "The fund without the step-down from 50",
     STATIC: "Static 75/25 mix",
     EQUITY: "100% MSCI World",
 }
