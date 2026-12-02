@@ -2,11 +2,10 @@
 
 Run locally:  streamlit run app.py
 
-The page always shows the fund's rule as the prospectus describes it; nothing about the rule can be
-changed. Top to bottom: the dark band with the headline figures, what the fund aims for and how its
-rule works, then four tabs: the visitor's savings plan, the track record of the backtest against its
-three benchmarks (with the length of the trend filter as the one what-if), method and data, and the
-documents. Only the open tab is calculated.
+The page shows the fund's rule as the prospectus describes it; nothing about the rule can be changed.
+Top to bottom: the dark band with the four key figures, four tabs (Overview, Savings plan, Fund data
+and Documents) and a footer. The visitor sets up their own savings plan and chooses the dates of one
+performance chart; everything else is fixed. Only the open tab is calculated.
 data.py loads the market data, backtest.py runs the allocation rule and measures the result, plan.py
 runs the savings plan; the same formulas are used in the group's notebook. The strategy's settings and
 texts live in strategy.py, charts.py draws the charts, explain.py words the results, factsheet.py
@@ -64,8 +63,7 @@ st.html(HERE / "style.css")
 
 BIND = "query-params"                 # the savings plan lives in the page address, so it can be shared by link
 AMOUNT = 10_000                       # the one-off investment the money figures refer to
-STATIC, MARKET, MATCHED = "static", "market", "matched"
-PORTFOLIOS = ["strategy", MARKET, STATIC, MATCHED]     # the order of the columns and lines on the page
+MARKET = "market"                     # the key of MSCI World in the engine's results
 MONTH_LABELS = [f"{m:%b %Y}" for m in pd.period_range(strategy.FIRST_MONTH, strategy.LAST_MONTH, freq="M")]
 RULE = dict(months=strategy.TREND_MONTHS, risk_off=strategy.RISK_OFF_FACTOR, band=strategy.TOLERANCE_BAND,
             cost_bps=strategy.COST_BPS)       # the fund's rule as arguments of the engine
