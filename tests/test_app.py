@@ -148,12 +148,12 @@ def test_the_header_shows_the_four_figures_against_msci_world(tables):
                  f"Maximum drawdown {ex.percent(own['MaxDD'], 1)} MSCI World {ex.percent(market['MaxDD'], 1)} "
                  "Biggest fall from a peak",
                  f"Volatility {ex.percent(own['Vola p.a.'], 1)} MSCI World 13.6% How much the value swings",
-                 f"Ongoing costs {ex.percent(tables['ongoing_costs']['Strategie'])} a year No extra fund fee"):
+                 f"Ongoing costs {ex.percent(tables['ongoing_costs']['Strategie'])} a year Fund management fee not included"):
         assert part in band, part
     assert [band.index(label) for label in ("Return a year", "Maximum drawdown", "Volatility", "Ongoing costs")] \
         == sorted(band.index(label) for label in ("Return a year", "Maximum drawdown", "Volatility", "Ongoing costs"))
     assert "9.6% MSCI World 9.1%" in band and "−25.1% MSCI World −49.1%" in band and "10.7% MSCI World 13.6%" in band
-    assert 'data-tip="Compound growth per year."' in block(page, 'class="hero-figs"')
+    assert 'data-tip="The compound return a year, as in the prospectus."' in block(page, 'class="hero-figs"')
     whole = plain(text(page))
     assert strategy.TAGLINE in whole and "A fund for long-term savers" in whole
     assert "One-off" not in band

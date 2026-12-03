@@ -438,14 +438,14 @@ def compose(scenario: dict, *, amount: float = 10_000, savings_plan: SavingsPlan
         (f"Trend filter of {strategy.TREND_MONTHS} months · equity share {share0:.0%} up to 50, {share1:.0%} at "
          f"{age1:.0f}, {share2:.0%} from {age2:.0f}, halved while the trend is down · trades only beyond a "
          f"{strategy.TOLERANCE_BAND * 100:.0f}-point band · ongoing costs {ex.percent(trading['ongoing_cost_per_year'])} "
-         "a year, no fund fee, no trading cost assumed.", "", INK_2)], 7.6, line=3.7)
+         "a year; no fund management fee and no trading costs included.", "", INK_2)], 7.6, line=3.7)
     wealth = bt.growth_of_one(series)
     y = pdf.tiles(y + 2.6, [                           # the page's four figures, in the page's order
         ("Return a year", ex.percent(m["Compound growth"], 1), f"{short[MARKET]} {ex.percent(b['Compound growth'], 1)}"),
         ("Maximum drawdown", ex.percent(m["Maximum drawdown"], 1),
          f"{short[MARKET]} {ex.percent(b['Maximum drawdown'], 1)}"),
         ("Volatility", ex.percent(m["Volatility"], 1), f"{short[MARKET]} {ex.percent(b['Volatility'], 1)}"),
-        ("Ongoing costs a year", ex.percent(trading["ongoing_cost_per_year"]), "No extra fund fee"),
+        ("Ongoing costs a year", ex.percent(trading["ongoing_cost_per_year"]), "Fund management fee not included"),
     ])
 
     # ---------------------------------------------------------------- the answer

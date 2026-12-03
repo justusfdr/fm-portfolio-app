@@ -71,11 +71,13 @@ def test_the_characteristics_table_row_by_row(tables):
     assert rows["Maximum drawdown"][:2] == [pct(own["MaxDD"], 1), pct(market["MaxDD"], 1)] == ["−25.1%", "−49.1%"]
     assert rows["Volatility"][:2] == [pct(own["Vola p.a."], 1), pct(market["Vola p.a."], 1)] == ["10.7%", "13.6%"]
     assert rows["Sharpe ratio"][:2] == [num(own["Sharpe"]), num(market["Sharpe"])] == ["0.81", "0.62"]
-    assert rows["Beta"] == [num(alpha["Beta"]), "1.00", f"moves {num(alpha['Beta'])} for every 1 of the market"]
+    assert rows["Beta"] == [num(alpha["Beta"]), "1.00",
+                            f"when the market moves 1%, the fund has moved about {num(alpha['Beta'])}% on average"]
     assert rows["Beta"][0] == "0.73"
     assert rows["Alpha a year"][:2] == [pct(alpha["Alpha p.a."], 1, sign=True), "–"] and rows["Alpha a year"][0] == "+2.4%"
-    assert rows["Alpha a year"][2].endswith("Historical, measured against MSCI World. Not a promise.")
-    assert rows["Worst 12 months"][:2] == [pct(own["Worst 12M"], 0), pct(market["Worst 12M"], 0)] == ["−18%", "−38%"]
+    assert rows["Alpha a year"][2].startswith("a market-like return earned with less market exposure")
+    assert rows["Alpha a year"][2].endswith("Historical, against MSCI World. Not a statistically reliable excess return.")
+    assert rows["Worst 12 months"][:2] == [pct(own["Worst 12M"], 1), pct(market["Worst 12M"], 1)] == ["−17.9%", "−38.3%"]
     assert list(rows) == ["Return a year", "Maximum drawdown", "Volatility", "Sharpe ratio", "Beta", "Alpha a year",
                           "Worst 12 months"]
     for gone in ("Information ratio", "Tracking error", "bootstrap"):
@@ -90,7 +92,7 @@ def test_the_characteristics_from_the_monthly_returns(monthly):
         assert rows["Return a year"][index] == pct(growth_a_year(r), 1)
         assert rows["Maximum drawdown"][index] == pct(losses_from_the_high(r).min(), 1)
         assert rows["Volatility"][index] == pct(r.std() * np.sqrt(12), 1)
-        assert rows["Worst 12 months"][index] == pct(worst_twelve_months(r), 0)
+        assert rows["Worst 12 months"][index] == pct(worst_twelve_months(r), 1)
         excess = r - monthly["risk_free"]
         assert rows["Sharpe ratio"][index] == num(excess.mean() * 12 / (r.std() * np.sqrt(12)))
     x, y = monthly["market"] - monthly["risk_free"], monthly["strategy"] - monthly["risk_free"]
@@ -113,7 +115,7 @@ def test_the_risk_class_follows_the_volatility_of_the_rule(returns, tables):
     assert tables["risk"]["Filter, Basis 100 % (bis Alter 50)"]["Risikoklasse (SRRI-Näherung)"] == 5
     facts = {row[0]: row[1] for row in re.findall(r"<span>(.*?)</span><b>(.*?)</b>", block(open_page("Fund data"),
                                                                                            'class="facts"'))}
-    assert plain(facts["Risk class"]).startswith("5 of 7, 4 from about age 60")
+    assert plain(facts["Risk class"]).startswith("5 of 7, 4 from around age 60")
     for volatility, expected in ((0.0049, 1), (0.005, 2), (0.0199, 2), (0.02, 3), (0.0499, 3), (0.05, 4), (0.0999, 4),
                                  (0.10, 5), (0.1499, 5), (0.15, 6), (0.2499, 6), (0.25, 7), (0.5, 7)):
         assert bt.risk_class(volatility) == risk_class(volatility) == expected, volatility
@@ -133,14 +135,18 @@ def test_the_key_facts(returns):
     assert list(facts) == ["Asset class", "Invests in", "Benchmark", "Currency", "Risk class",
                            "Ongoing costs", "Distributions", "Target group", "Backtest period"]
     assert facts["Asset class"] == "Multi-asset, equity-led"
-    assert facts["Invests in"] == ("MSCI World ETF (IE00B4L5Y983), German and euro government bonds, physical gold")
+    assert facts["Invests in"] == ("iShares Core MSCI World UCITS ETF (IE00B4L5Y983); German 10-year and euro-area "
+                                   "AAA 2-year government bonds, held directly; iShares Physical Gold ETC "
+                                   "(IE00B4ND3602)")                                # the ISINs of the prospectus's Table 3
     assert facts["Benchmark"] == "MSCI World (in euro)"
-    assert facts["Currency"] == "Euro (equity share not currency-hedged)"
-    assert facts["Ongoing costs"] == "0.18% a year, no extra fund fee"
-    assert facts["Distributions"] == "None, returns stay in the fund"
-    assert facts["Target group"] == "Savers from their mid-twenties, in Germany"
+    assert facts["Currency"] == "Euro; the equity ETF and gold carry unhedged exchange-rate exposure"
+    assert facts["Ongoing costs"] == "About 0.18% a year at the average allocation; a fund management fee is not included"
+    assert facts["Distributions"] == "None: bond coupons and ETF dividends are reinvested"
+    assert facts["Target group"] == ("Savers from their mid-twenties in Germany who put money aside every month for "
+                                     "retirement")
     assert facts["Backtest period"] == "Oct 2006 to Oct 2026"
-    assert 'data-tip="Approximation of the EU risk indicator from 20 years of monthly returns."' in block(page, 'class="facts"')
+    assert ('data-tip="SRRI class, an approximation: the official method uses five years of weekly data, this one '
+            'twenty years of monthly data."') in block(page, 'class="facts"')
 
 
 def test_the_performance_chart_starts_at_100(monthly):

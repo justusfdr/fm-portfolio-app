@@ -304,12 +304,12 @@ fund_wealth = bt.growth_of_one(fund["series"])
 fund_m, fund_b = fund["metrics"]["strategy"], fund["metrics"][MARKET]
 hero_figures = [  # (label, fund, MSCI World, caption, help text)
     ("Return a year", pct(fund_m["Compound growth"], 1), pct(fund_b["Compound growth"], 1),
-     f"Average yearly growth, {period_text}", "Compound growth per year."),
+     f"Average yearly growth, {period_text}", "The compound return a year, as in the prospectus."),
     ("Maximum drawdown", pct(fund_m["Maximum drawdown"], 1), pct(fund_b["Maximum drawdown"], 1),
      "Biggest fall from a peak", ""),
     ("Volatility", pct(fund_m["Volatility"], 1), pct(fund_b["Volatility"], 1), "How much the value swings", ""),
     ("Ongoing costs", f'{pct(fund["trading"]["ongoing_cost_per_year"])}<small> a year</small>', None,
-     "No extra fund fee", ""),
+     "Fund management fee not included", ""),
 ]
 with st.container(key="hero"):
     with st.container(horizontal=True, key="hero_top", vertical_alignment="center", gap="small"):
@@ -442,22 +442,23 @@ def risk_class_text() -> str:
     """The risk class from the volatility of the backtest, and the class of a saver from about 60 (a lower equity share)."""
     first = bt.risk_class(fund_m["Volatility"])
     at_60 = bt.risk_class(backtest(returns, GLIDE[1][1])["metrics"]["strategy"]["Volatility"])
-    return f"{first} of 7" if at_60 == first else f"{first} of 7, {at_60} from about age {GLIDE[1][0]:.0f}"
+    return f"{first} of 7" if at_60 == first else f"{first} of 7, {at_60} from around age {GLIDE[1][0]:.0f}"
 
 
 def key_facts() -> str:
     cost = pct(fund["trading"]["ongoing_cost_per_year"])
     rows = [
         ("Asset class", "Multi-asset, equity-led"),
-        ("Invests in", f"MSCI World ETF ({strategy.EQUITY_ETF_ISIN}), German and euro government bonds, "
-                       "physical gold"),
+        ("Invests in", f"{strategy.EQUITY_ETF} ({strategy.EQUITY_ETF_ISIN}); German 10-year and euro-area AAA "
+                       f"2-year government bonds, held directly; {strategy.GOLD_ETC} ({strategy.GOLD_ETC_ISIN})"),
         ("Benchmark", "MSCI World (in euro)"),
-        ("Currency", "Euro (equity share not currency-hedged)"),
-        ("Risk class", escape(risk_class_text()) + tip("Approximation of the EU risk indicator from 20 years of "
-                                                       "monthly returns.").replace('class="tip"', 'class="tip end"')),
-        ("Ongoing costs", f"{cost} a year, no extra fund fee"),
-        ("Distributions", "None, returns stay in the fund"),
-        ("Target group", "Savers from their mid-twenties, in Germany"),
+        ("Currency", "Euro; the equity ETF and gold carry unhedged exchange-rate exposure"),
+        ("Risk class", escape(risk_class_text()) + tip("SRRI class, an approximation: the official method uses "
+                                                       "five years of weekly data, this one twenty years of monthly "
+                                                       "data.").replace('class="tip"', 'class="tip end"')),
+        ("Ongoing costs", f"About {cost} a year at the average allocation; a fund management fee is not included"),
+        ("Distributions", "None: bond coupons and ETF dividends are reinvested"),
+        ("Target group", "Savers from their mid-twenties in Germany who put money aside every month for retirement"),
         ("Backtest period", period_text),
     ]
     return '<div class="facts">' + "".join(
@@ -469,17 +470,17 @@ def characteristics() -> str:
     rel = fund["relative"][MARKET]["strategy"]
     m, b = fund_m, fund_b
     rows = [
-        ["Return a year", pct(m["Compound growth"], 1), pct(b["Compound growth"], 1), "average yearly growth"],
+        ["Return a year", pct(m["Compound growth"], 1), pct(b["Compound growth"], 1), "compound return"],
         ["Maximum drawdown", pct(m["Maximum drawdown"], 1), pct(b["Maximum drawdown"], 1),
          "biggest fall from a peak"],
         ["Volatility", pct(m["Volatility"], 1), pct(b["Volatility"], 1), "how much it swings"],
         ["Sharpe ratio", num(m["Sharpe ratio"]), num(b["Sharpe ratio"]), "return for each unit of risk"],
-        ["Beta", num(rel["Beta"]), "1.00", f"moves {num(rel['Beta'])} for every 1 of the market"],
+        ["Beta", num(rel["Beta"]), "1.00",
+         f"when the market moves 1%, the fund has moved about {num(rel['Beta'])}% on average"],
         ["Alpha a year", pct(rel["Alpha"], 1, sign=True), "–",
-         'return beyond what the lower market exposure explains<span class="tw">Historical, measured against '
-         'MSCI World. Not a promise.</span>'],
-        ["Worst 12 months", pct(m["Worst 12 months"], 0), pct(b["Worst 12 months"], 0),
-         "the worst 12 months in a row"],
+         'a market-like return earned with less market exposure<span class="tw">Historical, against MSCI World. '
+         'Not a statistically reliable excess return.</span>'],
+        ["Worst 12 months", pct(m["Worst 12 months"], 1), pct(b["Worst 12 months"], 1), "the worst rolling year"],
     ]
     return table(["", "Fund", "MSCI World", "Explanation"], rows, css="chars")
 

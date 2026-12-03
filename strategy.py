@@ -45,10 +45,11 @@ BLOCKS = {                        # key: (name, source, role in the portfolio)
 
 # ---------------------------------------------------------------- ongoing costs of the building blocks (a year)
 # Deducted every month at the weights actually held, in the backtest and in the savings plan.
-# There is no fund margin on top.
-ONGOING_COST_EQUITY = 0.0020      # MSCI World ETF (iShares Core MSCI World UCITS ETF Acc)
-EQUITY_ETF_ISIN = "IE00B4L5Y983"  # the MSCI World ETF the fund holds
+# A management fee of the fund itself is not included.
+ONGOING_COST_EQUITY = 0.0020      # MSCI World ETF
+EQUITY_ETF, EQUITY_ETF_ISIN = "iShares Core MSCI World UCITS ETF", "IE00B4L5Y983"
 ONGOING_COST_GOLD = 0.0012        # physically backed gold ETC
+GOLD_ETC, GOLD_ETC_ISIN = "iShares Physical Gold ETC", "IE00B4ND3602"
 ONGOING_COST_BONDS = 0.0          # the Bunds and the 2-year bonds are held directly
 
 # ---------------------------------------------------------------- the allocation rule (prospectus settings)

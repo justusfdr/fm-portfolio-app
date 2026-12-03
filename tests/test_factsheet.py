@@ -68,8 +68,8 @@ def test_the_factsheet_is_a_valid_pdf_of_two_pages(factsheet):
 def test_it_states_the_funds_rule_and_no_choices(factsheet):
     _, content = factsheet
     assert ("The rule. Trend filter of 10 months · equity share 100% up to 50, 90% at 60, 80% from 65, halved while "
-            "the trend is down · trades only beyond a 5-point band · ongoing costs 0.18% a year, no fund fee, no "
-            "trading cost assumed.") in content
+            "the trend is down · trades only beyond a 5-point band · ongoing costs 0.18% a year; no fund management "
+            "fee and no trading costs included.") in content
     assert "HOW IT WORKS" in content
     for name, text in ex.rule_steps():                              # the page's four steps, word for word
         assert shown(f"{name}. {text}") in content, name
@@ -125,7 +125,7 @@ def test_the_notebooks_figures_written_out(factsheet):
                 "(t 2.18, p 0.029)", "Information ratio 0.02", "Maximum drawdown –25.12%",
                 "Return a year 9.60%",
                 "Return a year 9.6% MSCI World 9.1% Maximum drawdown –25.1% MSCI World –49.1% "
-                "Volatility 10.7% MSCI World 13.6% Ongoing costs a year 0.18% No extra fund fee",
+                "Volatility 10.7% MSCI World 13.6% Ongoing costs a year 0.18% Fund management fee not included",
                 "Growth of a one-off 10,000 €".upper(), "63,034 €", "57,425 €"):
         assert row in content, row
     assert "A higher return a year than MSCI World, with smaller swings; its largest loss was 25.1% against 49.1%." in content

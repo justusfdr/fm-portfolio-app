@@ -22,7 +22,8 @@ performance chart.
   sensitivity.
 - **Costs:** every month the ongoing costs of the building blocks are deducted at the weights
   held: 0.20% a year for the MSCI World ETF, 0.12% for the gold ETC, nothing for the bonds. That is
-  about 0.18% a year for the strategy and 0.20% for 100% MSCI World. No fund margin.
+  about 0.18% a year for the strategy and 0.20% for 100% MSCI World. A management fee of the fund
+  itself is not included.
 - **Benchmark:** the page compares the fund with 100% MSCI World, held as the same ETF and net of
   its cost. The engine also runs a static 75/25 mix and a static mix at the strategy's average
   equity share (89/11 with the prospectus settings), both with the same 5-point band and their own
