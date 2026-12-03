@@ -47,7 +47,7 @@ One page, top to bottom:
     (return, volatility, maximum drawdown, beta, alpha, worst 12 months and more) and a performance
     chart for a start and an end month of the visitor's choice, as a value of 100 or as the falls
     from the high.
-  - *Documents*: the investor prospectus, the factsheet, the notebook (on GitHub) and the repository.
+  - *Documents*: the investment prospectus, the factsheet, the notebook (on GitHub) and the repository.
     One line states how many of the page's monthly returns are identical with the notebook's. The
     prospectus and the notebook are listed only once `documents/prospectus.pdf` and
     `notebook/FM_Submission_Notebook.ipynb` are in the repository.
@@ -141,7 +141,7 @@ always deliver the same values as the saved copy in `data/`. If a source cannot 
 delivers other values than the copy, the app uses the copy and says so on the page, so the figures
 stay those of the prospectus. Refresh the copy with `python update_snapshot.py`.
 
-Run the tests (206 tests, about 35 seconds):
+Run the tests (208 tests, about 35 seconds):
 
 ```bash
 pip install -r requirements-dev.txt

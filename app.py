@@ -381,10 +381,11 @@ def render_plan():
             st.segmented_control(
                 "Return assumption", list(KINDS), default=PLAN["p_kind"], required=True, format_func=KINDS.get,
                 key="p_kind", bind=BIND,
-                help=f"Cautious: returns are shifted down to today's bond yield ({bond_return:.2%} a year) plus a "
-                     f"risk premium of {strategy.EQUITY_RISK_PREMIUM:.0%} for equities. Historical: the returns of "
-                     "the last 20 years as they were, an unusually good period for equities. Inflation is "
-                     f"{strategy.INFLATION:.0%} a year; all amounts are in today's money.")
+                help=f"Cautious case: all bonds earn {bond_return:.2%} a year, the 30-year rate on the ECB euro AAA "
+                     f"curve. Equities earn the same rate plus a {strategy.EQUITY_RISK_PREMIUM:.0%} risk premium, "
+                     "and gold earns inflation. Historical case: the realised returns of "
+                     f"{FIRST_PERIOD.year}–{LAST_PERIOD.year} unchanged, an optimistic bound, not a forecast. "
+                     f"All amounts are in today's money, at {strategy.INFLATION:.0%} inflation.")
 
     chosen = current_plan()                            # what the inputs above now say
     age, saved, retire, paid, kind = chosen["age"], chosen["saved"], chosen["retire"], chosen["paid"], chosen["kind"]
@@ -514,13 +515,13 @@ def render_performance():
                                   end_points=False, labels=labels, tooltip_format=".1%")
     st.html(legend_html([(charts.SERIES_COLORS[key], f"{labels[key]}<b>{ends[key]}</b>", "") for key in lines]))
     st.altair_chart(chart, width="stretch")
-    st.html('<div class="note">Past performance does not guarantee future results. Backtest, after ongoing costs, '
+    st.html('<div class="note">Past performance is not a guide to future results. Backtest, net of ongoing costs, '
             'before taxes.</div>')
 
 
 def render_fund_data():
     st.html(heading("Key facts", level=2, top=0) + key_facts())
-    st.html(heading("Fund characteristics", f"{period_text}, after ongoing costs", level=2, top=30) + characteristics())
+    st.html(heading("Fund characteristics", f"{period_text}, net of ongoing costs", level=2, top=30) + characteristics())
     st.html(heading("Performance", "both start at 100; the numbers show the value at the end", level=2, top=30))
     render_performance()
 
@@ -560,7 +561,7 @@ def render_documents():
     st.html(heading("Documents", level=2, top=0))
     prospectus, notebook = HERE / strategy.PROSPECTUS_FILE, HERE / strategy.NOTEBOOK_FILE
     if prospectus.is_file():
-        document("doc_prospectus", "Investor prospectus (PDF)",
+        document("doc_prospectus", "Investment prospectus (PDF)",
                  "The fund's offering document: strategy, risks and costs.").download_button(
             "Download", data=prospectus.read_bytes(), file_name="prospectus.pdf", mime="application/pdf",
             icon=":material/download:", on_click="ignore", key="prospectus_button")

@@ -192,5 +192,5 @@ def test_trading_and_signal_lines():
 
 def test_the_disclaimer_names_the_period():
     assert ex.disclaimer("2006-10", "2026-10") == (
-        "All figures are based on a historical backtest (Oct 2006 to Oct 2026), after ongoing costs and before taxes. "
-        "Past performance does not predict future returns. This page is a university project, not investment advice.")
+        "All figures are based on a historical backtest (Oct 2006 to Oct 2026), net of ongoing costs and before taxes. "
+        "Coursework, not investment advice. Past performance is not a guide to future results.")

@@ -149,9 +149,8 @@ def aims(own_drawdown: float, market_drawdown: float) -> list[tuple[str, str]]:
 def disclaimer(first_month: str, last_month: str) -> str:
     """The sentence under every tab of the page and at the foot of the factsheet (months written like "2006-10")."""
     first, last = (f"{month:%b %Y}" for month in (pd.Period(first_month, "M"), pd.Period(last_month, "M")))
-    return (f"All figures are based on a historical backtest ({first} to {last}), after ongoing costs and before "
-            "taxes. Past performance does not predict future returns. This page is a university project, not "
-            "investment advice.")
+    return (f"All figures are based on a historical backtest ({first} to {last}), net of ongoing costs and before "
+            "taxes. Coursework, not investment advice. Past performance is not a guide to future results.")
 
 
 def below_paid_in(ratio: float) -> str:
