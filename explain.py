@@ -86,11 +86,10 @@ def benchmark_names(matched_share: float | None = None) -> tuple[dict, dict, dic
 
 
 def who_for() -> str:
-    """Who the fund is for and what it does, in two sentences."""
-    return ("A saver who pays in every month until retirement and wants to take part "
-            "in the equity market with smaller losses on the way. The fund holds global equities while the trend "
-            "is up, half of them while it is down, and less equity from age "
-            f"{strategy.GLIDE_PATH[0][0]:.0f} on; it does all the trading.")
+    """Who the fund is for, in the prospectus's two sentences on its client."""
+    return ("Someone in their mid-twenties who has just started their first job in Germany and wants to put money "
+            "aside every month for retirement. They do not want to pick funds or watch markets; they want one "
+            "standing order and a rule that runs without them.")
 
 
 def rule_steps() -> list[tuple[str, str]]:
@@ -130,14 +129,20 @@ def signal_line(month_end, trend_down: bool) -> str:
 
 def aims(own_drawdown: float, market_drawdown: float) -> list[tuple[str, str]]:
     """The three things the fund aims for: (lead-in, text). The drawdowns are the backtest's, as decimals."""
+    first, last = (pd.Period(month, "M").year for month in (strategy.FIRST_MONTH, strategy.LAST_MONTH))
+    (age0, _), _, (age2, share2) = strategy.GLIDE_PATH
+    own, market = percent(own_drawdown, 1), percent(market_drawdown, 1)
+    about_half = market_drawdown != 0 and 0.45 <= own_drawdown / market_drawdown <= 0.55
+    versus = f"about half the market's {market}" if about_half else f"against {market} for the market"
     return [
-        ("Grow your savings.", "Your money goes into an MSCI World ETF: companies from all over the world, spread "
-                               "across countries and industries."),
-        ("Soften the big falls.", "When markets turn down for longer, a trend filter halves the share of equities. "
-                                  f"In the backtest, that held the worst fall to {percent(own_drawdown, 1)} instead "
-                                  f"of {percent(market_drawdown, 1)} for MSCI World."),
-        ("Calmer as retirement nears.", f"From {strategy.GLIDE_PATH[0][0]:.0f}, the fund gradually adds government "
-                                        "bonds and gold, so your savings are steadier when you need them."),
+        ("Capital growth", "Your money goes into a global equity ETF (MSCI World): large and mid-cap companies "
+                           "across developed markets. In normal markets the fund stays fully invested in equities."),
+        ("Limited losses", "When the market falls below its trend, the fund moves half into bonds and gold and "
+                           f"returns once the trend recovers. Over {first}–{last} this kept its largest fall to "
+                           f"{own}, {versus}. The trade-off is a slower start when markets rebound sharply."),
+        ("Protection before retirement", f"From age {age0:.0f} the fund gradually reduces its equity share, to "
+                                         f"{share2:.0%} at {age2:.0f}. This is insurance for the last years before "
+                                         "retirement, not a source of return."),
     ]
 
 

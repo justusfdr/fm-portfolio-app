@@ -177,8 +177,8 @@ def test_the_overview_says_what_the_fund_aims_for_and_how_it_works(tables):
     top = overview(page)
     for title, text_ in ex.aims(own["MaxDD"], market["MaxDD"]):
         assert f"{title} {text_}" in top
-    assert (f"In the backtest, that held the worst fall to {ex.percent(own['MaxDD'], 1)} instead of "
-            f"{ex.percent(market['MaxDD'], 1)} for MSCI World.") in top
+    assert (f"Over 2006–2026 this kept its largest fall to {ex.percent(own['MaxDD'], 1)}, about half the market's "
+            f"{ex.percent(market['MaxDD'], 1)}.") in top               # the prospectus's sentence
     steps = re.findall(r"<li><b>(.*?)</b><span>(.*?)</span></li>", block(page, 'class="rule"'))
     assert [name for name, _ in steps] == ["Core holding", "Trend filter", "Defensive sleeve", "Glide path"]
     assert [text_ for _, text_ in steps] == [text_ for _, text_ in ex.rule_steps()]

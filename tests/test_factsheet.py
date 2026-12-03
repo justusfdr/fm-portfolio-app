@@ -59,7 +59,7 @@ def test_the_factsheet_is_a_valid_pdf_of_two_pages(factsheet):
     assert pages == 2
     assert content.startswith(strategy.NAME)
     for part in (strategy.TAGLINE, strategy.GROUP_NAME, strategy.COURSE, "Generated 27 November 2026",
-                 strategy.REPO_URL.removeprefix("https://"), "Who it is for.", "it does all the trading",
+                 strategy.REPO_URL.removeprefix("https://"), "Who it is for.", "one standing order and a rule that runs without them",
                  ex.disclaimer(strategy.FIRST_MONTH, strategy.LAST_MONTH), "Yahoo Finance", "Bund 10Y yield from FRED",
                  "3-month Euribor from the ECB Data Portal", "The fund's rule · Oct 2006 – Oct 2026"):
         assert part in content, part

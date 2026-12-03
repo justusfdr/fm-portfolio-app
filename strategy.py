@@ -9,8 +9,9 @@ from __future__ import annotations
 
 # ---------------------------------------------------------------- how the app presents the strategy
 NAME = "Lifecycle Trend Portfolio"
-TAGLINE = ("Global equities for the long run. A trend filter that steps in when markets turn. "
-           "And a mix tailored to your retirement.")
+TAGLINE = ("A monthly savings plan invested in a global equity ETF (MSCI World). It moves half of its equity into "
+           "euro government bonds and gold when the market falls below its 10-month trend, and gradually reduces "
+           "its equity share from age 50 as retirement approaches.")       # the prospectus's own description
 GROUP_NAME = "Group BH"           # the Moodle group name, shown in the header and footer
 COURSE = "2270 Financial Modeling"
 CURRENCY = "EUR"

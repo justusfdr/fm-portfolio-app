@@ -134,9 +134,9 @@ def test_savings_schedule_in_words():
 
 # ------------------------------------------------------------------ who the fund is for
 
-def test_who_for_says_that_the_fund_trades():
-    assert ex.who_for().startswith("A saver who pays in every month until retirement and wants to take part")
-    assert ex.who_for().endswith("less equity from age 50 on; it does all the trading.")
+def test_who_for_names_the_client_of_the_prospectus():
+    assert ex.who_for().startswith("Someone in their mid-twenties who has just started their first job in Germany")
+    assert ex.who_for().endswith("they want one standing order and a rule that runs without them.")
 
 
 
@@ -172,10 +172,11 @@ def test_the_numbers_in_the_steps_follow_the_settings(monkeypatch):
 
 
 def test_the_aims_name_the_falls_of_the_backtest():
-    grow, soften, calmer = ex.aims(-0.2512, -0.4908)
-    assert grow[0] == "Grow your savings." and soften[0] == "Soften the big falls."
-    assert calmer[0] == "Calmer as retirement nears."
-    assert soften[1].endswith("that held the worst fall to −25.1% instead of −49.1% for MSCI World.")
+    growth, losses, protection = ex.aims(-0.2512, -0.4908)
+    assert [growth[0], losses[0], protection[0]] == ["Capital growth", "Limited losses", "Protection before retirement"]
+    assert ("Over 2006–2026 this kept its largest fall to −25.1%, about half the market's −49.1%. The trade-off is "
+            "a slower start when markets rebound sharply.") in losses[1]          # the prospectus's sentence
+    assert "largest fall to −30.0%, against −40.0% for the market." in ex.aims(-0.30, -0.40)[1][1]   # not about half
 
 
 def test_trading_and_signal_lines():

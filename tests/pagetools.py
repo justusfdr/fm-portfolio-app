@@ -57,7 +57,7 @@ def hero(page: AppTest) -> str:
 
 def overview(page: AppTest) -> str:
     """The text of the Overview tab: what the fund aims for and how it works."""
-    return plain(block(page, 'class="aims"') + " " + block(page, 'class="rule"'))
+    return html.unescape(plain(block(page, 'class="aims"') + " " + block(page, 'class="rule"')))
 
 
 def small_cells(page: AppTest) -> dict[str, tuple[str, str]]:

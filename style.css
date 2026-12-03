@@ -62,7 +62,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .hero h1 { position: relative; color: #fff; font-size: 46px; line-height: 1.05; font-weight: 800; letter-spacing: -.035em;
   margin: 12px 0 10px; padding: 0; max-width: 760px; }
 .hero .promise { position: relative; font-size: 17px; line-height: 1.55; color: rgba(255, 255, 255, .76); margin: 0;
-  max-width: 620px; }
+  max-width: 720px; }
 .hero-figs { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 24px;
   border-top: 1px solid rgba(255, 255, 255, .12); }
 .hfig { padding: 16px 20px 0 0; min-width: 0; }
