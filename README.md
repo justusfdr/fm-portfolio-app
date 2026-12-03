@@ -15,7 +15,7 @@ performance chart.
 - **Trend filter:** if the index ends a month below its average of the last 10 month-ends, the
   equity share for the next month is halved. Above the average it returns to its base.
 - **Glide path:** the base equity share is 100% up to age 50, 90% at 60 and 80% from 65.
-- **Defensive part:** whatever is not in equities, split 50% Bund 10Y, 40% euro government bonds 2Y
+- **Defensive sleeve:** whatever is not in equities, split 50% Bund 10Y, 40% euro government bonds 2Y
   (both held directly) and 10% gold (held as a physically backed gold ETC).
 - **Trading:** the weight is reset only when it is more than 5 percentage points away from its
   target. There is no trading cost in the base case; 3, 10 and 25 bps per euro traded are a
@@ -111,8 +111,9 @@ Four conventions matter when a figure is compared with the notebook:
   from the same 5,000 paths. The notebook's lifecycle comparison counts the static mix with the
   equity share it held on average instead of its 75% target; with that share the app gives the
   notebook's values exactly, and with the target, as on the page, the same two decimals.
-- **Trades.** The notebook counts from January 2006, when the simulation starts (33 trades). The
-  page counts inside the period shown (31 trades).
+- **Trades.** The notebook and the prospectus count from January 2006, when the simulation starts
+  (33 reallocations). The page and the factsheet print that count ("33 reallocations since 2006");
+  31 of them fall inside the 241 months of the period shown.
 - **Differences** between two figures are calculated before rounding, so they can deviate by one
   unit in the last digit from the difference of the rounded figures.
 - **Drawdowns** are measured at month-ends from the highest value reached since the start of the

@@ -494,13 +494,13 @@ def compose(scenario: dict, *, amount: float = 10_000, savings_plan: SavingsPlan
     y = MARGIN
     pdf.write_at(MARGIN, y, strategy.NAME, 8, "B", BRAND)
     pdf.write_at(MARGIN, y, f"The fund's rule · {period_text}", 7, "", INK_3, align="R", width=WIDTH)
-    y += 7.0
+    y += 6.0
     if savings_plan is not None:
-        y = _plan_section(pdf, y, savings_plan) + 5.0
-    y = _rule_section(pdf, y, trading) + 5.0
+        y = _plan_section(pdf, y, savings_plan) + 4.0
+    y = _rule_section(pdf, y, trading, scenario["simulation"]) + 4.0
     stress = bt.stress_table(series, sim["equity_share"], strategy.STRESS_PERIODS)
     if len(stress):
-        y = _stress_section(pdf, y, stress, short) + 5.0
+        y = _stress_section(pdf, y, stress, short) + 4.0
     pdf.mark(_data_section(pdf, y, data_note, scenario["rf_average"]))
     return pdf
 
@@ -721,8 +721,11 @@ def _range_chart(pdf: _Document, y0: float, rows: dict, paid_in: float) -> float
     return bottom + 4.6
 
 
-def _rule_section(pdf: _Document, y: float, trading: dict) -> float:
-    """The rule in four steps at the left, the equity share by age at the right."""
+def _rule_section(pdf: _Document, y: float, trading: dict, simulation: dict) -> float:
+    """The rule in four steps at the left, the equity share by age at the right.
+
+    `simulation` counts the trades from the rule's first month, as the notebook and the prospectus do.
+    """
     path = strategy.GLIDE_PATH
     keep = strategy.RISK_OFF_FACTOR
     gap, chart_w = 8.0, 74.0
@@ -737,12 +740,12 @@ def _rule_section(pdf: _Document, y: float, trading: dict) -> float:
         pdf.circle(MARGIN + 1.7, y + 1.5, 1.7, style="F")
         pdf.write_at(MARGIN, y + 0.45, str(number), 6.2, "B", "#FFFFFF", align="C", width=3.4)
         y = pdf.paragraph(MARGIN + 5.2, y, text_w - 5.2, [(title + ".", "B", BRAND), (text, "", INK_2)], 7.4,
-                          line=3.5) + 1.4
+                          line=3.5) + 0.9
     y = pdf.paragraph(MARGIN, y + 0.4, text_w, [
-        (ex.trading_line(trading["trades_per_year"]), "", INK_2),
-        (f"In the period: {ex.count(trading['trades'], 'trade')}, average equity share "
-         f"{ex.percent(trading['average_equity_share'], 0)}, trend down in "
-         f"{ex.percent(trading['share_of_months_trend_down'], 0)} of the months. No trading cost assumed.", "", INK_3)],
+        (ex.trading_line(simulation["trades"], simulation["start"].year), "", INK_2),
+        (f"In the period: average equity share {ex.percent(trading['average_equity_share'], 0)}, trend down in "
+         f"{ex.percent(trading['share_of_months_trend_down'], 0)} of the months. No trading costs included.", "",
+         INK_3)],
         6.8, line=3.2) + 1.4
     chart_h = max(y - 1.4 - (top + 6.6), 30.0)
     _glide_chart(pdf, chart_x, top + 6.6, chart_w, chart_h, path, keep)

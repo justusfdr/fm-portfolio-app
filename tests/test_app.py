@@ -180,11 +180,11 @@ def test_the_overview_says_what_the_fund_aims_for_and_how_it_works(tables):
     assert (f"In the backtest, that held the worst fall to {ex.percent(own['MaxDD'], 1)} instead of "
             f"{ex.percent(market['MaxDD'], 1)} for MSCI World.") in top
     steps = re.findall(r"<li><b>(.*?)</b><span>(.*?)</span></li>", block(page, 'class="rule"'))
-    assert [name for name, _ in steps] == ["Core holding", "Trend filter", "Defensive part", "Glide path"]
+    assert [name for name, _ in steps] == ["Core holding", "Trend filter", "Defensive sleeve", "Glide path"]
     assert [text_ for _, text_ in steps] == [text_ for _, text_ in ex.rule_steps()]
     whole = plain(text(page))
-    assert ("The fund trades only when the mix drifts more than 5 percentage points from its target, about "
-            "1.5 times a year.") in whole                         # 31 trades in 241 months
+    assert ("Between switches, the fund trades back to target only when the equity share is more than 5 percentage "
+            "points away: 33 reallocations since 2006.") in whole   # the notebook's count; 31 of them in the 241 months
     assert "Market trend at the end of October 2026: up. The fund holds its full equity share." in whole
 
 

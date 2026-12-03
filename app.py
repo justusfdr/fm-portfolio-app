@@ -338,7 +338,7 @@ with st.container(key="hero"):
 
 def render_overview():
     """Three aims in plain words, the rule in four steps with its current signal, and the glide path."""
-    sim, trading = fund["run"], fund["trading"]
+    sim, whole = fund["run"], fund["simulation"]
     st.html(heading("What the fund aims for", top=0, level=2)
             + '<div class="aims">' + "".join(f'<div class="aim"><b>{escape(title)}</b><span>{escape(text)}</span></div>'
                                              for title, text in ex.aims(fund_m["Maximum drawdown"],
@@ -347,9 +347,9 @@ def render_overview():
     trend_down = bool(bt.trend_is_down(level, RULE["months"], lag=0).iloc[-1])
     steps, picture = st.columns([3, 2], gap="large")
     with steps:
-        st.html(heading("How it works", level=2) + '<ol class="rule">' + "".join(
+        st.html(heading("How it works", "four fixed rules, applied by the fund", level=2) + '<ol class="rule">' + "".join(
                     f'<li><b>{escape(name)}</b><span>{escape(text)}</span></li>' for name, text in ex.rule_steps())
-                + f'</ol><div class="note">{escape(ex.trading_line(trading["trades_per_year"]))}</div>'
+                + f'</ol><div class="note">{escape(ex.trading_line(whole["trades"], whole["start"].year))}</div>'
                 f'<div class="now">{escape(ex.signal_line(sim.index[-1], trend_down))}</div>')
     with picture:
         st.html(heading("Equity share by age", "the band shows what the trend filter can cut", level=2)

@@ -75,7 +75,8 @@ def test_it_states_the_funds_rule_and_no_choices(factsheet):
         assert shown(f"{name}. {text}") in content, name
     positions = [content.index(shown(f"{name}. {text}")) for name, text in ex.rule_steps()]
     assert positions == sorted(positions)
-    assert shown(ex.trading_line(1.5)) in content
+    assert shown(ex.trading_line(33, 2006)) in content            # the notebook's count, from the rule's first month
+    assert "31 trades" not in content
     for gone in ("Custom scenario", "Prospectus settings", "Cost per trade", "Life stage", "Shown here", "bps",
                  "Tolerance band", "Benchmark"):
         assert gone not in content, gone
@@ -130,7 +131,7 @@ def test_the_notebooks_figures_written_out(factsheet):
     assert "A higher return a year than MSCI World, with smaller swings; its largest loss was 25.1% against 49.1%." in content
     assert "Per unit of risk it earned more: Sharpe ratio 0.81 vs 0.62." in content
     assert "Compounded" not in content
-    assert "In the period: 31 trades, average equity share 89%, trend down in 22% of the months" in content
+    assert "In the period: average equity share 89%, trend down in 22% of the months" in content
 
 
 def test_stress_periods_with_the_four_portfolios(factsheet, fund):

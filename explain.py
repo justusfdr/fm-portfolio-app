@@ -94,26 +94,31 @@ def who_for() -> str:
 
 
 def rule_steps() -> list[tuple[str, str]]:
-    """The fund's rule in four steps: (name, text). The page and the factsheet print these words."""
+    """The fund's four rules: (name, text), in the words of the prospectus. The page and the factsheet print them."""
     defensive = bt.defensive_weights()
-    (_, share0), (age1, share1), (age2, share2) = strategy.GLIDE_PATH
+    months = strategy.TREND_MONTHS
+    (age0, share0), (age1, share1), (age2, share2) = strategy.GLIDE_PATH
     return [
-        ("Core holding", "While the market is in an uptrend, you are fully invested in global equities through "
-                         "one MSCI World ETF."),
-        ("Trend filter", f"At each month-end the fund compares the market with its {strategy.TREND_MONTHS}-month "
-                         "average. If the market is below it, the equity share is halved for the next month."),
-        ("Defensive part", "Whatever is not in equities is held in German and euro government bonds and a little "
-                           f"gold: {defensive['bund_10y']:.0%} 10-year bonds, {defensive['euro_2y']:.0%} short-term "
-                           f"bonds, {defensive['gold']:.0%} gold."),
-        ("Glide path", f"The equity share stays at {share0:.0%} until age {strategy.GLIDE_PATH[0][0]:.0f}, eases to "
-                       f"{share1:.0%} at {age1:.0f} and {share2:.0%} from {age2:.0f}."),
+        ("Core holding", f"As long as the index stays above its {months}-month average, which includes flat markets "
+                         "and smaller setbacks, the fund holds only developed-market equities, through the MSCI "
+                         "World ETF."),
+        ("Trend filter", f"At each month-end the fund compares the index level with its own {months}-month average. "
+                         "If the level is below the average, the equity share is halved for the following month and "
+                         "the proceeds go into the defensive sleeve, the bond-and-gold part of the portfolio."),
+        ("Defensive sleeve", f"Whatever is not in equities: {defensive['bund_10y']:.0%} German 10-year government "
+                             f"bonds (Bund) and {defensive['euro_2y']:.0%} euro-area AAA government bonds with two "
+                             f"years to maturity, both held directly by the fund, and {defensive['gold']:.0%} gold "
+                             "through a physically backed ETC."),
+        ("Glide path", f"The base equity share is {share0:.0%} until age {age0:.0f}, falls linearly to {share1:.0%} "
+                       f"at {age1:.0f} and {share2:.0%} at {age2:.0f}, and stays at {share2:.0%} in retirement."),
     ]
 
 
-def trading_line(trades_per_year: float) -> str:
-    """How often the fund trades, in one sentence."""
-    return (f"The fund trades only when the mix drifts more than {strategy.TOLERANCE_BAND * 100:.0f} percentage "
-            f"points from its target, about {trades_per_year:.1f} times a year.")
+def trading_line(reallocations: int, since_year: int) -> str:
+    """How often the fund trades, in one sentence: the count since the rule's first month, as in the notebook."""
+    return ("Between switches, the fund trades back to target only when the equity share is more than "
+            f"{strategy.TOLERANCE_BAND * 100:.0f} percentage points away: {count(reallocations, 'reallocation')} "
+            f"since {since_year}.")
 
 
 def signal_line(month_end, trend_down: bool) -> str:

@@ -144,14 +144,18 @@ def test_who_for_says_that_the_fund_trades():
 
 def test_the_rule_in_four_steps():
     steps = ex.rule_steps()
-    assert [name for name, _ in steps] == ["Core holding", "Trend filter", "Defensive part", "Glide path"]
-    assert steps[0][1] == ("While the market is in an uptrend, you are fully invested in global equities through "
-                           "one MSCI World ETF.")
-    assert steps[1][1] == ("At each month-end the fund compares the market with its 10-month average. If the market "
-                           "is below it, the equity share is halved for the next month.")
-    assert steps[2][1] == ("Whatever is not in equities is held in German and euro government bonds and a little "
-                           "gold: 50% 10-year bonds, 40% short-term bonds, 10% gold.")
-    assert steps[3][1] == "The equity share stays at 100% until age 50, eases to 90% at 60 and 80% from 65."
+    assert [name for name, _ in steps] == ["Core holding", "Trend filter", "Defensive sleeve", "Glide path"]
+    assert steps[0][1] == ("As long as the index stays above its 10-month average, which includes flat markets and "
+                           "smaller setbacks, the fund holds only developed-market equities, through the MSCI World "
+                           "ETF.")
+    assert steps[1][1] == ("At each month-end the fund compares the index level with its own 10-month average. If "
+                           "the level is below the average, the equity share is halved for the following month and "
+                           "the proceeds go into the defensive sleeve, the bond-and-gold part of the portfolio.")
+    assert steps[2][1] == ("Whatever is not in equities: 50% German 10-year government bonds (Bund) and 40% "
+                           "euro-area AAA government bonds with two years to maturity, both held directly by the "
+                           "fund, and 10% gold through a physically backed ETC.")
+    assert steps[3][1] == ("The base equity share is 100% until age 50, falls linearly to 90% at 60 and 80% at 65, "
+                           "and stays at 80% in retirement.")
 
 
 def test_the_numbers_in_the_steps_follow_the_settings(monkeypatch):
@@ -160,9 +164,11 @@ def test_the_numbers_in_the_steps_follow_the_settings(monkeypatch):
     monkeypatch.setattr(strategy, "TREND_MONTHS", 12)
     monkeypatch.setattr(strategy, "GLIDE_PATH", [(45, 1.0), (55, 0.85), (67, 0.7)])
     steps = dict(ex.rule_steps())
-    assert "its 12-month average" in steps["Trend filter"]
-    assert steps["Glide path"] == "The equity share stays at 100% until age 45, eases to 85% at 55 and 70% from 67."
-    assert ex.aims(-0.2, -0.4)[2][1].startswith("From 45, the fund")
+    assert "its own 12-month average" in steps["Trend filter"]
+    assert "above its 12-month average" in steps["Core holding"]
+    assert steps["Glide path"] == ("The base equity share is 100% until age 45, falls linearly to 85% at 55 and 70% "
+                                   "at 67, and stays at 70% in retirement.")
+    assert ex.aims(-0.2, -0.4)[2][1].startswith("From age 45 the fund gradually reduces its equity share, to 70% at 67.")
 
 
 def test_the_aims_name_the_falls_of_the_backtest():
@@ -175,8 +181,8 @@ def test_the_aims_name_the_falls_of_the_backtest():
 def test_trading_and_signal_lines():
     import pandas as pd
 
-    assert ex.trading_line(1.54) == ("The fund trades only when the mix drifts more than 5 percentage points from "
-                                     "its target, about 1.5 times a year.")
+    assert ex.trading_line(33, 2006) == ("Between switches, the fund trades back to target only when the equity "
+                                         "share is more than 5 percentage points away: 33 reallocations since 2006.")
     october = pd.Timestamp("2026-10-31")
     assert ex.signal_line(october, False) == ("Market trend at the end of October 2026: up. The fund holds its full "
                                               "equity share.")
