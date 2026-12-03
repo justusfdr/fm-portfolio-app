@@ -57,7 +57,7 @@ def test_savings_plan_tiles_and_pension_as_in_the_notebook(tables):
     assert cells["If markets deliver"][0] == thousands(own["Vermögen real P90 (€)"]) == "612,000 €"
     assert cells["You paid in"][0] == eur(own["Einzahlungen gesamt (€)"]) == "186,000 €"
     pension = own["Rente pro Monat real, Median-Kapital (€)"]
-    assert f"<b>about {eur(round(pension, -1))}</b> a month until" in text(page) and round(pension, -1) == 1490
+    assert f"<b>{eur(round(pension))}</b> a month until" in text(page) and round(pension) == 1495   # as in Table 6
 
 
 # ------------------------------------------------------------------ Fund data

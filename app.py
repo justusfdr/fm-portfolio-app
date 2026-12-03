@@ -420,9 +420,9 @@ def render_plan():
         until = st.segmented_control("Pension until age", UNTIL_AGES, default=PLAN["p_until"], required=True,
                                      key="p_until", bind=BIND, label_visibility="collapsed", width="content")
         pension = fund_plan(int(until))["pension_median"]
-        sentence.html(f'<div class="pension-text">Your capital could support <b>{ex.pension_phrase(pension)}</b> '
+        sentence.html(f'<div class="pension-text">Your capital could support <b>{ex.pension(pension)}</b> '
                       'a month until</div>', width="content")
-        st.html(tip("In today's money and raised with inflation every year. In "
+        st.html(tip("In today's money and raised with inflation every year, from the typical outcome. In "
                           f"{strategy.SAFETY_LEVEL // 10} of 10 simulated retirements the capital lasted to that age."),
                 width="content")
     st.html('<div class="note">How you take your money out is up to you.</div>')

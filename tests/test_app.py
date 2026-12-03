@@ -228,7 +228,7 @@ def test_the_savings_plan_opens_on_plan_b():
         "You paid in": ("186,000 €", "over 40 years (121,000 € in today's money)")}
     whole = plain(tab_text(page, "Savings plan"))
     assert "See what you could build by retirement." in whole
-    assert "Your capital could support about 1,490 € a month until" in whole
+    assert "Your capital could support 1,495 € a month until" in whole
     assert "How you take your money out is up to you." in whole
 
 
@@ -262,7 +262,7 @@ def test_every_control_of_the_savings_plan_changes_the_result():
     group(page, "p_kind").set_value("historical").run()
     assert small_cells(page)["Typical"][0] != cautious
     tiles = small_cells(page)
-    pension = lambda: re.search(r"about ([\d,]+) € a month until", plain(text(page))).group(1)
+    pension = lambda: re.search(r"could support ([\d,]+) € a month until", plain(text(page))).group(1)
     before = pension()
     group(page, "p_until").set_value(95).run()
     assert pension() != before and small_cells(page) == tiles          # the age only moves the pension
@@ -288,8 +288,8 @@ def test_the_tiles_equal_the_engine(blocks, returns, curve, plan_name, amount, a
         step = -3 if result[key] >= 10_000 else -2          # small plans are rounded to hundreds, not to 0
         assert cells[label][0] == ex.euros(round(result[key], step)), label
     assert cells["You paid in"][0] == ex.euros(result["paid_in"])
-    pension = round(result["pension_median"], -1)
-    expected = f"about {pension:,.0f} €" if pension >= 10 else "less than 10 €"          # a pension that rounds to 0
+    pension = round(result["pension_median"])                                         # whole euros, as in the prospectus
+    expected = f"{pension:,.0f} €" if pension >= 1 else "less than 1 €"                 # a pension that rounds to 0
     assert f"Your capital could support {expected} a month until" in plain(text(page))
 
 
@@ -366,8 +366,8 @@ def test_the_pension_sentence_ends_with_the_choice_of_age():
     assert not any(value.lstrip().startswith(".") for value in html)                  # no stray full stop
     assert any("a month until</div>" in value for value in html)
     tiny = open_page("Savings plan", p_plan="Own amount", p_amount=50, p_age=59, p_retire=60)
-    assert "Your capital could support less than 10 € a month until" in plain(text(tiny))
-    assert "about 0 €" not in plain(text(tiny)) and " 0 € a month" not in plain(text(tiny))
+    assert re.search(r"Your capital could support [1-9]\d* € a month until", plain(text(tiny)))
+    assert " 0 € a month" not in plain(text(tiny))
 
 
 def test_the_year_labels_of_a_chart_drop_the_ones_that_overlap():
@@ -422,7 +422,7 @@ def test_the_page_and_the_factsheet_print_the_same_plan_figures(monkeypatch, tab
     """Wealth, money paid in and pension read the same on the Savings plan tab and in the PDF."""
     page = open_page("Savings plan", **settings)
     cells = small_cells(page)
-    sentence = re.search(r"Your capital could support (about [\d,]+ €|less than 10 €) a month until", plain(text(page)))
+    sentence = re.search(r"Your capital could support ([\d,]+ €|less than 1 €) a month until", plain(text(page)))
     downloads = factsheet_download(monkeypatch)
     open_page(tab, **settings)
     _, content = read_pdf(downloads["factsheet"]())
@@ -430,7 +430,7 @@ def test_the_page_and_the_factsheet_print_the_same_plan_figures(monkeypatch, tab
         value, caption = cells[label]
         assert f"{label} {value} {caption}" in content, label
     assert f"The typical outcome pays a pension of {sentence.group(1)} a month" in content
-    assert f"Pension a month {sentence.group(1).removeprefix('about ')}" in content
+    assert f"Pension a month {sentence.group(1)}" in content
 
 
 def test_a_one_year_plan_builds_a_factsheet_without_missing_figures(monkeypatch):

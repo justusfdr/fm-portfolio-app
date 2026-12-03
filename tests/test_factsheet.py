@@ -155,12 +155,12 @@ def test_savings_plan_summary(factsheet, returns, curve):
                   ex.pension(mine["pension_low"]), ex.pension(mine["pension_median"])):
         assert value in content, value
     # the row of the strategy in the table of four portfolios: the notebook's Plan B (lowest point 0.82), as the page rounds
-    assert "The fund 185,000 € 329,000 € 612,000 € 1.3% 18% below 5.4% 840 € 1,490 €" in content
+    assert "The fund 185,000 € 329,000 € 612,000 € 1.3% 18% below 5.4% 839 € 1,495 €" in content     # Table 6, Plan B
     assert "Typical 329,000 € at 65, in today's money" in content
     assert "If markets disappoint 185,000 € 1 in 10 simulated outcomes was lower" in content
     assert "If markets deliver 612,000 € 1 in 10 simulated outcomes was higher" in content
     assert "You paid in 186,000 € over 40 years (121,000 € in today's money)" in content
-    assert "Pension a month 1,490 €" in content
+    assert "Pension a month 1,495 €" in content
     assert "First-year payout" in content and "Withdrawal" not in content and "withdrawals" not in content
     assert "paths" not in content and "today's euros" not in content
     assert ("First-year payout: the share of the capital paid out in the first year, a rate that lasted to age 85 "

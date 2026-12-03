@@ -250,9 +250,9 @@ def wealth(value: float) -> str:
 
 
 def pension(value: float) -> str:
-    """A monthly pension to the nearest 10 euros; one that rounds to nothing reads 'less than 10 €'."""
-    rounded = round(float(value), -1)
-    return euros(rounded) if rounded >= 10 else "less than 10 €"
+    """A monthly pension in whole euros, as the prospectus prints it; one that rounds to nothing reads 'less than 1 €'."""
+    rounded = round(float(value))
+    return euros(rounded) if rounded >= 1 else "less than 1 €"
 
 
 def paid_in_caption(years: int, start_capital: float, in_todays_money: float) -> str:
@@ -261,15 +261,9 @@ def paid_in_caption(years: int, start_capital: float, in_todays_money: float) ->
     return f"over {count(years, 'year')}{start} ({wealth(in_todays_money)} in today's money)"
 
 
-def pension_phrase(value: float) -> str:
-    """'about 1,490 €', or 'less than 10 €' for a pension that rounds to nothing."""
-    text = pension(value)
-    return text if text.startswith("less") else f"about {text}"
-
-
 def pension_sentence(result: dict, *, end_age: float, safety: float) -> str:
     """One sentence on the pension of the simulated savings plan (amounts in today's purchasing power)."""
-    return (f"The typical outcome pays a pension of {pension_phrase(result['pension_median'])} a month, raised with "
+    return (f"The typical outcome pays a pension of {pension(result['pension_median'])} a month, raised with "
             f"inflation every year: {percent(result['safe_rate'], 1)} of the capital in the first year, a rate that "
             f"lasted to age {end_age:.0f} in {safety:.0f}% of the simulated retirements. If markets disappoint, it "
-            f"pays {pension_phrase(result['pension_low'])}.")
+            f"pays {pension(result['pension_low'])}.")
