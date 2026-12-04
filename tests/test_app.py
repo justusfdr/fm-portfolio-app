@@ -502,8 +502,10 @@ def test_documents_say_whether_the_monthly_returns_match_the_notebook(monkeypatc
         text(open_page("Documents")))
 
 
-def test_documents_list_the_factsheet_and_the_code_and_no_file_that_is_not_there():
+def test_documents_list_the_factsheet_and_the_code_and_no_file_that_is_not_there(monkeypatch):
     """Without the prospectus and the notebook in the repository, the tab names neither of them."""
+    monkeypatch.setattr(strategy, "PROSPECTUS_FILE", "documents/not-there.pdf")
+    monkeypatch.setattr(strategy, "NOTEBOOK_FILE", "notebook/not-there.ipynb")
     page = open_page("Documents")
     whole = plain(tab_text(page, "Documents"))
     for entry in ("Factsheet (PDF)", "For a closer look", "Code on GitHub"):
@@ -529,6 +531,7 @@ def test_documents_offer_the_prospectus_and_the_notebook_once_they_exist(monkeyp
     assert not page.exception
     assert whole.index("Investment prospectus (PDF)") < whole.index("Factsheet (PDF)") < whole.index("Notebook")
     assert downloads["prospectus_button"] == b"%PDF-1.4 test"
+    assert downloads["notebook_button"] == b"{}"
     links = {button.label: button.proto.url for button in page.get("link_button")}
     assert links["View on GitHub"] == f"{strategy.REPO_URL}/blob/main/{relative}"
     assert links["Open in Colab"] == f"https://colab.research.google.com/github/justusfdr/fm-portfolio-app/blob/main/{relative}"

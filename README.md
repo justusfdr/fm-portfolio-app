@@ -7,7 +7,7 @@ fixed, as in the prospectus; the visitor sets up their own savings plan and pick
 performance chart.
 
 - Deployed app: https://fm-portfolio-app-7kc3mhtxwxj62mflsghcj5.streamlit.app
-- Notebook: _to be added_
+- Notebook: [`notebook/FM_Submission_Notebook.ipynb`](notebook/FM_Submission_Notebook.ipynb)
 
 ## The strategy in short
 
@@ -47,7 +47,8 @@ One page, top to bottom:
     (return, volatility, maximum drawdown, beta, alpha, worst 12 months and more) and a performance
     chart for a start and an end month of the visitor's choice, as a value of 100 or as the falls
     from the high.
-  - *Documents*: the investment prospectus, the factsheet, the notebook (on GitHub) and the repository.
+  - *Documents*: the investment prospectus, the factsheet, the notebook (as a download, on GitHub and
+    in Colab) and the repository.
     One line states how many of the page's monthly returns are identical with the notebook's. The
     prospectus and the notebook are listed only once `documents/prospectus.pdf` and
     `notebook/FM_Submission_Notebook.ipynb` are in the repository.

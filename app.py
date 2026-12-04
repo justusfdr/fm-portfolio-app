@@ -575,6 +575,9 @@ def render_documents():
     if notebook.is_file():
         where = document("doc_notebook", "Notebook", "The group's Python notebook: the data, the backtest and the "
                                                       "savings plan, step by step.")
+        where.download_button("Download", data=notebook.read_bytes(), file_name=notebook.name,
+                              mime="application/x-ipynb+json", icon=":material/download:", on_click="ignore",
+                              key="notebook_button")
         where.link_button("View on GitHub", NOTEBOOK_ON_GITHUB, icon=":material/code:")
         where.link_button("Open in Colab", NOTEBOOK_IN_COLAB, icon=":material/open_in_new:")
     document("doc_code", "Code on GitHub", "The code of this page and its tests.").link_button(
