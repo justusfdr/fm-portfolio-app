@@ -38,7 +38,8 @@ One page, top to bottom:
   drawdown, the volatility and the ongoing costs. The "Factsheet (PDF)" button is here.
 - **Four tabs:**
   - *Overview* (opens first): what the fund aims for, the rule in four steps, the trading rule, the
-    position at the end of the sample, and the equity share by age as a chart.
+    position at the end of the sample, the equity share by age as a chart, and the fund's four
+    principal risks in the prospectus's words.
   - *Savings plan*: monthly savings (Plan A, Plan B or an own amount), the visitor's age (18 to 59),
     what they have already saved, the retirement start (60 to 70) and a cautious or historical return
     assumption. Four tiles (typical, if markets disappoint, if markets deliver, and the money paid in with its worth in today's money), a chart of

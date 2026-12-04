@@ -337,7 +337,7 @@ with st.container(key="hero"):
 # ==========================================================================
 
 def render_overview():
-    """Three aims in plain words, the rule in four steps with its current signal, and the glide path."""
+    """Three aims in plain words, the rule in four steps with its current signal, the glide path and the risks."""
     sim, whole = fund["run"], fund["simulation"]
     st.html(heading("What the fund aims for", top=0, level=2)
             + '<div class="aims">' + "".join(f'<div class="aim"><b>{escape(title)}</b><span>{escape(text)}</span></div>'
@@ -356,6 +356,14 @@ def render_overview():
                 + legend_html([(charts.STRATEGY, "While the trend is up", ""),
                                (charts.STRATEGY, "While the trend is down", "dash")]))
         st.altair_chart(charts.glide_chart(GLIDE, strategy.RISK_OFF_FACTOR, height=250), width="stretch")
+    both = fund["series"][["strategy", MARKET]]
+    shock = bt.period_return(both, *strategy.STRESS_PERIODS["Rate and inflation shock 2022"])
+    gaps = [bt.period_return(both, *months) for months in strategy.RECOVERY_PERIODS.values()]
+    risks = ex.principal_risks((shock["strategy"], shock[MARKET]), tuple(gap["strategy"] - gap[MARKET] for gap in gaps))
+    st.html(heading("Principal risks", "as in the prospectus", level=2, top=30)
+            + '<div class="aims risks">' + "".join(f'<div class="aim"><b>{escape(name)}</b><span>{escape(text)}</span></div>'
+                                                   for name, text in risks) + "</div>"
+            + f'<div class="note">{escape(ex.RISK_SUMMARY)}</div>')
 
 
 # ==========================================================================

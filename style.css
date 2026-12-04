@@ -84,6 +84,7 @@ h1, h2, h3, h4 { letter-spacing: -0.015em; }
 .aim { padding: 12px 14px; border-radius: var(--r-sm); background: var(--bg); font-size: 13.5px; line-height: 20px;
   color: var(--ink-2); }
 .aim b { display: block; margin-bottom: 3px; font-size: 14px; color: var(--ink); font-weight: 700; }
+.risks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* segmented controls: a soft track with a white thumb */
 [data-testid="stButtonGroup"] [role="radiogroup"], [data-testid="stButtonGroup"] [role="group"] {

@@ -146,6 +146,35 @@ def aims(own_drawdown: float, market_drawdown: float) -> list[tuple[str, str]]:
     ]
 
 
+def principal_risks(shock: tuple[float, float], recovery_gaps: tuple[float, float]) -> list[tuple[str, str]]:
+    """The fund's principal risks in the prospectus's words: (name, text).
+
+    `shock` is the return of the fund and of the market in 2022; `recovery_gaps` is what the fund
+    earned less than the market in the recoveries of 2009 and 2020 (all as decimals).
+    """
+    own, market = (f"{abs(value):.1%}" for value in shock)
+    first, second = (f"{abs(gap) * 100:.0f}" for gap in recovery_gaps)
+    return [
+        ("Model and whipsaw risk", "In choppy markets the filter sells after a fall and buys back after a rise. In "
+                                   f"2022 the fund lost {own} against {market} for the market: euro bonds fell with "
+                                   "equities, so the sleeve offered no shelter."),
+        ("Concentration and recovery lag", "One equity index, one signal, no diversification across strategies. The "
+                                           f"rule also re-enters only after the low, which cost {first} and {second} "
+                                           "points in 2009 and 2020."),
+        ("Interest-rate, gold and currency risk", "The 10-year Bunds carry real duration risk and gold can fall for "
+                                                  "years without paying income. The equity ETF and gold are priced "
+                                                  "in US dollars, so a stronger euro lowers their value for the "
+                                                  "client."),
+        ("Data and statistical limitations", "Twenty years contain two major crises: enough to watch the rule work, "
+                                             "not enough to generalise. Month-end data hide moves within the month, "
+                                             "so real troughs are deeper than reported."),
+    ]
+
+
+RISK_SUMMARY = ("The fund does not deliver a statistically reliable excess return. What the client buys is a smaller "
+                "bad case.")
+
+
 def disclaimer(first_month: str, last_month: str) -> str:
     """The sentence under every tab of the page and at the foot of the factsheet (months written like "2006-10")."""
     first, last = (f"{month:%b %Y}" for month in (pd.Period(first_month, "M"), pd.Period(last_month, "M")))

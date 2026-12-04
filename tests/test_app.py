@@ -186,6 +186,12 @@ def test_the_overview_says_what_the_fund_aims_for_and_how_it_works(tables):
     assert ("Between switches, the fund trades back to target only when the equity share is more than 5 percentage "
             "points away: 33 reallocations since 2006.") in whole   # the notebook's count; 31 of them in the 241 months
     assert "Market trend at the end of October 2026: up. The fund holds its full equity share." in whole
+    risks = re.findall(r"<b>(.*?)</b><span>(.*?)</span>", block(page, 'class="aims risks"'))   # the prospectus's four
+    assert [name for name, _ in risks] == ["Model and whipsaw risk", "Concentration and recovery lag",
+                                           "Interest-rate, gold and currency risk", "Data and statistical limitations"]
+    assert "In 2022 the fund lost 17.5% against 13.4% for the market" in whole
+    assert "re-enters only after the low, which cost 11 and 14 points in 2009 and 2020." in whole
+    assert "The fund does not deliver a statistically reliable excess return." in whole
 
 
 def test_the_overview_follows_the_trend_signal(monkeypatch):
